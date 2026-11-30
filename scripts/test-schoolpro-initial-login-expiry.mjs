@@ -41,7 +41,7 @@ assert.match(login, /client\.auth\.signInWithPassword\(\{email,password\}\)/);
 // A school-code RPC failure must not discard an already authenticated active
 // staff member. The fallback is constrained to the exact code's school ID.
 assert.match(login, /schoolpro_schools'\)\.select\('id'\)\.eq\('code',schoolCode\)/);
-assert.match(login, /schoolpro_members'\\)\\.select\\('school_id'\\)\\.eq\\('user_id',data\\.user\\.id\\)/);
+assert.match(login, /schoolpro_members'\)\.select\('school_id'\)\.eq\('user_id',data\.user\.id\)/);
 assert.match(login, /stage='school_code_resolution'/);
 assert.match(login, /console\.error\('schoolpro-account-login failed'/);
 

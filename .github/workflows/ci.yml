@@ -14,11 +14,6 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Generate Supabase migration timestamp for first-login repair
-        if: github.event_name == 'pull_request' && github.head_ref == 'fix/schoolpro-initial-login-90-day-renewal'
-        run: |
-          npx --yes supabase@latest migration new schoolpro_initial_credential_90_day_activation
-          find supabase/migrations -maxdepth 1 -type f -name '*_schoolpro_initial_credential_90_day_activation.sql' -printf '%f\\n'
       - uses: actions/setup-node@v4
         with:
           node-version: 20

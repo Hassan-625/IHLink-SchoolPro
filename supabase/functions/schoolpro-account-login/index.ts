@@ -52,14 +52,12 @@ Deno.serve(async(req)=>{
     // active member's school-code RPC has a transient failure or null result.
     const {data:school,error:schoolError}=await admin.from('schoolpro_schools').select('id').eq('code',schoolCode).maybeSingle();
     if(schoolError)throw schoolError;
-    let membership=null;
-    if(school){const result=await admin.from('schoolpro_members').select('school_id').eq('user_id',data.user.id).eq('school_id',school.id).eq('status','active').maybeSingle();if(result.error)throw result.error;membership=result.data;}
-    if(!membership){
+    if(school){const result=await admin.from('schoolpro_members').select('school_id').eq('user_id',data.user.id).eq('school_id',school.id).eq('status','active').maybeSingle();if(result.error)throw result.error;if(result.data)schoolId=result.data.school_id;}
+    if(!schoolId){
      if(joined.error)throw joined.error;
      await client.auth.signOut();
      return reply({error:'This account is not invited or enrolled in that school. Please check the school code with your school.'},403);
     }
-    schoolId=membership.school_id;
    }else schoolId=joined.data;
   }
   stage='session_response';

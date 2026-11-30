@@ -4590,3 +4590,15 @@ Added regression coverage that executes the production conversion helper against
 - Archived sessions are excluded from edit and archive actions. Session lifecycle writes continue to use the existing `schoolpro_save_academic_session` and `schoolpro_archive_academic_session` RPCs, preserving database authorization and immutable calendar history.
 - Added regression assertions to `scripts/test-academic-sessions.mjs` for existing-session edit, preloaded values, cancellation, fixed session identity, and archived-session action restrictions.
 - UI/test change only. No production Supabase migration, calendar dates, or school records were changed.
+
+
+## 2026-11-30 — SchoolPro first-login activation window repair
+
+- Production `public.schoolpro_initial_credentials.expires_at` default is 90 days; all 209 previously expired, unconsumed HA ACADEMY activation records were extended to 90 days and verified active at the time of repair.
+- Updated the live `invite-school-staff` Edge Function (version 23) so re-provisioning an existing account renews its first-login credential for 90 days. The response now reports `expiresInDays: 90` for initial-password setup.
+- The seven-day expiry on school joining/invitation codes is intentionally unchanged; it is separate from first-login password activation.
+- Auth bans are not bulk-cleared. Each affected user is unbanned by the `schoolpro-account-login` activation flow only after validating the initial surname challenge and setting a new password of at least 10 characters.
+- Verified the live `schoolpro-account-login` function and the routed `SchoolProLogin` frontend wiring: the page invokes the endpoint, stores the returned one-time challenge, submits the confirmed replacement password, then installs the returned Supabase session. The endpoint updates the password, clears the Auth ban, consumes the initial credential, and issues a normal password sign-in session.
+- Extended `scripts/test-schoolpro-initial-login-expiry.mjs` to assert the complete frontend-to-function challenge hand-off, password replacement, ban removal, credential consumption, and session issuance. CI must rerun against the updated PR head.
+- Added CLI-generated migration `20261130121712_schoolpro_initial_credential_90_day_activation.sql` to preserve the 90-day default and renew only still-banned, active-profile, unconsumed HA ACADEMY credentials. This migration is source tracking for the production repair already applied; do not reapply it to production as a new change.
+- The expiry regression now asserts the migration scope as well as the frontend/backend activation hand-off. CI must pass on the final PR head before merge.

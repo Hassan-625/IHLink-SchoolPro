@@ -6,9 +6,6 @@ create index if not exists schoolpro_subject_assignments_active_class_staff_idx
   on public.schoolpro_subject_assignments (school_id, class_id, teacher_member_id)
   where ended_at is null and teacher_member_id is not null;
 
-create index if not exists schoolpro_students_school_class_user_idx
-  on public.schoolpro_students (school_id, class_id, user_id);
-
 create or replace function private.schoolpro_class_staff_directory(p_school uuid)
 returns table(id uuid,user_id uuid,role text,name text)
 language sql stable security definer set search_path=''
@@ -54,4 +51,3 @@ $function$;
 
 revoke all on function private.schoolpro_class_staff_directory(uuid) from public,anon;
 grant execute on function private.schoolpro_class_staff_directory(uuid) to authenticated;
-

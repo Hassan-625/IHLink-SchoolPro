@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 const source = readFileSync(new URL('../supabase/functions/invite-school-staff/index.ts', import.meta.url), 'utf8');
 const login = readFileSync(new URL('../supabase/functions/schoolpro-account-login/index.ts', import.meta.url), 'utf8');
 const frontend = readFileSync(new URL('../src/pages/schoolpro/SchoolProLogin.tsx', import.meta.url), 'utf8');
+const migration = readFileSync(new URL('../supabase/migrations/20261130121712_schoolpro_initial_credential_90_day_activation.sql', import.meta.url), 'utf8');
 
 // First-login activation credentials must remain valid for the same 90-day
 // period configured by the production schoolpro_initial_credentials default.
@@ -14,6 +15,14 @@ assert.match(
 );
 assert.match(source, /initialPassword:'surname',surname:existing\.last_name,expiresInDays:90/);
 assert.match(source, /initialPassword:'surname',expiresInDays:90/);
+
+// The committed migration preserves the same 90-day default and only renews
+// active, unconsumed, still-banned HA ACADEMY activation records.
+assert.match(migration, /alter column expires_at set default \(now\(\) \+ interval '90 days'\)/i);
+assert.match(migration, /u\.banned_until > now\(\)/);
+assert.match(migration, /p\.status = 'active'/);
+assert.match(migration, /ic\.consumed_at is null/);
+assert.match(migration, /ac7ac8a8-5035-4e39-8868-cad54add84a6/);
 
 // Joining-code/invitation expiry is intentionally separate and remains 7 days.
 assert.match(

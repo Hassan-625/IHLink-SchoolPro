@@ -32,10 +32,10 @@ assert.match(
 );
 
 // Validate the actual email regex behavior, not just the source-level activation flow.
-const emailPattern = new RegExp(String.raw\`^\S+@\S+\.\S+$\`);
+const emailPattern = new RegExp('^\\S+@\\S+\\.\\S+$');
 assert.equal(emailPattern.test('staff_44@ha.school'), true, 'ordinary school email addresses must pass validation');
 assert.equal(emailPattern.test('staff_44@ha'), false, 'malformed email addresses must fail validation');
-assert.ok(login.includes(String.raw\`if(!/^\S+@\S+\.\S+$/.test(email)\`), 'login source must use the correctly escaped email regex');
+assert.ok(login.includes('if(!/^\\S+@\\S+\\.\\S+$/.test(email)'), 'login source must use the correctly escaped email regex');
 
 // The activation endpoint must replace the initial password, clear the Auth
 // ban, consume the one-time credential, and only then issue a normal session.

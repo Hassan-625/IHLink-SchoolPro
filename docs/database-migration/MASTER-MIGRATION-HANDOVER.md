@@ -4590,3 +4590,12 @@ Added regression coverage that executes the production conversion helper against
 - Archived sessions are excluded from edit and archive actions. Session lifecycle writes continue to use the existing `schoolpro_save_academic_session` and `schoolpro_archive_academic_session` RPCs, preserving database authorization and immutable calendar history.
 - Added regression assertions to `scripts/test-academic-sessions.mjs` for existing-session edit, preloaded values, cancellation, fixed session identity, and archived-session action restrictions.
 - UI/test change only. No production Supabase migration, calendar dates, or school records were changed.
+
+
+## 2026-11-30 — SchoolPro first-login activation window repair
+
+- Production `public.schoolpro_initial_credentials.expires_at` default is 90 days; all 209 previously expired, unconsumed HA ACADEMY activation records were extended to 90 days and verified active at the time of repair.
+- Updated the live `invite-school-staff` Edge Function (version 23) so re-provisioning an existing account renews its first-login credential for 90 days. The response now reports `expiresInDays: 90` for initial-password setup.
+- The seven-day expiry on school joining/invitation codes is intentionally unchanged; it is separate from first-login password activation.
+- Auth bans are not bulk-cleared. Each affected user is unbanned by the `schoolpro-account-login` activation flow only after validating the initial surname challenge and setting a new password of at least 10 characters.
+- Production database change and Edge Function deployment are recorded here for traceability. The SQL migration and automated regression test remain to be added and CI-verified; do not treat this repair as fully source-migrated until that follow-up lands.

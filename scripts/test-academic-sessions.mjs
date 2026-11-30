@@ -39,6 +39,13 @@ assert.equal((feePage.match(/session:""/g)||[]).length,3,'Fee structures, fee ex
 
 const calendarManager=readFileSync('src/components/SchoolAcademicSessionManager.tsx','utf8');
 assert.ok(calendarManager.includes('updateWorkingSession={false}'),'Editing calendar metadata must not change the globally selected working session.');
+assert.ok(calendarManager.includes('function editSession(row:SessionRow)'),'Existing academic sessions must expose an explicit edit workflow.');
+assert.ok(calendarManager.includes('start:row.start_date,end:row.end_date,notes:row.notes||\'\''),'Editing an existing session must preload its saved dates and notes.');
+assert.ok(calendarManager.includes('function cancelEdit()'),'The session editor must allow users to discard an edit.');
+assert.ok(calendarManager.includes('disabled={Boolean(editingSession)}'),'The session identifier must remain fixed while editing an existing session.');
+assert.ok(calendarManager.includes("row.status!=='archived'"),'Archived sessions must not be editable or offered for archiving again.');
+assert.ok(calendarManager.includes("editingSession?'Update session dates':'Save session dates'"),'The primary action must distinguish creating a session from updating an existing one.');
+
 const calendarEditor=readFileSync('src/components/SchoolAcademicCalendar.tsx','utf8');
 assert.ok(calendarEditor.includes('kind="session" value={form.session} updateWorkingSession={false}'),'Editing term dates must not change the globally selected working session.');
 

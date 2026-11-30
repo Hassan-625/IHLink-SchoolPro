@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const source = readFileSync(new URL('../supabase/functions/invite-school-staff/index.ts', import.meta.url), 'utf8');
+const login = readFileSync(new URL('../supabase/functions/schoolpro-account-login/index.ts', import.meta.url), 'utf8');
+const frontend = readFileSync(new URL('../src/pages/schoolpro/SchoolProLogin.tsx', import.meta.url), 'utf8');
 
 // First-login activation credentials must remain valid for the same 90-day
 // period configured by the production schoolpro_initial_credentials default.
@@ -20,4 +22,19 @@ assert.match(
   'joining-code expiry must remain seven days',
 );
 
-console.log('SchoolPro initial-login 90-day renewal regression: PASS');
+// The activation endpoint must replace the initial password, clear the Auth
+// ban, consume the one-time credential, and only then issue a normal session.
+assert.match(login, /schoolpro_consume_account_challenge/);
+assert.match(login, /updateUserById\(profile\.id,\{password,ban_duration:'none'/);
+assert.match(login, /schoolpro_initial_credentials'\)\.delete\(\)\.eq\('user_id',profile\.id\)/);
+assert.match(login, /client\.auth\.signInWithPassword\(\{email,password\}\)/);
+
+// The real staff/guardian login page must call the matching endpoint, preserve
+// the challenge for the password-change submission, and install its session.
+assert.match(frontend, /functions\.invoke\('schoolpro-account-login'/);
+assert.match(frontend, /if\(data\?\.requiresPasswordChange\)\{setChallenge\(data\.challenge\)/);
+assert.match(frontend, /\.\.\.\(challenge\?\{challenge\}:\{\}\)/);
+assert.match(frontend, /supabase\.auth\.setSession\(data\.session\)/);
+assert.match(frontend, /challenge\?'Choose your password':'Welcome Back'/);
+
+console.log('SchoolPro initial-login renewal and activation hand-off regression: PASS');

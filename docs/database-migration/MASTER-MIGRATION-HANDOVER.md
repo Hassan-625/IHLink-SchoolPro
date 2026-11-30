@@ -4581,3 +4581,12 @@ Added regression coverage that executes the production conversion helper against
 - The routed UI diagnostic proved the official XLSX object was present in private Storage (service-role download returned 6,607 bytes), while the authenticated signed-download request returned `404 NoSuchKey`. The existing PR policy authorized INSERT only; the disposable baseline had no matching authenticated SELECT policy for `schoolpro-result-outputs`.
 - Added `private.schoolpro_can_read_class_result_output(text)` and a bucket-scoped SELECT policy to both the timestamped class-batch migration and its executable draft. Read access is limited to the exact generated output tied to a batch review, requires an active authorized Results reviewer and the class/session management check, and is permitted only while that caller's output is pending (uploaded by that reviewer) or after the same output is linked to an approved review in a completed batch.
 - This is a narrowly scoped private-object read rule, not general bucket access. Re-run disposable SQL and the routed UI approval/download test. No production Supabase migration or data changes were made.
+
+
+## 2026-11-30 — Academic session editor usability correction
+
+- The existing SchoolPro Calendar route (`/schoolpro/calendar`) already renders `SchoolAcademicCalendar` and `SchoolAcademicSessionManager`; no duplicate route or new database migration is required.
+- Added an explicit edit action for existing non-archived academic sessions. Selecting Edit preloads the session's persisted start date, end date, and notes; the session identifier is locked during the edit to prevent accidental renaming. Administrators can save the update or cancel without changing the working academic session.
+- Archived sessions are excluded from edit and archive actions. Session lifecycle writes continue to use the existing `schoolpro_save_academic_session` and `schoolpro_archive_academic_session` RPCs, preserving database authorization and immutable calendar history.
+- Added regression assertions to `scripts/test-academic-sessions.mjs` for existing-session edit, preloaded values, cancellation, fixed session identity, and archived-session action restrictions.
+- UI/test change only. No production Supabase migration, calendar dates, or school records were changed.

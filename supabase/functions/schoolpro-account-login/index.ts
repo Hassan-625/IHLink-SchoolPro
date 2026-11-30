@@ -9,7 +9,7 @@ Deno.serve(async(req)=>{
  let stage='request';
  try{
   const body=await req.json(),email=String(body.email||'').trim().toLowerCase(),password=String(body.password||'');
-  if(!/^\\S+@\\S+\\.\\S+$/.test(email)||email.length>254||!password||password.length>256)return reply({error:'Enter your email and password.'},400);
+  if(!/^\S+@\S+\.\S+$/.test(email)||email.length>254||!password||password.length>256)return reply({error:'Enter your email and password.'},400);
   const url=Deno.env.get('SUPABASE_URL')!,options={auth:{persistSession:false,autoRefreshToken:false}},admin=createClient(url,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,options),client=createClient(url,Deno.env.get('SUPABASE_ANON_KEY')!,options);
   stage='rate_limit';
   for(const[bucket,limit]of[['email:'+email,8]]as const){const{data,error}=await admin.rpc('schoolpro_take_login_attempt',{p_key:await hash('school-account:'+bucket),p_limit:limit});if(error)throw error;if(!data)return reply({error:'Too many attempts. Please try again in 15 minutes.'},429);}

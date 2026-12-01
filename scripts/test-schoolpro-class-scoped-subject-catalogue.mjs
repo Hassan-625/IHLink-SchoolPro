@@ -6,8 +6,10 @@ const component = readFileSync('src/components/schoolpro/SchoolProFormMasterSubj
 assert.match(component, /level\?:string/);
 assert.match(component, /normalizeLevel=\(value\?:string\)/);
 assert.match(component, /normalizeLevel\(item\.class_name\)===selectedClassLevel/);
-assert.match(component, /classCatalogue\.filter\(item=>!assignedSubjectIds\.has\(item\.id\)\)/);
-assert.doesNotMatch(component, /catalogue\.filter\(item=>!assignedSubjectIds\.has\(item\.id\)\)/);
+assert.match(component, /classCatalogue\.map\(item=>/);
+assert.match(component, /disabled=\{assignedSubjectIds\.has\(item\.id\)\}/);
+assert.match(component, /Already selected/);
+assert.doesNotMatch(component, /classCatalogue\.filter\(item=>!assignedSubjectIds\.has\(item\.id\)\)/);
 
 const normalize = value => value?.trim().replace(/_/g, ' ').replace(/\s+/g, ' ').toLocaleLowerCase() || '';
 const subjects = [

@@ -39,6 +39,7 @@ jobs:
       - run: node scripts/test-schoolpro-production-graduation-certificates.mjs
       - run: node scripts/test-schoolpro-section-leadership.mjs
       - run: node scripts/test-schoolpro-incremental-assessment-entry.mjs
+      - run: npm run test:schoolpro-register-save
       - run: node scripts/test-schoolpro-student-family-records.mjs
       - run: node scripts/test-schoolpro-guardian-invitation-security.mjs
       - run: node scripts/test-schoolpro-existing-student-onboarding.mjs

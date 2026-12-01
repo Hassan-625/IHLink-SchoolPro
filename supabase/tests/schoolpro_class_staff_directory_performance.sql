@@ -11,10 +11,11 @@ begin
     raise exception 'Staff directory must materialize readable classes and related staff';
   end if;
   if position('private.schoolpro_can_read_class(c.id)' in v_source)=0
-     or position('private.has_school_access(p_school)' in v_source)=0
+     or position('caller.role in' in v_source)=0
+     or position('class_teacher' in v_source)=0
      or position('m.status=''active''' in v_source)=0
      or position('private.schoolpro_operationally_active(p_school)' in v_source)=0 then
-    raise exception 'Staff directory lost existing authorization or active-state checks';
+    raise exception 'Staff directory lost active class-capable membership or active-state checks';
   end if;
   if not exists (
     select 1 from pg_indexes

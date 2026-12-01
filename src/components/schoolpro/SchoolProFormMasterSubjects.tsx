@@ -70,7 +70,7 @@ export function SchoolProFormMasterSubjects({schoolId,classes,subjects,members,s
 
   const catalogue=subjects.filter(item=>item.is_catalogue_entry);
   const selectedClass=assignedClasses.find(item=>item.id===classId);
-  const normalizeLevel=(value?:string)=>value?.trim().replace(/_/g," ").replace(/\\s+/g," ").toLocaleLowerCase()||"";
+  const normalizeLevel=(value?:string)=>value?.trim().replace(/_/g," ").replace(/\s+/g," ").toLocaleLowerCase()||"";
   const selectedClassLevel=normalizeLevel(selectedClass?.level);
   const classCatalogue=catalogue.filter(item=>selectedClassLevel&&normalizeLevel(item.class_name)===selectedClassLevel);
   const selectedAssignments=assignments.filter(item=>item.class_id===classId);

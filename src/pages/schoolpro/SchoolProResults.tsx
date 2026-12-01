@@ -28,7 +28,7 @@ type Result={id:string;student_id:string;subject_id:string;term:string;session:s
 const starter:Component[]=[{key:"assignment_1",label:"1st CA Assignment",maxScore:10},{key:"assignment_2",label:"2nd CA Assignment",maxScore:10},{key:"test_1",label:"1st CA Test",maxScore:10},{key:"test_2",label:"2nd CA Test",maxScore:10},{key:"exam",label:"Examination",maxScore:60}];
 const grade=(score:number)=>score>=80?"A":score>=70?"B":score>=60?"C":score>=50?"D":score>=40?"E":"F";
 const safeKey=(label:string,index:number)=>label.toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,"")||`component_${index+1}`;
-const normalizeSectionKey=(value:string)=>value.toLowerCase().replace(/[\\s_-]+/g,"");
+const normalizeSectionKey=(value:string)=>value.toLowerCase().replace(/[\s_-]+/g,"");
 
 export function SchoolProResults(){
  const {user,profile}=useAuth();const ctx=useSchoolProContext();const {session:activeSchoolSession}=useSchoolSession();const [rememberedStudentId,setRememberedStudentId]=useSchoolProSelection("results-selected-student",user?.id,ctx.schoolId,""); const [schools,setSchools]=useState<School[]>([]); const [schoolId,setSchoolId]=useState(""); const [students,setStudents]=useState<Student[]>([]); const [subjects,setSubjects]=useState<Subject[]>([]); const [schemes,setSchemes]=useState<Scheme[]>([]); const [results,setResults]=useState<Result[]>([]); const [error,setError]=useState<string|null>(null); const [message,setMessage]=useState<string|null>(null);

@@ -20,6 +20,7 @@
     "test:schoolpro-production-graduation-certificates": "node scripts/test-schoolpro-production-graduation-certificates.mjs",
     "test:schoolpro-section-leadership": "node scripts/test-schoolpro-section-leadership.mjs",
     "test:schoolpro-assigned-section-filter": "node scripts/test-schoolpro-assigned-section-filter.mjs",
+    "test:schoolpro-class-workspace-sections": "node scripts/test-schoolpro-class-workspace-sections.mjs",
     "test:schoolpro-gender-aware-leadership": "node scripts/test-schoolpro-section-leadership.mjs",
     "test:schoolpro-student-family-records": "node scripts/test-schoolpro-student-family-records.mjs",
     "test:schoolpro-stage-ab-corrections": "node scripts/test-schoolpro-stage-ab-corrections.mjs",

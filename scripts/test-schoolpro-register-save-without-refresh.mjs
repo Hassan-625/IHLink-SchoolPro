@@ -14,5 +14,5 @@ assert.match(save,/findIndex\(row=>row\.student_id===savedResult\.student_id&&ro
 assert.match(save,/invalidateSchoolData\(resultsCacheKey\)/,'Only the affected results cache should be invalidated for subsequent views.');
 assert.doesNotMatch(save,/await load\(true\)/,'Saving one student must not reload all register datasets.');
 assert.doesNotMatch(save,/setSubjectTableId\(|setVisibleStudentIds\(/,'Saving must preserve the selected subject and class roster filters.');
-assert.match(save,/setEditingRegisterStudent\("")/,'Successful save should close the current row editor.');
+assert.match(save,/setEditingRegisterStudent\(""\)/,'Successful save should close the current row editor.');
 console.log('PASS: class register saves update only the saved row without reloading the workspace or resetting class/subject filters.');

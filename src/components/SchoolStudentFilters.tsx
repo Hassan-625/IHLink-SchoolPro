@@ -1,7 +1,7 @@
 import {useEffect,useMemo,useState} from 'react';
 import {schoolSessionStudents} from '@/lib/schoolSessionStudents';
 import {supabase} from '@/lib/supabase';
-import {schoolSection,studentClass,filterSchoolStudents,SCHOOL_SECTIONS,type SchoolClass} from '@/lib/schoolClassFilters';
+import {schoolSection,studentClass,filterSchoolStudents,type SchoolClass} from '@/lib/schoolClassFilters';
 const EMPTY:FilterStudent[]=[];
 export type FilterStudent={id:string;class_id?:string|null;class_name?:string|null;class_level?:string|null};
 export function SchoolStudentFilters({schoolId,students,onChange,requireClass=false,session,allowedClassIds}:{schoolId:string|null;students:FilterStudent[];onChange:(ids:string[])=>void;requireClass?:boolean;session?:string;allowedClassIds?:string[]|null}){

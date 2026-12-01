@@ -6,7 +6,7 @@ import { useAuth } from "@/context/AuthContext";
 import { customerMessage } from "@/lib/customerMessage";
 import { supabase } from "@/lib/supabase";
 
-type ClassRow = { id:string; name:string; arm:string; form_teacher_id?:string|null };
+type ClassRow = { id:string; name:string; arm:string; level?:string; form_teacher_id?:string|null };
 type Subject = { id:string; name:string; code:string; class_name:string; is_catalogue_entry?:boolean };
 type Member = { id:string; user_id:string; role:string; name:string };
 type Assignment = { id:string; class_id:string; subject_id:string; teacher_member_id:string|null; session:string };
@@ -69,6 +69,10 @@ export function SchoolProFormMasterSubjects({schoolId,classes,subjects,members,s
   }
 
   const catalogue=subjects.filter(item=>item.is_catalogue_entry);
+  const selectedClass=assignedClasses.find(item=>item.id===classId);
+  const normalizeLevel=(value?:string)=>value?.trim().replace(/_/g," ").replace(/\\s+/g," ").toLocaleLowerCase()||"";
+  const selectedClassLevel=normalizeLevel(selectedClass?.level);
+  const classCatalogue=catalogue.filter(item=>selectedClassLevel&&normalizeLevel(item.class_name)===selectedClassLevel);
   const selectedAssignments=assignments.filter(item=>item.class_id===classId);
   const assignedSubjectIds=new Set(selectedAssignments.map(item=>item.subject_id));
   const classLabel=(item:ClassRow)=>item.name+(item.arm?" "+item.arm:"");
@@ -88,7 +92,7 @@ export function SchoolProFormMasterSubjects({schoolId,classes,subjects,members,s
       <label className="grid gap-1 text-sm font-medium">School catalogue subject
         <select value={subjectId} onChange={event=>setSubjectId(event.target.value)} className="rounded-lg border p-2.5">
           <option value="">Select a subject</option>
-          {catalogue.filter(item=>!assignedSubjectIds.has(item.id)).map(item=><option key={item.id} value={item.id}>{item.name} · {item.class_name}</option>)}
+          {classCatalogue.filter(item=>!assignedSubjectIds.has(item.id)).map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
         </select>
       </label>
     </div>

@@ -1,8 +1,8 @@
 import {useEffect,useMemo,useState} from 'react';
-import {schoolSection,SCHOOL_SECTIONS,type SchoolClass} from '@/lib/schoolClassFilters';
+import {schoolSection,type SchoolClass} from '@/lib/schoolClassFilters';
 export function SchoolClassSelect({classes,value,onChange,required=false,emptyLabel='Select class',onSectionChange}:{classes:SchoolClass[];value:string;onChange:(value:string)=>void;required?:boolean;emptyLabel?:string;onSectionChange?:(section:string)=>void}){
  const [section,setSection]=useState(''),[group,setGroup]=useState('');
- const sections=useMemo(()=>Array.from(new Set([...SCHOOL_SECTIONS,...classes.map(c=>schoolSection(c.level,c.name))])),[classes]);
+ const sections=useMemo(()=>Array.from(new Set(classes.map(c=>schoolSection(c.level,c.name)))),[classes]);
  useEffect(()=>{const selected=classes.find(c=>c.id===value);if(selected){setSection(schoolSection(selected.level,selected.name));setGroup(selected.name)}},[classes,value]);
  const options=classes.filter(c=>schoolSection(c.level,c.name)===section);
  const names=[...new Set(options.map(c=>c.name))],arms=options.filter(c=>c.name===group),hasArms=arms.some(c=>c.arm);

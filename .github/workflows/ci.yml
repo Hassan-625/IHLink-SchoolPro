@@ -21,6 +21,7 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run test:schoolpro-initial-login-expiry
+      - run: node scripts/test-schoolpro-class-teacher-allocation-visibility.mjs
       - run: npm run test:schoolpro-custom-result-templates
       - run: npm run test:schoolpro-custom-class-workbook-binding
       - run: npm run test:schoolpro-excel-formula-calculation

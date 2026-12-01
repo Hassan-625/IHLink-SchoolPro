@@ -92,7 +92,7 @@ export function SchoolProFormMasterSubjects({schoolId,classes,subjects,members,s
       <label className="grid gap-1 text-sm font-medium">School catalogue subject
         <select value={subjectId} onChange={event=>setSubjectId(event.target.value)} className="rounded-lg border p-2.5">
           <option value="">Select a subject</option>
-          {classCatalogue.filter(item=>!assignedSubjectIds.has(item.id)).map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
+          {classCatalogue.map(item=><option key={item.id} value={item.id} disabled={assignedSubjectIds.has(item.id)}>{item.name}{assignedSubjectIds.has(item.id)?" · Already selected":""}</option>)}
         </select>
       </label>
     </div>

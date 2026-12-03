@@ -128,5 +128,5 @@ begin
   ) into result;
 
   return result;
-end
+end;
 $function$;

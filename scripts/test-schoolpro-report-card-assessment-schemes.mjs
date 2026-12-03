@@ -13,10 +13,6 @@ assert.match(page,/<td className="border p-1 text-center font-bold">\{r\.total_s
 assert.doesNotMatch(page,/\{r\.total_score\} \/ \{rowMaximum\(r\)\}/);
 assert.match(page,/<b>Total:<\/b> \{totalScore\.toFixed\(1\)\} \/ \{maximumTotal\.toFixed\(1\)\}/);
 const migration=fs.readFileSync('supabase/migrations/20261203031000_schoolpro_report_details_next_term_calendar_date.sql','utf8');
-assert.match(page,/setCalendarNextTerm\\(detailResult\\.data\\?\\.settings\\?\\.next_term_begins\\|\\|null\\)/);
-assert.doesNotMatch(page,/from\\("schoolpro_result_term_settings"\\)/);
-assert.match(migration,/'next_term_begins'/);
-assert.match(migration,/next_term\\.term_start_date > coalesce\\(ts\\.term_end_date, ts\\.term_start_date\\)/);
 assert.match(page,/setCalendarNextTerm\(detailResult\.data\?\.settings\?\.next_term_begins\|\|null\)/);
 assert.doesNotMatch(page,/from\("schoolpro_result_term_settings"\)/);
 assert.match(migration,/'next_term_begins'/);

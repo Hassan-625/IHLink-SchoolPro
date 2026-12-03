@@ -73,7 +73,7 @@ export function SchoolProAuditLogs() {
 
   const filtered = useMemo(() => {
     const term = query.trim().toLowerCase();
-    return term ? rows.filter(row => JSON.stringify(row).toLowerCase().includes(term)) : rows;
+    return term ? rows.filter(row => [row.action, row.metadata?.actor_name, row.actor?.name, row.actor?.role, row.metadata?.actor_role, row.entity_type].some(value => String(value || '').toLowerCase().includes(term))) : rows;
   }, [rows, query]);
 
   return (
@@ -94,15 +94,13 @@ export function SchoolProAuditLogs() {
           </button>
         </div>
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[900px] text-left text-sm">
-            <thead className="bg-slate-100"><tr>{['Activity','Performed by','Role','Affected record','Details','Date & time'].map(label => <th key={label} className="p-3">{label}</th>)}</tr></thead>
+          <table className="w-full table-auto text-left text-sm">
+            <thead className="bg-slate-100"><tr>{['Activity','Performed by','Record','Date & time'].map(label => <th key={label} className="p-3">{label}</th>)}</tr></thead>
             <tbody>
               {filtered.map(row => <tr key={row.id} className="border-t align-top">
-                <td className="p-3 font-semibold">{row.action}</td>
-                <td className="p-3">{String(row.metadata?.actor_name || row.actor?.name || (row.actor_id ? 'Staff profile unavailable' : 'System'))}<div className="text-xs text-muted">{row.actor?.email || ''}</div></td>
-                <td className="p-3 capitalize">{String(row.metadata?.actor_role || row.actor?.role || '—').replaceAll('_', ' ')}</td>
-                <td className="p-3">{row.entity_type || '—'}<div className="text-xs text-muted">{row.entity_id || ''}</div></td>
-                <td className="max-w-[320px] whitespace-pre-wrap break-words p-3 text-xs">{row.metadata ? JSON.stringify(row.metadata, null, 2) : '—'}</td>
+                <td className="p-3 font-semibold">{row.action.replaceAll('_', ' ')}</td>
+                <td className="p-3">{String(row.metadata?.actor_name || row.actor?.name || (row.actor_id ? 'Staff profile unavailable' : 'System'))}<div className="text-xs capitalize text-muted">{String(row.metadata?.actor_role || row.actor?.role || '—').replaceAll('_', ' ')}</div></td>
+                <td className="p-3 capitalize">{String(row.entity_type || '—').replaceAll('_', ' ')}</td>
                 <td className="p-3 whitespace-nowrap">{new Date(row.created_at).toLocaleString()}</td>
               </tr>)}
             </tbody>

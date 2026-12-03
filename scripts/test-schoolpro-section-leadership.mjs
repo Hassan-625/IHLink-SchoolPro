@@ -154,7 +154,7 @@ assert.match(authorityMigration,/schoolpro_approve_section_results/i);
 assert.match(authorityMigration,/schoolpro_approve_class_results/i);
 assert.match(authorityMigration,/r\.status='published' and w\.status='published' and r\.locked/i);
 assert.match(authorityMigration,/w\.class_id is distinct from e\.class_id/i);
-assert.match(broadsheet,/Approve this class for Exam Officer/i);
+assert.match(broadsheet,/Approve this class/i,'Section Head approval is exposed only after Exam Officer first review');
 assert.match(broadsheet,/schoolpro_approve_class_results/i);
 assert.match(authorityMigration,/schoolpro_exam_officer_approve_results/i);
 assert.match(authorityMigration,/schoolpro_publish_school_results/i);

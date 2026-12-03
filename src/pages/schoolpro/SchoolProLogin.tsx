@@ -13,7 +13,7 @@ import { Logo } from '@/components/Logo';
 import { Lock, Mail, ArrowRight, GraduationCap, Users, BookOpen, Award } from 'lucide-react';
 
 interface SchoolProLoginProps {
-  role: 'school' | 'parent' | 'student' | 'teacher';
+  role?: 'school' | 'parent' | 'student' | 'teacher';
 }
 
 const roleConfig = {
@@ -23,7 +23,9 @@ const roleConfig = {
   teacher: { title: 'Teacher Login', desc: 'Enter scores and manage your classes', icon: BookOpen, color: 'indigo', dashboard: '/schoolpro/teacher-dashboard' },
 };
 
-export function SchoolProLogin({ role }: SchoolProLoginProps) {
+export function SchoolProLogin({ role: initialRole }: SchoolProLoginProps) {
+  const [chosenRole,setChosenRole]=useState<SchoolProLoginProps['role']>(initialRole);
+  const role=chosenRole??'school';
   const config = roleConfig[role]; const native=isNativeApp();
   const {user,profile,loading:authLoading}=useAuth();
   const navigate = useNavigate();
@@ -55,6 +57,24 @@ export function SchoolProLogin({ role }: SchoolProLoginProps) {
       if(remember)localStorage.setItem('ih_remember_device','1');else localStorage.removeItem('ih_remember_device');navigate(destination);
     }catch{setError('Sign in could not be completed. Please try again.');}finally{setLoading(false);}
   };
+
+  if(!chosenRole){
+    const choices=[
+      {id:'school',label:'School Owner',desc:'Manage your school and workspace',icon:Award},
+      {id:'teacher',label:'Staff',desc:'Access staff tools, classes and results',icon:BookOpen},
+      {id:'parent',label:'Parent',desc:'View your child\'s results and school updates',icon:Users},
+      {id:'student',label:'Student',desc:'View your results and assignments',icon:GraduationCap},
+    ] as const;
+    return <PageShell product="schoolpro" showAnnouncement={false} showHeader={false} showFooter={false}>
+      <div className="min-h-screen flex items-center justify-center bg-slate-50 p-6">
+        <div className="w-full max-w-3xl">
+          <div className="text-center mb-8"><Logo product="schoolpro" size="lg" variant="full"/><h1 className="mt-6 text-2xl font-extrabold text-ink">Choose your login</h1><p className="mt-2 text-sm text-muted">Select your account type to continue.</p></div>
+          <div className="grid gap-4 sm:grid-cols-2">{choices.map(choice=><button key={choice.id} type="button" onClick={()=>setChosenRole(choice.id)} className="flex items-center gap-4 rounded-2xl border border-gray-200 bg-white p-5 text-left shadow-sm transition hover:border-purple-400 hover:bg-purple-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-purple-600"><span className="rounded-xl bg-purple-100 p-3 text-purple-700"><choice.icon className="h-6 w-6"/></span><span><span className="block font-bold text-ink">{choice.label}</span><span className="mt-1 block text-sm text-muted">{choice.desc}</span></span><ArrowRight className="ml-auto h-4 w-4 text-purple-600"/></button>)}</div>
+          <div className="mt-8 text-center text-sm text-muted"><Link to="/schoolpro" className="hover:text-ink">SchoolPro Home</Link><span className="mx-3">·</span><Link to="/schoolpro/support" className="hover:text-ink">Support</Link></div>
+        </div>
+      </div>
+    </PageShell>;
+  }
 
   return (
     <PageShell product="schoolpro" showAnnouncement={false} showHeader={false} showFooter={false}>

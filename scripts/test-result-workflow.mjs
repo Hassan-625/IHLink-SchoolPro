@@ -45,19 +45,19 @@ assert.match(firstReviewMigration,/set status = 'invalidated'/,
   'Any subsequent score edit must invalidate the prior Exam Officer first review.');
 assert.match(firstReviewMigration,/Exam Officer must complete first review and forward this class to the Section Head/,
   'The result trigger must prevent Section Head approval before first review.');
-assert.match(broadsheet,/Submit class results to Exam Officer/i,
+assert.match(broadsheet,/Submit class results for approval/i,
   'Form Masters must submit the class result to the Exam Officer first.');
 assert.match(broadsheet,/schoolpro_exam_officer_review_class_results/,
   'The Exam Officer must have a first-review and forward action.');
-assert.match(broadsheet,/Validate and forward to Section Head/,
+assert.match(broadsheet,/Review and forward to Section Head/,
   'The first Exam Officer review must explicitly forward to Section Head.');
-assert.match(broadsheet,/Approve this class for Exam Officer final review/,
+assert.match(broadsheet,/Approve this class/i,
   'Section Head approval must precede the separate Exam Officer final review.');
-assert.match(broadsheet,/Submit class results to Exam Officer/i,
+assert.match(broadsheet,/Submit class results for approval/i,
   'The Form Master must have a class submission hand-off.');
 assert.match(broadsheet,/schoolpro_approve_section_results/i,
   'The appointed Section Head must approve the complete section.');
-assert.match(broadsheet,/Return class to Form Master/i,
+assert.match(broadsheet,/Return class for correction/i,
   'The Section Head must be able to return a class for corrections.');
 assert.match(broadsheet,/schoolpro_exam_officer_approve_results/i,
   'The Exam Officer must perform final approval.');

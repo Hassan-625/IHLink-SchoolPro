@@ -5,6 +5,7 @@ const source = readFileSync(new URL('../supabase/functions/invite-school-staff/i
 const login = readFileSync(new URL('../supabase/functions/schoolpro-account-login/index.ts', import.meta.url), 'utf8');
 const frontend = readFileSync(new URL('../src/pages/schoolpro/SchoolProLogin.tsx', import.meta.url), 'utf8');
 const migration = readFileSync(new URL('../supabase/migrations/20261130121712_schoolpro_initial_credential_90_day_activation.sql', import.meta.url), 'utf8');
+const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
 
 // First-login activation credentials must remain valid for the same 90-day
 // period configured by the production schoolpro_initial_credentials default.
@@ -58,5 +59,11 @@ assert.match(frontend, /if\(data\?\.requiresPasswordChange\)\{setChallenge\(data
 assert.match(frontend, /\.\.\.\(challenge\?\{challenge\}:\{\}\)/);
 assert.match(frontend, /supabase\.auth\.setSession\(data\.session\)/);
 assert.match(frontend, /challenge\?'Choose your password':'Welcome Back'/);
+assert.match(frontend, /if\(!chosenRole\)/, 'The shared login route must require an explicit account-type choice before showing credentials.');
+assert.match(frontend, /Choose your login/, 'The first login screen must explain that users need to choose their portal.');
+assert.match(frontend, /setChosenRole\(choice\.id\)/, 'Selecting a portal must reveal that role login form.');
+for (const path of ['/schoolpro/login','/schoolpro/parent-login','/schoolpro/student-login','/schoolpro/teacher-login']) {
+  assert.ok(app.includes(`<Route path="${path}" element={<SchoolProLogin/>}/>`), `${path} must use the shared account-type chooser.`);
+}
 
 console.log('SchoolPro initial-login renewal and activation hand-off regression: PASS');

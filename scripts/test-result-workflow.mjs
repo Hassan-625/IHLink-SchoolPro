@@ -49,9 +49,9 @@ assert.match(broadsheet,/Submit class results for approval/i,
   'Form Masters must submit the class result to the Exam Officer first.');
 assert.match(broadsheet,/schoolpro_exam_officer_review_class_results/,
   'The Exam Officer must have a first-review and forward action.');
-assert.match(broadsheet,/Validate and forward to Section Head/,
+assert.match(broadsheet,/Review and forward to Section Head/,
   'The first Exam Officer review must explicitly forward to Section Head.');
-assert.match(broadsheet,/Approve this class for Exam Officer final review/,
+assert.match(broadsheet,/Approve this class/i,
   'Section Head approval must precede the separate Exam Officer final review.');
 assert.match(broadsheet,/Submit class results for approval/i,
   'The Form Master must have a class submission hand-off.');

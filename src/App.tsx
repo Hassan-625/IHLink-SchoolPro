@@ -117,10 +117,10 @@ export default function App(){
   <Route path="/schoolpro/support" element={<Navigate to="/schoolpro/get-in-touch" replace/>}/>
   <Route path="/schoolpro/contact" element={<Navigate to="/schoolpro/get-in-touch" replace/>}/>
   <Route path="/schoolpro/get-in-touch" element={<SchoolProSupport/>}/>
-  <Route path="/schoolpro/login" element={<SchoolProLogin role="school"/>}/>
-  <Route path="/schoolpro/parent-login" element={<SchoolProLogin role="parent"/>}/>
-  <Route path="/schoolpro/student-login" element={<SchoolProLogin role="student"/>}/>
-  <Route path="/schoolpro/teacher-login" element={<SchoolProLogin role="teacher"/>}/>
+  <Route path="/schoolpro/login" element={<SchoolProLogin/>}/>
+  <Route path="/schoolpro/parent-login" element={<SchoolProLogin/>}/>
+  <Route path="/schoolpro/student-login" element={<SchoolProLogin/>}/>
+  <Route path="/schoolpro/teacher-login" element={<SchoolProLogin/>}/>
   <Route path="/schoolpro/result-checker" element={<SchoolProResultChecker/>}/>
   <Route path="/schoolpro/apply" element={<SchoolProPublicAdmission/>}/>
   <Route path="/schoolpro/verify-document" element={<SchoolProDocumentVerification/>}/>

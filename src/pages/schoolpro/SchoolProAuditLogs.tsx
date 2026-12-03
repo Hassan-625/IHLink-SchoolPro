@@ -73,7 +73,7 @@ export function SchoolProAuditLogs() {
 
   const filtered = useMemo(() => {
     const term = query.trim().toLowerCase();
-    return term ? rows.filter(row => [row.action, row.metadata?.actor_name, row.actor?.name, row.actor?.role, row.metadata?.actor_role, row.entity_type].some(value => String(value || '').toLowerCase().includes(term))) : rows;
+    return term ? rows.filter(row => [row.action, row.metadata?.actor_name, row.actor?.name, row.actor?.email, row.actor?.role, row.metadata?.actor_email, row.metadata?.actor_role, row.entity_type].some(value => String(value || '').toLowerCase().includes(term))) : rows;
   }, [rows, query]);
 
   return (
@@ -87,7 +87,7 @@ export function SchoolProAuditLogs() {
         <div className="mb-4 flex flex-wrap gap-3">
           <label className="relative min-w-[220px] flex-1">
             <Search className="absolute left-3 top-3 h-4 w-4 text-muted" />
-            <input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search activity, staff or record" className="w-full rounded-xl border border-slate-300 py-2.5 pl-10 pr-4 text-sm" />
+            <input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search activity, name, email or record" className="w-full rounded-xl border border-slate-300 py-2.5 pl-10 pr-4 text-sm" />
           </label>
           <button onClick={() => void load()} className="inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold">
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />Refresh
@@ -99,7 +99,7 @@ export function SchoolProAuditLogs() {
             <tbody>
               {filtered.map(row => <tr key={row.id} className="border-t align-top">
                 <td className="p-3 font-semibold">{row.action.replaceAll('_', ' ')}</td>
-                <td className="p-3">{String(row.metadata?.actor_name || row.actor?.name || (row.actor_id ? 'Staff profile unavailable' : 'System'))}<div className="text-xs capitalize text-muted">{String(row.metadata?.actor_role || row.actor?.role || '—').replaceAll('_', ' ')}</div></td>
+                <td className="p-3">{String(row.metadata?.actor_name || row.actor?.name || (row.actor_id ? 'Staff profile unavailable' : 'System'))}<div className="text-xs text-muted">{String(row.metadata?.actor_email || row.actor?.email || '')}</div><div className="text-xs capitalize text-muted">{String(row.metadata?.actor_role || row.actor?.role || '—').replaceAll('_', ' ')}</div></td>
                 <td className="p-3 capitalize">{String(row.entity_type || '—').replaceAll('_', ' ')}</td>
                 <td className="p-3 whitespace-nowrap">{new Date(row.created_at).toLocaleString()}</td>
               </tr>)}

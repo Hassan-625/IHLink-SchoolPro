@@ -12,4 +12,8 @@ assert.match(page,/Term Total<br\/>\(100\)/);
 assert.match(page,/<td className="border p-1 text-center font-bold">\{r\.total_score\}<\/td>/);
 assert.doesNotMatch(page,/\{r\.total_score\} \/ \{rowMaximum\(r\)\}/);
 assert.match(page,/<b>Total:<\/b> \{totalScore\.toFixed\(1\)\} \/ \{maximumTotal\.toFixed\(1\)\}/);
+assert.match(page,/\.select\("session,term,term_start_date,term_end_date"\)\.eq\("school_id",s\.school_id\)\.not\("term_start_date","is",null\)\.order\("term_start_date",\{ascending:true\}\)/);
+assert.match(page,/findIndex\(row=>row\.session===session&&row\.term===term\)/);
+assert.match(page,/calendarTerms\.slice\(currentTermIndex\+1\)\.find\(row=>row\.term_start_date\)/);
+assert.doesNotMatch(page,/\.gt\("term_start_date",currentCalendar\.data\.term_end_date\)/);
 console.log('SchoolPro per-result assessment scheme report-card regression passed.');

@@ -188,7 +188,7 @@ assert.match(broadsheet,/schoolpro_approve_section_results/i);
 assert.match(broadsheet,/schoolpro_exam_officer_approve_results/i);
 assert.match(broadsheet,/schoolpro_publish_school_results/i);
 assert.match(broadsheet,/schoolpro_decide_result_reopening/i);
-assert.match(broadsheet,/Return class to Form Master/i);
+assert.match(broadsheet,/Return class for correction/i,'Section Head returns a forwarded class through the staged correction workflow');
 assert.match(staff,/schoolpro_set_member_responsibility/i);
 assert.match(staff,/Section leadership appointments/i);
 assert.match(profile,/My School Responsibilities/i);

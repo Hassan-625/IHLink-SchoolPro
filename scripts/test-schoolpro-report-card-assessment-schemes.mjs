@@ -16,4 +16,9 @@ assert.match(page,/\.select\("session,term,term_start_date,term_end_date"\)\.eq\
 assert.match(page,/findIndex\(row=>row\.session===session&&row\.term===term\)/);
 assert.match(page,/calendarTerms\.slice\(currentTermIndex\+1\)\.find\(row=>row\.term_start_date\)/);
 assert.doesNotMatch(page,/\.gt\("term_start_date",currentCalendar\.data\.term_end_date\)/);
+const migration=fs.readFileSync('supabase/migrations/20261203031000_schoolpro_report_details_next_term_calendar_date.sql','utf8');
+assert.match(page,/setCalendarNextTerm\\(detailResult\\.data\\?\\.settings\\?\\.next_term_begins\\|\\|null\\)/);
+assert.doesNotMatch(page,/from\\("schoolpro_result_term_settings"\\)/);
+assert.match(migration,/'next_term_begins'/);
+assert.match(migration,/next_term\\.term_start_date > coalesce\\(ts\\.term_end_date, ts\\.term_start_date\\)/);
 console.log('SchoolPro per-result assessment scheme report-card regression passed.');

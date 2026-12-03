@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 const migration = readFileSync(
-  'supabase/migrations/20261203080000_schoolpro_fix_correction_reopening_guard.sql',
+  'supabase/migrations/20261203062856_schoolpro_fix_correction_reopening_guard.sql',
   'utf8',
 );
 

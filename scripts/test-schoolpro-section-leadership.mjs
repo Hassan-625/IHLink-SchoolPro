@@ -116,7 +116,7 @@ assert.match(principalMigration,/Only the appointed section Head Teacher, Vice P
 assert.match(principalMigration,/Results must be approved by the section head before publication/i);
 assert.match(broadsheet,/className\?\.form_teacher_id===memberId/i);
 assert.match(broadsheet,/assignedSections\.includes\(className\.level\)/i);
-assert.match(broadsheet,/Submit class results for approval/i,'Form Masters submit their generated class workbook into the staged approval workflow');
+assert.match(broadsheet,/Submit class results to Exam Officer/i,'Form Masters submit the saved class result table directly into the staged approval workflow without requiring an Excel workbook');
 assert.match(workflowMigration,/Only the assigned Form Master can submit this class result register/i);
 assert.match(workflowMigration,/must submit this result to the section head before approval/i);
 assert.match(firstReviewMigration,/must submit this result to the Exam Officer before Section Head approval/i);

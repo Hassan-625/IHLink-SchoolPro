@@ -3,7 +3,7 @@ import { Parser, SUPPORTED_FORMULAS } from "hot-formula-parser";
 const MAX_FORMULA_CELLS = 10000;
 const MAX_FORMULA_EVALUATIONS = 50000;
 const MAX_RANGE_CELLS = 25000;
-const EXCEL_ERROR = /^#(?:REF!|NAME\\?|VALUE!|DIV\\/0!|N\\/A|NUM!|NULL!|CIRCULAR!)/i;
+const EXCEL_ERROR = /^#(?:REF!|NAME\?|VALUE!|DIV\/0!|N\/A|NUM!|NULL!|CIRCULAR!)/i;
 const SUPPORTED_FUNCTIONS = new Set(SUPPORTED_FORMULAS.map((name) => String(name).toUpperCase()));
 const UNSUPPORTED_FUNCTIONS = new Set([
   "DATE", "DATEVALUE", "TIME", "TIMEVALUE", "NOW", "TODAY", "RAND", "RANDBETWEEN",
@@ -14,11 +14,11 @@ const UNSUPPORTED_FUNCTIONS = new Set([
 
 export function unsupportedWorkbookFormula(formula) {
   const expression = String(formula).replace(/"(?:[^"]|"")*"/g, "");
-  if (/#REF!|_xlfn\\.|_xlws\\.|\\[[^\\]]+\\.(?:xlsx|xlsm|xlsb|xls)\\]/i.test(expression)) {
+  if (/#REF!|_xlfn\.|_xlws\.|\[[^\]]+\.(?:xlsx|xlsm|xlsb|xls)\]/i.test(expression)) {
     return "broken, external-workbook or unsupported Excel function reference";
   }
-  if (/\\[[^\\]]+\\]/.test(expression)) return "structured table references are not supported";
-  const functions = [...expression.matchAll(/([A-Z][A-Z0-9_.]*)\\s*\\(/gi)].map((match) => match[1].toUpperCase());
+  if (/\[[^\]]+\]/.test(expression)) return "structured table references are not supported";
+  const functions = [...expression.matchAll(/([A-Z][A-Z0-9_.]*)\s*\(/gi)].map((match) => match[1].toUpperCase());
   const unsupported = [...new Set(functions.filter((name) => UNSUPPORTED_FUNCTIONS.has(name) || !SUPPORTED_FUNCTIONS.has(name)))];
   return unsupported.length ? "formula function(s) not supported for verified calculation: " + unsupported.join(", ") : null;
 }
@@ -100,7 +100,7 @@ function rewriteCrossSheetReferences(formula, workbook, readCell, formulaSheet, 
   }).join("");
 
   const expressionWithoutStrings = rewritten.replace(/"(?:[^"]|"")*"/g, "");
-  if (expressionWithoutStrings.includes("!") || /\\[[^\\]]+\\]/.test(expressionWithoutStrings)) {
+  if (expressionWithoutStrings.includes("!") || /\[[^\]]+\]/.test(expressionWithoutStrings)) {
     throw new Error("Unsupported cross-worksheet or external reference at " + formulaSheet.name + "!" + formulaAddress + ". Use a direct reference or a same-worksheet range; external workbook links are not recalculated.");
   }
   return { formula: rewritten, variables };
@@ -164,7 +164,7 @@ export function calculateWorkbookFormulas(workbook) {
       });
       parser.on("callCellValue", (coordinate, done) => {
         try {
-          const label = String(coordinate?.label || "").replace(/\\$/g, "");
+          const label = String(coordinate?.label || "").replace(/\$/g, "");
           if (!/^[A-Z]{1,3}[1-9][0-9]*$/i.test(label)) {
             throw new Error("Unsupported cell reference in " + evaluationKey + ".");
           }

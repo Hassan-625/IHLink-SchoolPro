@@ -322,7 +322,7 @@ export function SchoolProResultTemplates(){const [visibleStudentIds,setVisibleSt
    if(!sameAssignment||first.classId!==classId||first.schoolId!==schoolId||first.term!==term||first.session!==session)throw new Error("Student previews do not share the same school, class, term, session and saved template assignment. Refresh and try again.");
    const formulaSnapshot=first.formulaCalculation;
    if(!formulaSnapshot||formulaSnapshot.engine!=="hot-formula-parser"||formulaSnapshot.engineVersion!=="4.0.0"||formulaSnapshot.calculationMode!=="same-sheet-dependency-graph"||!Number.isInteger(formulaSnapshot.formulaCount))throw new Error("The formula-calculation snapshot is incomplete. The class batch was not persisted.");
-   const classResults=await fetchSchoolRows(supabase.from("schoolpro_results").select("student_id,subject_id,total_score,status,assessment_scheme_id,assessment_scores").eq("school_id",first.schoolId).in("student_id",queued.map(item=>item.id)).eq("term",first.term).eq("session",first.session));
+   const classResults=await fetchSchoolRows(supabase.from("schoolpro_results").select("student_id,subject_id,ca_score,exam_score,total_score,status,locked,assessment_scheme_id,assessment_scores,updated_at").eq("school_id",first.schoolId).in("student_id",queued.map(item=>item.id)).eq("term",first.term).eq("session",first.session));
    if(classResults.error)throw new Error("Published class subject results could not be loaded for the consolidated workbook.");
    if(!classSubjects.length||classSubjects.some(subject=>!subject.subject_id))throw new Error("The class has no verified canonical subject allocation for the selected session.");
    const schemeIds=[...new Set((classResults.data||[]).map((row:any)=>row.assessment_scheme_id).filter(Boolean))];

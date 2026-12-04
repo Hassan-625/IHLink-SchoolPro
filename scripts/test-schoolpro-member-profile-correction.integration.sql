@@ -47,7 +47,8 @@ INSERT INTO auth.users VALUES
 ('10000000-0000-0000-0000-000000000004','outsider@example.test'),
 ('10000000-0000-0000-0000-000000000005','superadmin@example.test');
 INSERT INTO public.schoolpro_schools VALUES
-('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
+('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001'),
+('20000000-0000-0000-0000-000000000006','10000000-0000-0000-0000-000000000006');
 INSERT INTO public.profiles(id,email,first_name,middle_name,last_name,phone,role,status) VALUES
 ('10000000-0000-0000-0000-000000000001','admin@example.test','Admin',null,'User',null,'user','active'),
 ('10000000-0000-0000-0000-000000000002','staff@example.test','Old',null,'Staff','08000000000','user','active'),
@@ -56,7 +57,8 @@ INSERT INTO public.profiles(id,email,first_name,middle_name,last_name,phone,role
 ('10000000-0000-0000-0000-000000000005','superadmin@example.test','Global',null,'Admin',null,'super_admin','active');
 INSERT INTO public.schoolpro_members VALUES
 ('30000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','administrator','active'),
-('30000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002','teacher','active');
+('30000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002','teacher','active'),
+('30000000-0000-0000-0000-000000000006','20000000-0000-0000-0000-000000000006','10000000-0000-0000-0000-000000000002','teacher','active');
 INSERT INTO public.schoolpro_guardian_links(id,school_id,student_id,guardian_user_id,status) VALUES
 ('40000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000003','active');
 
@@ -80,6 +82,7 @@ BEGIN
   IF (SELECT first_name||'|'||middle_name||'|'||last_name||'|'||phone FROM public.schoolpro_member_school_contacts WHERE school_id='20000000-0000-0000-0000-000000000001' AND user_id='10000000-0000-0000-0000-000000000002')
      <> 'Staff|Middle|Corrected|+2348012345678' THEN RAISE EXCEPTION 'school-scoped staff contact was not saved'; END IF;
   IF (SELECT count(*) FROM public.schoolpro_profile_change_audit) <> 2 THEN RAISE EXCEPTION 'expected two atomic audit rows'; END IF;
+  IF EXISTS (SELECT 1 FROM public.schoolpro_member_school_contacts WHERE school_id='20000000-0000-0000-0000-000000000006' AND user_id='10000000-0000-0000-0000-000000000002') THEN RAISE EXCEPTION 'correction leaked into another school'; END IF;
 END $$;
 
 -- School administrators may request a new sign-in email, but the live Auth
@@ -241,8 +244,8 @@ DROP TRIGGER reject_profile_audit_for_test ON public.schoolpro_profile_change_au
 DROP FUNCTION public.reject_profile_audit_for_test();
 DO $$
 BEGIN
-  IF (SELECT first_name FROM public.profiles WHERE id='10000000-0000-0000-0000-000000000002') <> 'Staff'
-    THEN RAISE EXCEPTION 'profile update was not rolled back after audit failure'; END IF;
+  IF (SELECT first_name FROM public.schoolpro_member_school_contacts WHERE school_id='20000000-0000-0000-0000-000000000001' AND user_id='10000000-0000-0000-0000-000000000002') <> 'Staff'
+    THEN RAISE EXCEPTION 'school contact update was not rolled back after audit failure'; END IF;
   IF (SELECT count(*) FROM public.schoolpro_profile_change_audit) <> 3
     THEN RAISE EXCEPTION 'audit row count changed after rollback'; END IF;
 END $$;

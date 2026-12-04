@@ -228,6 +228,12 @@ assert.equal(customResultSheet.getCell("C5").value, 25);
 assert.equal(customResultSheet.getCell("D5").value, 50);
 assert.equal(customResultSheet.getCell("G5").value, "Nigeria Greater Tomorrow");
 assert.equal(customResultSheet.getCell("E5").value.formula, "SUM(C5:D5)");
+assert.equal(customResultSheet.pageSetup.paperSize, 9);
+assert.equal(customResultSheet.pageSetup.orientation, "landscape");
+assert.equal(customResultSheet.pageSetup.fitToPage, true);
+assert.equal(customResultSheet.pageSetup.fitToWidth, 1);
+assert.equal(customResultSheet.pageSetup.fitToHeight, 0);
+assert.ok(customResultSheet.pageSetup.printArea, "custom class workbook must carry an explicit print area");
 assert.equal(customOutput.formulaCalculation.engine, "hot-formula-parser");
 await assert.rejects(() => buildSchoolProCustomClassResultWorkbook({
   templateBuffer: customTemplateBuffer,

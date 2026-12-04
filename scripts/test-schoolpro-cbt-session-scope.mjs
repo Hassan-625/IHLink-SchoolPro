@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
 const migration=readFileSync('supabase/migrations/20261115100000_schoolpro_cbt_session_scoped_authorization.sql','utf8').replace(/\s+/g,' ').toLowerCase();
-const scoped=readFileSync('supabase/migrations/20261204230000_schoolpro_cbt_section_scoped_management.sql','utf8').replace(/\\s+/g,' ').toLowerCase();
+const scoped=readFileSync('supabase/migrations/20261204230000_schoolpro_cbt_section_scoped_management.sql','utf8').replace(/\s+/g,' ').toLowerCase();
 const manager=readFileSync('src/pages/schoolpro/SchoolProCBTManager.tsx','utf8');
 const bank=readFileSync('src/pages/schoolpro/SchoolProQuestionBank.tsx','utf8');
 

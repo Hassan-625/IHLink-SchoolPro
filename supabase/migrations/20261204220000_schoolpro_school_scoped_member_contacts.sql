@@ -188,6 +188,7 @@ revoke all on function public.schoolpro_correct_member_school_contact_atomic(uui
 grant execute on function public.schoolpro_correct_member_school_contact_atomic(uuid, uuid, uuid, text, text, text, text)
   to service_role;
 
--- Rollback: restore EXECUTE on schoolpro_correct_member_profile_atomic to service_role,
--- then drop schoolpro_correct_member_school_contact_atomic and the school contact table.
+-- Safe rollback is fail-closed: revert the app/Edge Function only if needed, but keep
+-- both correction RPCs revoked and retain this table's data. Do not re-enable the old
+-- global-profile RPC or drop scoped contact rows; recover by forward-fixing the app.
 commit;

@@ -1,6 +1,7 @@
 import ExcelJS from "exceljs";
 import { populateRosterSubjectRows } from "./resultTemplateRosterBinding.mjs";
 import { calculateWorkbookFormulas } from "./excelFormulaCalculation.mjs";
+import { configureWorkbookPrintLayout } from "./workbookPrintLayout.mjs";
 
 const STUDENT_FIELDS = new Set([
   "school_name", "student_name", "student_first_name", "student_middle_name",
@@ -158,6 +159,7 @@ export async function buildSchoolProCustomClassResultWorkbook(options) {
     customFields,
     customFieldValuesByStudent,
   });
+  configureWorkbookPrintLayout(worksheet, { orientation: "landscape", fitToHeight: 0 });
   const formulaCalculation = calculateWorkbookFormulas(workbook);
   Object.assign(workbook.calcProperties, { fullCalcOnLoad: true, forceFullCalc: true, calcMode: "auto" });
   const buffer = await workbook.xlsx.writeBuffer();

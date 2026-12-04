@@ -158,7 +158,8 @@ assert.match(page,/formulaCalculation\?\.engine!==\"hot-formula-parser\"/,'The o
 assert.match(profiles,/unsupportedWorkbookFormula/,'The shared validator is exported from the formula engine for the upload preview.');
 assert.match(formulaEngine,/unsupportedWorkbookFormula\(formula\)/,'The calculator itself must enforce the same allowlist as the UI validator.');
 assert.match(formulaEngine,/SUPPORTED_FUNCTIONS/,'Only functions implemented by the selected formula engine may be calculated.');
-assert.match(formulaEngine,/cross-worksheet formula references are not supported/,'The engine must reject unsupported cross-sheet dependencies.');
+assert.match(formulaEngine,/rewriteCrossSheetReferences/,'The engine must resolve direct cross-worksheet dependencies.');
+assert.match(formulaEngine,/external workbook links are not recalculated/,'The engine must continue to reject external workbook references.');
 assert.match(formulaEngine,/SUPPORTED_FORMULAS/,'Formula acceptance must match the actual parser-supported function catalogue.');
 assert.match(formulaEngine,/formula function\(s\) not supported for verified calculation/,'Unsupported/custom functions must fail closed.');
 assert.match(formulaEngine,/UNSUPPORTED_FUNCTIONS/,'Volatile and date-serial-sensitive functions must not be reported as verified.');

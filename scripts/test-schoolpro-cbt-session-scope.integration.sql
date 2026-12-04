@@ -276,7 +276,7 @@ begin
  end if;
  if (select count(*) from public.schoolpro_cbt_tests where id='60000000-0000-0000-0000-000000000013')<>1 then raise exception 'FAIL: Principal cannot read appointed junior-secondary section'; end if;
  if (select count(*) from public.schoolpro_cbt_tests where id='60000000-0000-0000-0000-000000000009')<>0 then raise exception 'FAIL: Principal read unassigned senior-secondary class'; end if;
-end $;
+end $$;
 reset role;
 
 -- Form Master has own-class test read only, not authoring or question-bank writes.

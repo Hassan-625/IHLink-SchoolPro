@@ -100,6 +100,31 @@ $function$;
 revoke all on function private.schoolpro_cbt_form_master_read(uuid,uuid,text) from public,anon;
 grant execute on function private.schoolpro_cbt_form_master_read(uuid,uuid,text) to authenticated;
 
+create or replace function private.schoolpro_cbt_test_management_access(
+  p_school uuid,
+  p_class uuid,
+  p_session text
+)
+returns boolean
+language sql
+stable
+security definer
+set search_path=''
+as $function$
+  select
+    private.schoolpro_cbt_management_access(p_school)
+    and (p_session is null or private.schoolpro_valid_session(btrim(p_session)))
+    or (
+      private.schoolpro_cbt_class_management_access(p_school,p_class)
+      and p_class is not null
+      and p_session is not null
+      and private.schoolpro_valid_session(btrim(p_session))
+    );
+$function$;
+
+revoke all on function private.schoolpro_cbt_test_management_access(uuid,uuid,text) from public,anon;
+grant execute on function private.schoolpro_cbt_test_management_access(uuid,uuid,text) to authenticated;
+
 create or replace function private.schoolpro_cbt_can_author(
   p_school uuid,
   p_class uuid,
@@ -152,20 +177,9 @@ as $function$
     and private.schoolpro_operationally_active(p_school)
     and private.schoolpro_module_allowed(p_school,'cbt')
     and (
-      (
-        private.schoolpro_cbt_management_access(p_school)
-        or (
-          private.schoolpro_cbt_class_management_access(p_school,p_class)
-          and p_session is not null
-          and private.schoolpro_valid_session(btrim(p_session))
-        )
-      )
+      private.schoolpro_cbt_test_management_access(p_school,p_class,p_session)
       or private.schoolpro_cbt_staff_scope(p_school,p_class,p_subject,p_session)
       or private.schoolpro_cbt_form_master_read(p_school,p_class,p_session)
-      or (
-        private.schoolpro_cbt_management_access(p_school)
-        and (p_session is null or private.schoolpro_valid_session(btrim(p_session)))
-      )
     );
 $function$;
 
@@ -282,21 +296,7 @@ with check (
     select 1 from public.schoolpro_cbt_tests t
     where t.id=test_id
       and (
-        (
-          private.schoolpro_cbt_management_access(t.school_id)
-          or (
-            (
-          private.schoolpro_cbt_management_access(t.school_id)
-          or (
-            private.schoolpro_cbt_class_management_access(t.school_id,t.class_id)
-            and t.session is not null
-            and private.schoolpro_valid_session(btrim(t.session))
-          )
-        )
-            and t.session is not null
-            and private.schoolpro_valid_session(btrim(t.session))
-          )
-        )
+        private.schoolpro_cbt_test_management_access(t.school_id,t.class_id,t.session)
         or (
           t.status='draft'
           and t.created_by=(select auth.uid())
@@ -324,14 +324,7 @@ using (
     select 1 from public.schoolpro_cbt_tests t
     where t.id=test_id
       and (
-        (
-          private.schoolpro_cbt_management_access(t.school_id)
-          or (
-            private.schoolpro_cbt_class_management_access(t.school_id,t.class_id)
-            and t.session is not null
-            and private.schoolpro_valid_session(btrim(t.session))
-          )
-        )
+        private.schoolpro_cbt_test_management_access(t.school_id,t.class_id,t.session)
         or (
           t.status='draft'
           and t.created_by=(select auth.uid())
@@ -345,7 +338,7 @@ with check (
     select 1 from public.schoolpro_cbt_tests t
     where t.id=test_id
       and (
-        private.schoolpro_cbt_class_management_access(t.school_id,t.class_id)
+        private.schoolpro_cbt_test_management_access(t.school_id,t.class_id,t.session)
         or (
           t.status='draft'
           and t.created_by=(select auth.uid())
@@ -373,7 +366,7 @@ using (
     select 1 from public.schoolpro_cbt_tests t
     where t.id=test_id
       and (
-        private.schoolpro_cbt_class_management_access(t.school_id,t.class_id)
+        private.schoolpro_cbt_test_management_access(t.school_id,t.class_id,t.session)
         or (
           t.status='draft'
           and t.created_by=(select auth.uid())
@@ -405,14 +398,7 @@ using (
         )
       )
       and (
-        (
-          private.schoolpro_cbt_management_access(t.school_id)
-          or (
-            private.schoolpro_cbt_class_management_access(t.school_id,t.class_id)
-            and t.session is not null
-            and private.schoolpro_valid_session(btrim(t.session))
-          )
-        )
+        private.schoolpro_cbt_test_management_access(t.school_id,t.class_id,t.session)
         or (
           t.created_by=(select auth.uid())
           and private.schoolpro_cbt_staff_scope(t.school_id,t.class_id,t.subject_id,t.session)
@@ -437,7 +423,7 @@ with check (
         )
       )
       and (
-        private.schoolpro_cbt_class_management_access(t.school_id,t.class_id)
+        private.schoolpro_cbt_test_management_access(t.school_id,t.class_id,t.session)
         or (
           t.created_by=(select auth.uid())
           and schoolpro_cbt_eligibility.assigned_by=(select auth.uid())

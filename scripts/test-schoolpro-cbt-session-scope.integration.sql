@@ -20,7 +20,7 @@ create function private.schoolpro_valid_session(p_session text) returns boolean 
 $$;
 create function public.schoolpro_can_manage_cbt(p_school uuid) returns boolean language sql stable as $$
   select auth.uid()='00000000-0000-0000-0000-000000000005'::uuid
-$;
+$$;
 create function public.schoolpro_can_author_cbt(p_school uuid) returns boolean language sql stable security definer as $$ select public.schoolpro_can_manage_cbt(p_school) $$;
 create function public.mark_schoolpro_cbt_theory(p_attempt uuid,p_question uuid,p_marks numeric,p_feedback text default null) returns jsonb language sql stable security definer as $$ select '{}'::jsonb $$;
 grant usage on schema auth,private to authenticated;
@@ -66,7 +66,7 @@ as $
     and m.user_id=auth.uid() and m.status='active'
     and m.role in ('head_teacher','vice_principal','administrator')
  )
-$;
+$$;
 
 alter table public.schoolpro_cbt_tests enable row level security;
 alter table public.schoolpro_question_bank enable row level security;
@@ -135,6 +135,7 @@ insert into public.schoolpro_subject_assignments values
  ('50000000-0000-0000-0000-000000000006','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','10000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000002','40000000-0000-0000-0000-000000000006','2026/2027',null);
 
 \ir ../supabase/migrations/20261115100000_schoolpro_cbt_session_scoped_authorization.sql
+\ir ../supabase/migrations/20261204230000_schoolpro_cbt_section_scoped_management.sql
 
 do $$
 begin

@@ -233,6 +233,7 @@ export function SchoolProResultTemplates(){const [visibleStudentIds,setVisibleSt
    const template=resultMeta.template as Template;
    const sheet=workbook.getWorksheet(template.sheet_name)||workbook.worksheets[0];
    if(!sheet)throw new Error("The reviewed workbook worksheet is no longer available.");
+   configureWorkbookPrintLayout(sheet,{orientation:"portrait",fitToHeight:1});
    if(resultMeta.isPublished){
     const issued=await supabase.functions.invoke("schoolpro-issue-result-verification",{body:{student_id:resultMeta.studentId,term:resultMeta.term,session:resultMeta.session}});
     if(issued.error||!issued.data?.verification_code)throw new Error("The published result verification code could not be issued. The workbook has not been stored.");

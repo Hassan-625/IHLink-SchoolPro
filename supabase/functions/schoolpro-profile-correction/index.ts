@@ -46,7 +46,7 @@ Deno.serve(async (req: Request) => {
       return reply({ error: 'Enter a valid phone number.' }, 400);
     }
 
-    const { data, error } = await admin.rpc('schoolpro_correct_member_profile_atomic', {
+    const { data, error } = await admin.rpc('schoolpro_correct_member_school_contact_atomic', {
       p_school_id: schoolId,
       p_target_user_id: targetUserId,
       p_actor_id: actor.id,

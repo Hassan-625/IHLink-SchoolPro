@@ -57,7 +57,7 @@ create table public.schoolpro_cbt_answers(
 );
 create function private.schoolpro_member_leads_class(p_school uuid,p_class uuid) returns boolean
 language sql stable security definer set search_path=''
-as $
+as $$
  select exists(
   select 1 from public.schoolpro_classes c
   join public.schoolpro_section_leaders sl on sl.school_id=c.school_id and sl.section=c.level and sl.ended_at is null
@@ -151,7 +151,7 @@ begin
 end $$;
 
 -- Verify the old broad public entry points are no longer executable.
-do $
+do $$
 begin
  if has_function_privilege('authenticated','public.schoolpro_can_author_cbt(uuid)','EXECUTE') then raise exception 'FAIL: legacy authorizer remains executable'; end if;
  if has_function_privilege('authenticated','public.mark_schoolpro_cbt_theory(uuid,uuid,numeric,text)','EXECUTE') then raise exception 'FAIL: legacy theory RPC remains executable'; end if;
@@ -169,7 +169,7 @@ reset role;
 -- Head Teacher can manage only the appointed primary section.
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000013',true);
-do $
+do $$
 begin
  if (select count(*) from public.schoolpro_cbt_tests where id='60000000-0000-0000-0000-000000000001')<>1 then raise exception 'FAIL: Head Teacher cannot read own section'; end if;
  if (select count(*) from public.schoolpro_cbt_tests where id='60000000-0000-0000-0000-000000000009')<>0 then raise exception 'FAIL: Head Teacher read another section'; end if;
@@ -190,7 +190,7 @@ reset role;
 -- Form Master has own-class test read only, not authoring or question-bank writes.
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000012',true);
-do $
+do $$
 begin
  if (select count(*) from public.schoolpro_cbt_tests where id='60000000-0000-0000-0000-000000000001')<>1 then raise exception 'FAIL: Form Master cannot read own class'; end if;
  if (select count(*) from public.schoolpro_cbt_tests where id='60000000-0000-0000-0000-000000000009')<>0 then raise exception 'FAIL: Form Master read another class'; end if;

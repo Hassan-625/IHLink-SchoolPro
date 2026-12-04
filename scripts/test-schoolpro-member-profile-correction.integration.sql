@@ -65,11 +65,11 @@ INSERT INTO public.schoolpro_guardian_links(id,school_id,student_id,guardian_use
 
 SELECT set_config('request.jwt.claim.role','service_role',false);
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
-SELECT public.schoolpro_correct_member_profile_atomic(
+SELECT public.schoolpro_correct_member_school_contact_atomic(
  '20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002',
  '10000000-0000-0000-0000-000000000001','Staff','Middle','Corrected','+2348012345678'
 );
-SELECT public.schoolpro_correct_member_profile_atomic(
+SELECT public.schoolpro_correct_member_school_contact_atomic(
  '20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000003',
  '10000000-0000-0000-0000-000000000001','Guardian','Middle','Corrected','08012345678'
 );
@@ -154,7 +154,7 @@ UPDATE public.schoolpro_members SET status='suspended'
 WHERE user_id='10000000-0000-0000-0000-000000000002';
 DO $$ BEGIN
   BEGIN
-    PERFORM public.schoolpro_correct_member_profile_atomic(
+    PERFORM public.schoolpro_correct_member_school_contact_atomic(
       '20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002',
       '10000000-0000-0000-0000-000000000001','Suspended','Staff','Denied',null);
     RAISE EXCEPTION 'suspended staff membership unexpectedly authorized correction';
@@ -184,7 +184,7 @@ UPDATE public.profiles SET status='suspended'
 WHERE id='10000000-0000-0000-0000-000000000002';
 DO $$ BEGIN
   BEGIN
-    PERFORM public.schoolpro_correct_member_profile_atomic(
+    PERFORM public.schoolpro_correct_member_school_contact_atomic(
       '20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002',
       '10000000-0000-0000-0000-000000000001','Inactive','Staff','Denied',null);
     RAISE EXCEPTION 'inactive target account unexpectedly authorized correction';
@@ -199,7 +199,7 @@ WHERE id='10000000-0000-0000-0000-000000000002';
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000004',false);
 DO $$ BEGIN
   BEGIN
-    PERFORM public.schoolpro_correct_member_profile_atomic(
+    PERFORM public.schoolpro_correct_member_school_contact_atomic(
       '20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002',
       '10000000-0000-0000-0000-000000000004','No','Access','Allowed',null);
     RAISE EXCEPTION 'unauthorized actor unexpectedly succeeded';
@@ -211,7 +211,7 @@ UPDATE public.profiles SET status='suspended' WHERE id='10000000-0000-0000-0000-
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 DO $$ BEGIN
   BEGIN
-    PERFORM public.schoolpro_correct_member_profile_atomic(
+    PERFORM public.schoolpro_correct_member_school_contact_atomic(
       '20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002',
       '10000000-0000-0000-0000-000000000001','Inactive','Admin','Denied',null);
     RAISE EXCEPTION 'inactive actor unexpectedly succeeded';
@@ -229,7 +229,7 @@ BEFORE INSERT ON public.schoolpro_profile_change_audit
 FOR EACH ROW EXECUTE FUNCTION public.reject_profile_audit_for_test();
 DO $$ BEGIN
   BEGIN
-    PERFORM public.schoolpro_correct_member_profile_atomic(
+    PERFORM public.schoolpro_correct_member_school_contact_atomic(
       '20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002',
       '10000000-0000-0000-0000-000000000001','Rollback','Must','Persist','08000000000');
     RAISE EXCEPTION 'audit failure did not abort correction';

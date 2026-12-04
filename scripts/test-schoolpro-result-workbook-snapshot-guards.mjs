@@ -18,6 +18,7 @@ assert.doesNotMatch(source,/const grade=\(score:number\)=>score>=80/,"Workbook g
 assert.match(source,/if\(!overall\)throw new Error\("The active grading scale does not cover this overall average/,"Overall workbook grades must require a matching configured school grade band");
 assert.match(source,/if\(!band\)throw new Error\("The active grading scale does not cover every subject score/,"Subject workbook grades must require a matching configured school grade band");
 assert.doesNotMatch(source,/profileGrade\|\|band\?\.label\|\|grade\(score\)/,"Subject grade output must not fall back to hard-coded grade thresholds");
+assert.doesNotMatch(source,/profileGrade|profileRemark|layout\?\.grade_thresholds/,"Template-specific grade thresholds must not override the configured school grading scale");
 assert.doesNotMatch(source,/overall\?\.label\|\|grade\(average\)/,"Overall grade output must not fall back to hard-coded grade thresholds");
 assert.match(source,/resultSnapshot:\(classResults\.data\|\|\[\]\)\.map/,"Class batch must capture the complete class result snapshot");
 assert.doesNotMatch(source,/assessment_scores:row\.assessment_scores,updated_at:row\.updated_at/,"Client snapshots must use the same fields as the database snapshot comparison");

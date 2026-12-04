@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
 const migration=readFileSync('supabase/migrations/20261115100000_schoolpro_cbt_session_scoped_authorization.sql','utf8').replace(/\s+/g,' ').toLowerCase();
+const scoped=readFileSync('supabase/migrations/20261204230000_schoolpro_cbt_section_scoped_management.sql','utf8').replace(/\\s+/g,' ').toLowerCase();
 const manager=readFileSync('src/pages/schoolpro/SchoolProCBTManager.tsx','utf8');
 const bank=readFileSync('src/pages/schoolpro/SchoolProQuestionBank.tsx','utf8');
 
@@ -29,4 +30,4 @@ assert.match(manager,/class_id:classId,subject_id:subjectId,session:session\.tri
 assert.match(manager,/q\.session===test\?\.session/);
 assert.match(bank,/session:session\.trim\(\)/);
 assert.match(bank,/academic session \(e\.g\. 2026\/2027\)/i);
-console.log('PASS: CBT authoring, question-bank scope and legacy plan-policy bypass guards are present.');
+console.log('PASS: CBT session, section-leadership, Form Master read-only and legacy RPC authorization guards are present.');

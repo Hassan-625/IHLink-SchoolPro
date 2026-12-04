@@ -186,9 +186,8 @@ export function SchoolProResultTemplates(){const [visibleStudentIds,setVisibleSt
     const summary=subjectClassSummary((classResultsQuery.data||[]) as any[],result.subject_id,targetStudentId,termNames.slice(0,termIndex+1),Number(rank.class_population||0));
     if(template.columns.subject_position)writeMappedCell(`${template.columns.subject_position}${row}`,summary?.position??null);
     if(template.columns.subject_class_average)writeMappedCell(`${template.columns.subject_class_average}${row}`,summary?.classAverage??null);
-    const thresholds=layout?.grade_thresholds as number[]|undefined,level=thresholds?thresholds.findIndex(cutoff=>score>=cutoff):-1,profileGrade=thresholds?["A","B","C","D","E","F"][level<0?5:level]:null,profileRemark=thresholds?["Excellent","Good","Average","Fair","Poor","Fail"][level<0?5:level]:null;
-    if(template.columns.grade)writeMappedCell(`${template.columns.grade}${row}`,profileGrade||band.label);
-    if(template.columns.subject_remark)writeMappedCell(`${template.columns.subject_remark}${row}`,profileRemark||band?.remark||"");
+    if(template.columns.grade)writeMappedCell(`${template.columns.grade}${row}`,band.label);
+    if(template.columns.subject_remark)writeMappedCell(`${template.columns.subject_remark}${row}`,band.remark||"");
     if(template.columns.status)writeMappedCell(`${template.columns.status}${row}`,result.status);
    });
    // Add term totals below the final reserved subject row.

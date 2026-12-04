@@ -61,6 +61,7 @@ INSERT INTO public.schoolpro_guardian_links(id,school_id,student_id,guardian_use
 ('40000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000003','active');
 
 \i supabase/migrations/20261117230000_schoolpro_atomic_member_profile_corrections.sql
+\i supabase/migrations/20261204220000_schoolpro_school_scoped_member_contacts.sql
 
 SELECT set_config('request.jwt.claim.role','service_role',false);
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);

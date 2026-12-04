@@ -13,6 +13,7 @@ const isFormulaCell=(cell:any)=>Boolean(cell?.formula||cell?.value?.sharedFormul
 import {saveSchoolFile,downloadSchoolFile,schoolFileName,XLSX_MIME} from '@/lib/schoolDownloads';
 import {SharedTemplateGallery,sampleTemplateUrl} from '@/components/schoolpro/SharedTemplateGallery';
 import {prepareA4ResultSheet} from '@/lib/a4ResultTemplate';
+import {configureWorkbookPrintLayout} from '@/lib/workbookPrintLayout.mjs';
 import {WorkbookMappingPreview} from '@/components/schoolpro/WorkbookMappingPreview';
 import {resultTemplateProfile,resolveSubjectRowsById,unsupportedWorkbookFormula,combineAssessment,subjectClassSummary,assessmentMaximumForResults,sumResultTotals} from '@/lib/resultTemplateProfiles';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";

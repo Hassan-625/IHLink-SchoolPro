@@ -10,19 +10,19 @@ create type public.user_role as enum ('super_admin','user');
 create function auth.uid() returns uuid language sql stable as $$
   select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid
 $$;
-create function private.is_active_account() returns boolean language sql stable as $ select auth.uid() is not null $;
-create function private.is_admin(p_roles public.user_role[]) returns boolean language sql stable as $ select false $;
+create function private.is_active_account() returns boolean language sql stable as $$ select auth.uid() is not null $$;
+create function private.is_admin(p_roles public.user_role[]) returns boolean language sql stable as $$ select false $$;
 create function private.schoolpro_operationally_active(p_school uuid) returns boolean language sql stable as $$ select p_school is not null $$;
 create function private.schoolpro_module_allowed(p_school uuid,p_module text) returns boolean language sql stable as $$ select p_school is not null and p_module='cbt' $$;
 create function private.schoolpro_valid_session(p_session text) returns boolean language sql immutable as $$
   select p_session ~ '^[0-9]{4}/[0-9]{4}$'
      and split_part(p_session,'/',2)::integer=split_part(p_session,'/',1)::integer+1
 $$;
-create function public.schoolpro_can_manage_cbt(p_school uuid) returns boolean language sql stable as $
+create function public.schoolpro_can_manage_cbt(p_school uuid) returns boolean language sql stable as $$
   select auth.uid()='00000000-0000-0000-0000-000000000005'::uuid
 $;
-create function public.schoolpro_can_author_cbt(p_school uuid) returns boolean language sql stable security definer as $ select public.schoolpro_can_manage_cbt(p_school) $;
-create function public.mark_schoolpro_cbt_theory(p_attempt uuid,p_question uuid,p_marks numeric,p_feedback text default null) returns jsonb language sql stable security definer as $ select '{}'::jsonb $;
+create function public.schoolpro_can_author_cbt(p_school uuid) returns boolean language sql stable security definer as $$ select public.schoolpro_can_manage_cbt(p_school) $$;
+create function public.mark_schoolpro_cbt_theory(p_attempt uuid,p_question uuid,p_marks numeric,p_feedback text default null) returns jsonb language sql stable security definer as $$ select '{}'::jsonb $$;
 grant usage on schema auth,private to authenticated;
 grant execute on all functions in schema auth,private to authenticated;
 grant execute on function public.schoolpro_can_manage_cbt(uuid) to authenticated;
@@ -154,7 +154,7 @@ do $
 begin
  if has_function_privilege('authenticated','public.schoolpro_can_author_cbt(uuid)','EXECUTE') then raise exception 'FAIL: legacy authorizer remains executable'; end if;
  if has_function_privilege('authenticated','public.mark_schoolpro_cbt_theory(uuid,uuid,numeric,text)','EXECUTE') then raise exception 'FAIL: legacy theory RPC remains executable'; end if;
-end $;
+end $$;
 
 -- Seed an additional class test under Exam Officer authority.
 set local role authenticated;
@@ -183,7 +183,7 @@ begin
   values('70000000-0000-0000-0000-000000000011','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','30000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002','2026/2027','theory','Wrong section',5,auth.uid());
   raise exception 'FAIL: Head Teacher inserted another section question';
  exception when insufficient_privilege then null; end;
-end $;
+end $$;
 reset role;
 
 -- Form Master has own-class test read only, not authoring or question-bank writes.
@@ -203,7 +203,7 @@ begin
   values('70000000-0000-0000-0000-000000000012','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','30000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','2026/2027','theory','Form Master write',5,auth.uid());
   raise exception 'FAIL: Form Master created a question';
  exception when insufficient_privilege then null; end;
-end $;
+end $$;
 reset role;
 
 -- Assigned teacher can create only a draft in the exact active allocation.

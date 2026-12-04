@@ -101,6 +101,7 @@ grant select,insert,update,delete on all tables in schema public to authenticate
 insert into public.schoolpro_classes(id,school_id,archived_at,level,form_teacher_id) values
  ('10000000-0000-0000-0000-000000000001','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',null,'primary','40000000-0000-0000-0000-000000000008'),
  ('10000000-0000-0000-0000-000000000002','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',null,'senior_secondary',null),
+ ('10000000-0000-0000-0000-000000000003','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',null,'junior_secondary',null),
  ('20000000-0000-0000-0000-000000000001','bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',null,'primary',null);
 insert into public.schoolpro_schools(id,owner_id) values
  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','00000000-0000-0000-0000-000000000020'),
@@ -118,10 +119,12 @@ insert into public.schoolpro_members values
  ('40000000-0000-0000-0000-000000000007','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','00000000-0000-0000-0000-000000000005','active','exam_officer',null),
  ('40000000-0000-0000-0000-000000000008','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','00000000-0000-0000-0000-000000000012','active','class_teacher',null),
  ('40000000-0000-0000-0000-000000000009','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','00000000-0000-0000-0000-000000000013','active','head_teacher','Head Teacher'),
- ('40000000-0000-0000-0000-000000000010','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','00000000-0000-0000-0000-000000000014','active','vice_principal','Vice Principal');
+ ('40000000-0000-0000-0000-000000000010','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','00000000-0000-0000-0000-000000000014','active','vice_principal','Vice Principal'),
+ ('40000000-0000-0000-0000-000000000011','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','00000000-0000-0000-0000-000000000015','active','administrator','Principal');
 insert into public.schoolpro_section_leaders(school_id,member_id,section,ended_at) values
  ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','40000000-0000-0000-0000-000000000009','primary',null),
- ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','40000000-0000-0000-0000-000000000010','senior_secondary',null);
+ ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','40000000-0000-0000-0000-000000000010','senior_secondary',null),
+ ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','40000000-0000-0000-0000-000000000011','junior_secondary',null);
 insert into public.schoolpro_students(id,school_id,user_id,class_id,status,transferred_out_at)
 values
  ('80000000-0000-0000-0000-000000000003','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','00000000-0000-0000-0000-000000000010','10000000-0000-0000-0000-000000000002','active',null),
@@ -164,6 +167,8 @@ insert into public.schoolpro_cbt_tests(id,school_id,title,class_id,subject_id,se
 values('60000000-0000-0000-0000-000000000009','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','Secondary test','10000000-0000-0000-0000-000000000002','30000000-0000-0000-0000-000000000001','2026/2027','draft',auth.uid());
 insert into public.schoolpro_question_bank(id,school_id,subject_id,class_id,session,question_type,question_text,marks,created_by)
 values('70000000-0000-0000-0000-000000000009','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','30000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002','2026/2027','theory','Secondary question',5,auth.uid());
+insert into public.schoolpro_cbt_tests(id,school_id,title,class_id,subject_id,session,status,created_by)
+values('60000000-0000-0000-0000-000000000013','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','Junior Secondary test','10000000-0000-0000-0000-000000000003','30000000-0000-0000-0000-000000000001','2026/2027','draft',auth.uid());
 reset role;
 
 -- Head Teacher can manage only the appointed primary section.
@@ -185,6 +190,31 @@ begin
   raise exception 'FAIL: Head Teacher inserted another section question';
  exception when insufficient_privilege then null; end;
 end $$;
+reset role;
+
+-- Vice Principal can manage only the appointed senior-secondary section.
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000014',true);
+do $
+begin
+ if (select count(*) from public.schoolpro_cbt_tests where id='60000000-0000-0000-0000-000000000009')<>1 then raise exception 'FAIL: Vice Principal cannot read appointed section'; end if;
+ if (select count(*) from public.schoolpro_cbt_tests where id='60000000-0000-0000-0000-000000000001')<>0 then raise exception 'FAIL: Vice Principal read unassigned section'; end if;
+ update public.schoolpro_cbt_tests set title='Vice Principal reviewed' where id='60000000-0000-0000-0000-000000000009';
+ if not found then raise exception 'FAIL: Vice Principal cannot manage appointed section'; end if;
+end $;
+reset role;
+
+-- Principal authority is section-scoped, not school-wide.
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000015',true);
+do $
+begin
+ if private.schoolpro_cbt_management_access('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa') then
+   raise exception 'FAIL: Principal received school-wide CBT management';
+ end if;
+ if (select count(*) from public.schoolpro_cbt_tests where id='60000000-0000-0000-0000-000000000013')<>1 then raise exception 'FAIL: Principal cannot read appointed junior-secondary section'; end if;
+ if (select count(*) from public.schoolpro_cbt_tests where id='60000000-0000-0000-0000-000000000009')<>0 then raise exception 'FAIL: Principal read unassigned senior-secondary class'; end if;
+end $;
 reset role;
 
 -- Form Master has own-class test read only, not authoring or question-bank writes.

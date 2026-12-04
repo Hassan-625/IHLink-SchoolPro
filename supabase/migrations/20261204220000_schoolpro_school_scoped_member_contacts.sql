@@ -46,7 +46,7 @@ create policy schoolpro_member_school_contacts_admin_read
     )
   );
 
-create or replace function public.schoolpro_correct_member_profile_atomic(
+create or replace function public.schoolpro_correct_member_school_contact_atomic(
   p_school_id uuid,
   p_target_user_id uuid,
   p_actor_id uuid,
@@ -180,9 +180,14 @@ begin
 end;
 $$;
 
+-- Disable the previous service-role-only global-profile correction RPC.
 revoke all on function public.schoolpro_correct_member_profile_atomic(uuid, uuid, uuid, text, text, text, text)
+  from service_role;
+revoke all on function public.schoolpro_correct_member_school_contact_atomic(uuid, uuid, uuid, text, text, text, text)
   from public, anon, authenticated;
-grant execute on function public.schoolpro_correct_member_profile_atomic(uuid, uuid, uuid, text, text, text, text)
+grant execute on function public.schoolpro_correct_member_school_contact_atomic(uuid, uuid, uuid, text, text, text, text)
   to service_role;
 
+-- Rollback: restore EXECUTE on schoolpro_correct_member_profile_atomic to service_role,
+-- then drop schoolpro_correct_member_school_contact_atomic and the school contact table.
 commit;

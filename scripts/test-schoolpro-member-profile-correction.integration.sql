@@ -74,8 +74,10 @@ SELECT public.schoolpro_correct_member_profile_atomic(
 );
 DO $$
 BEGIN
-  IF (SELECT first_name||'|'||middle_name||'|'||last_name||'|'||phone||'|'||email FROM public.profiles WHERE id='10000000-0000-0000-0000-000000000002')
-     <> 'Staff|Middle|Corrected|+2348012345678|staff@example.test' THEN RAISE EXCEPTION 'staff correction/email preservation failed'; END IF;
+  IF (SELECT first_name||'|'||middle_name||'|'||last_name||'|'||coalesce(phone,'') FROM public.profiles WHERE id='10000000-0000-0000-0000-000000000002')
+     <> 'Old||Staff|08000000000' THEN RAISE EXCEPTION 'shared staff identity was changed'; END IF;
+  IF (SELECT first_name||'|'||middle_name||'|'||last_name||'|'||phone FROM public.schoolpro_member_school_contacts WHERE school_id='20000000-0000-0000-0000-000000000001' AND user_id='10000000-0000-0000-0000-000000000002')
+     <> 'Staff|Middle|Corrected|+2348012345678' THEN RAISE EXCEPTION 'school-scoped staff contact was not saved'; END IF;
   IF (SELECT count(*) FROM public.schoolpro_profile_change_audit) <> 2 THEN RAISE EXCEPTION 'expected two atomic audit rows'; END IF;
 END $$;
 

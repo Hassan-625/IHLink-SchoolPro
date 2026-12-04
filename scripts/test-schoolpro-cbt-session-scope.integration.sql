@@ -171,6 +171,67 @@ insert into public.schoolpro_cbt_tests(id,school_id,title,class_id,subject_id,se
 values('60000000-0000-0000-0000-000000000013','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','Junior Secondary test','10000000-0000-0000-0000-000000000003','30000000-0000-0000-0000-000000000001','2026/2027','draft',auth.uid());
 reset role;
 
+-- Assigned teacher can create only a draft in the exact active allocation.
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
+insert into public.schoolpro_cbt_tests(id,school_id,title,class_id,subject_id,session,status,created_by)
+values('60000000-0000-0000-0000-000000000001','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','Assigned test','10000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001','2026/2027','draft','00000000-0000-0000-0000-000000000001');
+do $$
+begin
+  begin
+    insert into public.schoolpro_cbt_tests(id,school_id,title,class_id,subject_id,session,status,created_by)
+    values('60000000-0000-0000-0000-000000000002','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','Wrong session','10000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001','2025/2026','draft',auth.uid());
+    raise exception 'FAIL: wrong-session test was accepted';
+  exception when insufficient_privilege then null; end;
+  begin
+    insert into public.schoolpro_cbt_tests(id,school_id,title,class_id,subject_id,session,status,created_by)
+    values('60000000-0000-0000-0000-000000000005','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','Wrong subject','10000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000002','2026/2027','draft',auth.uid());
+    raise exception 'FAIL: wrong-subject test was accepted';
+  exception when insufficient_privilege then null; end;
+end $$;
+insert into public.schoolpro_question_bank(id,school_id,subject_id,class_id,session,question_type,question_text,marks,created_by)
+values('70000000-0000-0000-0000-000000000001','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','30000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','2026/2027','theory','Explain the topic',5,auth.uid());
+do $$
+begin
+  begin
+    insert into public.schoolpro_question_bank(id,school_id,subject_id,class_id,session,question_type,question_text,marks,created_by)
+    values('70000000-0000-0000-0000-000000000002','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','30000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','2025/2026','theory','Stale allocation',5,auth.uid());
+    raise exception 'FAIL: wrong-session question was accepted';
+  exception when insufficient_privilege then null; end;
+  begin
+    insert into public.schoolpro_question_bank(id,school_id,subject_id,class_id,session,question_type,question_text,marks,created_by)
+    values('70000000-0000-0000-0000-000000000003','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','30000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002','2026/2027','theory','Wrong class',5,auth.uid());
+    raise exception 'FAIL: wrong-class question was accepted';
+  exception when insufficient_privilege then null; end;
+end $$;
+insert into public.schoolpro_cbt_test_questions(test_id,question_id,position)
+values('60000000-0000-0000-0000-000000000001','70000000-0000-0000-0000-000000000001',1);
+insert into public.schoolpro_cbt_eligibility(school_id,test_id,student_id,class_id,eligible,assigned_by)
+values('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','60000000-0000-0000-0000-000000000001',null,'10000000-0000-0000-0000-000000000001',true,auth.uid());
+insert into public.schoolpro_cbt_eligibility(school_id,test_id,student_id,class_id,eligible,assigned_by)
+values('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','60000000-0000-0000-0000-000000000001','80000000-0000-0000-0000-000000000004',null,true,auth.uid());
+do $$
+begin
+  begin
+    insert into public.schoolpro_cbt_eligibility(school_id,test_id,student_id,class_id,eligible,assigned_by)
+    values('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','60000000-0000-0000-0000-000000000001',null,'10000000-0000-0000-0000-000000000002',true,auth.uid());
+    raise exception 'FAIL: teacher assigned eligibility to a different class';
+  exception when insufficient_privilege then null; end;
+  begin
+    insert into public.schoolpro_cbt_eligibility(school_id,test_id,student_id,class_id,eligible,assigned_by)
+    values('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','60000000-0000-0000-0000-000000000001','80000000-0000-0000-0000-000000000003',null,true,auth.uid());
+    raise exception 'FAIL: teacher assigned an out-of-class student';
+  exception when insufficient_privilege then null; end;
+end $$;
+do $$
+begin
+  begin
+    update public.schoolpro_cbt_tests set status='published' where id='60000000-0000-0000-0000-000000000001';
+    raise exception 'FAIL: assigned author published own test';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+
 -- Head Teacher can manage only the appointed primary section.
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000013',true);
@@ -235,67 +296,6 @@ begin
   values('70000000-0000-0000-0000-000000000012','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','30000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','2026/2027','theory','Form Master write',5,auth.uid());
   raise exception 'FAIL: Form Master created a question';
  exception when insufficient_privilege then null; end;
-end $$;
-reset role;
-
--- Assigned teacher can create only a draft in the exact active allocation.
-set local role authenticated;
-select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000001',true);
-insert into public.schoolpro_cbt_tests(id,school_id,title,class_id,subject_id,session,status,created_by)
-values('60000000-0000-0000-0000-000000000001','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','Assigned test','10000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001','2026/2027','draft','00000000-0000-0000-0000-000000000001');
-do $$
-begin
-  begin
-    insert into public.schoolpro_cbt_tests(id,school_id,title,class_id,subject_id,session,status,created_by)
-    values('60000000-0000-0000-0000-000000000002','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','Wrong session','10000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001','2025/2026','draft',auth.uid());
-    raise exception 'FAIL: wrong-session test was accepted';
-  exception when insufficient_privilege then null; end;
-  begin
-    insert into public.schoolpro_cbt_tests(id,school_id,title,class_id,subject_id,session,status,created_by)
-    values('60000000-0000-0000-0000-000000000005','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','Wrong subject','10000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000002','2026/2027','draft',auth.uid());
-    raise exception 'FAIL: wrong-subject test was accepted';
-  exception when insufficient_privilege then null; end;
-end $$;
-insert into public.schoolpro_question_bank(id,school_id,subject_id,class_id,session,question_type,question_text,marks,created_by)
-values('70000000-0000-0000-0000-000000000001','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','30000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','2026/2027','theory','Explain the topic',5,auth.uid());
-do $$
-begin
-  begin
-    insert into public.schoolpro_question_bank(id,school_id,subject_id,class_id,session,question_type,question_text,marks,created_by)
-    values('70000000-0000-0000-0000-000000000002','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','30000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','2025/2026','theory','Stale allocation',5,auth.uid());
-    raise exception 'FAIL: wrong-session question was accepted';
-  exception when insufficient_privilege then null; end;
-  begin
-    insert into public.schoolpro_question_bank(id,school_id,subject_id,class_id,session,question_type,question_text,marks,created_by)
-    values('70000000-0000-0000-0000-000000000003','aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','30000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002','2026/2027','theory','Wrong class',5,auth.uid());
-    raise exception 'FAIL: wrong-class question was accepted';
-  exception when insufficient_privilege then null; end;
-end $$;
-insert into public.schoolpro_cbt_test_questions(test_id,question_id,position)
-values('60000000-0000-0000-0000-000000000001','70000000-0000-0000-0000-000000000001',1);
-insert into public.schoolpro_cbt_eligibility(school_id,test_id,student_id,class_id,eligible,assigned_by)
-values('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','60000000-0000-0000-0000-000000000001',null,'10000000-0000-0000-0000-000000000001',true,auth.uid());
-insert into public.schoolpro_cbt_eligibility(school_id,test_id,student_id,class_id,eligible,assigned_by)
-values('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','60000000-0000-0000-0000-000000000001','80000000-0000-0000-0000-000000000004',null,true,auth.uid());
-do $$
-begin
-  begin
-    insert into public.schoolpro_cbt_eligibility(school_id,test_id,student_id,class_id,eligible,assigned_by)
-    values('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','60000000-0000-0000-0000-000000000001',null,'10000000-0000-0000-0000-000000000002',true,auth.uid());
-    raise exception 'FAIL: teacher assigned eligibility to a different class';
-  exception when insufficient_privilege then null; end;
-  begin
-    insert into public.schoolpro_cbt_eligibility(school_id,test_id,student_id,class_id,eligible,assigned_by)
-    values('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','60000000-0000-0000-0000-000000000001','80000000-0000-0000-0000-000000000003',null,true,auth.uid());
-    raise exception 'FAIL: teacher assigned an out-of-class student';
-  exception when insufficient_privilege then null; end;
-end $$;
-do $$
-begin
-  begin
-    update public.schoolpro_cbt_tests set status='published' where id='60000000-0000-0000-0000-000000000001';
-    raise exception 'FAIL: assigned author published own test';
-  exception when insufficient_privilege then null; end;
 end $$;
 reset role;
 

@@ -4602,3 +4602,13 @@ Added regression coverage that executes the production conversion helper against
 - Extended `scripts/test-schoolpro-initial-login-expiry.mjs` to assert the complete frontend-to-function challenge hand-off, password replacement, ban removal, credential consumption, and session issuance. CI must rerun against the updated PR head.
 - Added CLI-generated migration `20261130121712_schoolpro_initial_credential_90_day_activation.sql` to preserve the 90-day default and renew only still-banned, active-profile, unconsumed HA ACADEMY credentials. This migration is source tracking for the production repair already applied; do not reapply it to production as a new change.
 - The expiry regression now asserts the migration scope as well as the frontend/backend activation hand-off. CI must pass on the final PR head before merge.
+
+
+## 2026-12-04 — School-scoped staff and guardian contact corrections
+
+- Product decision confirmed: a school administrator's correction of a staff member's or guardian's directory name/phone applies only within the selected school. It must not mutate the shared IHLink identity in `public.profiles` or change the details shown by another linked school.
+- Added `schoolpro_member_school_contacts`, keyed by `(school_id, user_id)`, and replaced `schoolpro_correct_member_profile_atomic` so it seeds the school contact from the current global profile only when no school override exists, then updates that school-scoped row and inserts the audit record atomically.
+- Staff and Parents & Guardians directory loaders overlay the selected school's contact record on the global profile fallback. The correction UI now explicitly states that only the current school's contact details change.
+- Sign-in email remains a separate verified Supabase Auth flow. The verified-email audit continues to record the global sign-in identity change only after Auth confirms it.
+- The audit table remains non-cascading; membership/guardian-link row locks, active actor checks, target-active checks, school role checks, and service-role-only RPC execution are preserved.
+- Added disposable PostgreSQL assertions that the shared profile remains unchanged while the school-specific contact is updated. The new migration is source-only at this point: do not apply it to production until the SQL integration and race tests pass against a disposable database. Safe rollback is fail-closed: retain scoped contact rows, keep the old global-profile RPC revoked, and forward-fix the application rather than restoring cross-school writes.

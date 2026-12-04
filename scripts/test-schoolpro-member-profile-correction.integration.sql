@@ -47,7 +47,8 @@ INSERT INTO auth.users VALUES
 ('10000000-0000-0000-0000-000000000004','outsider@example.test'),
 ('10000000-0000-0000-0000-000000000005','superadmin@example.test');
 INSERT INTO public.schoolpro_schools VALUES
-('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
+('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001'),
+('20000000-0000-0000-0000-000000000006','10000000-0000-0000-0000-000000000006');
 INSERT INTO public.profiles(id,email,first_name,middle_name,last_name,phone,role,status) VALUES
 ('10000000-0000-0000-0000-000000000001','admin@example.test','Admin',null,'User',null,'user','active'),
 ('10000000-0000-0000-0000-000000000002','staff@example.test','Old',null,'Staff','08000000000','user','active'),
@@ -56,27 +57,32 @@ INSERT INTO public.profiles(id,email,first_name,middle_name,last_name,phone,role
 ('10000000-0000-0000-0000-000000000005','superadmin@example.test','Global',null,'Admin',null,'super_admin','active');
 INSERT INTO public.schoolpro_members VALUES
 ('30000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','administrator','active'),
-('30000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002','teacher','active');
+('30000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002','teacher','active'),
+('30000000-0000-0000-0000-000000000006','20000000-0000-0000-0000-000000000006','10000000-0000-0000-0000-000000000002','teacher','active');
 INSERT INTO public.schoolpro_guardian_links(id,school_id,student_id,guardian_user_id,status) VALUES
 ('40000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000003','active');
 
 \i supabase/migrations/20261117230000_schoolpro_atomic_member_profile_corrections.sql
+\i supabase/migrations/20261204220000_schoolpro_school_scoped_member_contacts.sql
 
 SELECT set_config('request.jwt.claim.role','service_role',false);
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
-SELECT public.schoolpro_correct_member_profile_atomic(
+SELECT public.schoolpro_correct_member_school_contact_atomic(
  '20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002',
  '10000000-0000-0000-0000-000000000001','Staff','Middle','Corrected','+2348012345678'
 );
-SELECT public.schoolpro_correct_member_profile_atomic(
+SELECT public.schoolpro_correct_member_school_contact_atomic(
  '20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000003',
  '10000000-0000-0000-0000-000000000001','Guardian','Middle','Corrected','08012345678'
 );
 DO $$
 BEGIN
-  IF (SELECT first_name||'|'||middle_name||'|'||last_name||'|'||phone||'|'||email FROM public.profiles WHERE id='10000000-0000-0000-0000-000000000002')
-     <> 'Staff|Middle|Corrected|+2348012345678|staff@example.test' THEN RAISE EXCEPTION 'staff correction/email preservation failed'; END IF;
+  IF (SELECT first_name||'|'||coalesce(middle_name,'')||'|'||last_name||'|'||phone FROM public.profiles WHERE id='10000000-0000-0000-0000-000000000002')
+     <> 'Old||Staff|08000000000' THEN RAISE EXCEPTION 'shared staff identity was changed'; END IF;
+  IF (SELECT first_name||'|'||middle_name||'|'||last_name||'|'||phone FROM public.schoolpro_member_school_contacts WHERE school_id='20000000-0000-0000-0000-000000000001' AND user_id='10000000-0000-0000-0000-000000000002')
+     <> 'Staff|Middle|Corrected|+2348012345678' THEN RAISE EXCEPTION 'school-scoped staff contact was not saved'; END IF;
   IF (SELECT count(*) FROM public.schoolpro_profile_change_audit) <> 2 THEN RAISE EXCEPTION 'expected two atomic audit rows'; END IF;
+  IF EXISTS (SELECT 1 FROM public.schoolpro_member_school_contacts WHERE school_id='20000000-0000-0000-0000-000000000006' AND user_id='10000000-0000-0000-0000-000000000002') THEN RAISE EXCEPTION 'correction leaked into another school'; END IF;
 END $$;
 
 -- School administrators may request a new sign-in email, but the live Auth
@@ -151,7 +157,7 @@ UPDATE public.schoolpro_members SET status='suspended'
 WHERE user_id='10000000-0000-0000-0000-000000000002';
 DO $$ BEGIN
   BEGIN
-    PERFORM public.schoolpro_correct_member_profile_atomic(
+    PERFORM public.schoolpro_correct_member_school_contact_atomic(
       '20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002',
       '10000000-0000-0000-0000-000000000001','Suspended','Staff','Denied',null);
     RAISE EXCEPTION 'suspended staff membership unexpectedly authorized correction';
@@ -181,7 +187,7 @@ UPDATE public.profiles SET status='suspended'
 WHERE id='10000000-0000-0000-0000-000000000002';
 DO $$ BEGIN
   BEGIN
-    PERFORM public.schoolpro_correct_member_profile_atomic(
+    PERFORM public.schoolpro_correct_member_school_contact_atomic(
       '20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002',
       '10000000-0000-0000-0000-000000000001','Inactive','Staff','Denied',null);
     RAISE EXCEPTION 'inactive target account unexpectedly authorized correction';
@@ -196,7 +202,7 @@ WHERE id='10000000-0000-0000-0000-000000000002';
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000004',false);
 DO $$ BEGIN
   BEGIN
-    PERFORM public.schoolpro_correct_member_profile_atomic(
+    PERFORM public.schoolpro_correct_member_school_contact_atomic(
       '20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002',
       '10000000-0000-0000-0000-000000000004','No','Access','Allowed',null);
     RAISE EXCEPTION 'unauthorized actor unexpectedly succeeded';
@@ -208,7 +214,7 @@ UPDATE public.profiles SET status='suspended' WHERE id='10000000-0000-0000-0000-
 SELECT set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000001',false);
 DO $$ BEGIN
   BEGIN
-    PERFORM public.schoolpro_correct_member_profile_atomic(
+    PERFORM public.schoolpro_correct_member_school_contact_atomic(
       '20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002',
       '10000000-0000-0000-0000-000000000001','Inactive','Admin','Denied',null);
     RAISE EXCEPTION 'inactive actor unexpectedly succeeded';
@@ -226,7 +232,7 @@ BEFORE INSERT ON public.schoolpro_profile_change_audit
 FOR EACH ROW EXECUTE FUNCTION public.reject_profile_audit_for_test();
 DO $$ BEGIN
   BEGIN
-    PERFORM public.schoolpro_correct_member_profile_atomic(
+    PERFORM public.schoolpro_correct_member_school_contact_atomic(
       '20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002',
       '10000000-0000-0000-0000-000000000001','Rollback','Must','Persist','08000000000');
     RAISE EXCEPTION 'audit failure did not abort correction';
@@ -238,8 +244,8 @@ DROP TRIGGER reject_profile_audit_for_test ON public.schoolpro_profile_change_au
 DROP FUNCTION public.reject_profile_audit_for_test();
 DO $$
 BEGIN
-  IF (SELECT first_name FROM public.profiles WHERE id='10000000-0000-0000-0000-000000000002') <> 'Staff'
-    THEN RAISE EXCEPTION 'profile update was not rolled back after audit failure'; END IF;
+  IF (SELECT first_name FROM public.schoolpro_member_school_contacts WHERE school_id='20000000-0000-0000-0000-000000000001' AND user_id='10000000-0000-0000-0000-000000000002') <> 'Staff'
+    THEN RAISE EXCEPTION 'school contact update was not rolled back after audit failure'; END IF;
   IF (SELECT count(*) FROM public.schoolpro_profile_change_audit) <> 3
     THEN RAISE EXCEPTION 'audit row count changed after rollback'; END IF;
 END $$;

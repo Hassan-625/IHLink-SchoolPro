@@ -11,7 +11,7 @@ const verifyEmailPage = read('../src/pages/auth/VerifyEmailPage.tsx');
 const staff = read('../src/pages/schoolpro/SchoolProStaff.tsx');
 const parents = read('../src/pages/schoolpro/SchoolProParents.tsx');
 
-assert.match(migration, /create or replace function public\.schoolpro_correct_member_profile_atomic/);
+assert.match(migration, /create or replace function public\.schoolpro_correct_member_school_contact_atomic/);
 assert.match(migration, /school_owner = p_actor_id/);
 assert.match(migration, /actor_role in \('proprietor', 'administrator'\)/);
 assert.match(migration, /r\.responsibility = 'school_admin'/);
@@ -28,13 +28,13 @@ assert.match(migration, /for update/i);
 assert.match(scopedMigration, /create table if not exists public\\.schoolpro_member_school_contacts/);
 assert.match(scopedMigration, /update public\\.schoolpro_member_school_contacts[\\s\\S]*?insert into public\\.schoolpro_profile_change_audit/);
 assert.doesNotMatch(scopedMigration, /update public\\.profiles/i, 'school contact corrections must not mutate shared identity');
-assert.match(migration, /revoke all on function public\.schoolpro_correct_member_profile_atomic[\s\S]*?from public, anon, authenticated/i);
-assert.match(migration, /grant execute on function public\.schoolpro_correct_member_profile_atomic[\s\S]*?to service_role/i);
+assert.match(migration, /revoke all on function public\.schoolpro_correct_member_school_contact_atomic[\s\S]*?from public, anon, authenticated/i);
+assert.match(migration, /grant execute on function public\.schoolpro_correct_member_school_contact_atomic[\s\S]*?to service_role/i);
 assert.match(migration, /before_values jsonb not null[\s\S]*?after_values jsonb not null/i);
 assert.doesNotMatch(migration, /on delete cascade/i, 'profile audit must survive school or account deletion');
 
 assert.match(edge, /caller\.auth\.getUser\(token\)/);
-assert.match(edge, /admin\.rpc\('schoolpro_correct_member_profile_atomic'/);
+assert.match(edge, /admin\.rpc\('schoolpro_correct_member_school_contact_atomic'/);
 assert.match(edge, /p_actor_id: actor\.id/);
 assert.match(edge, /firstName/);
 assert.match(edge, /middleName/);

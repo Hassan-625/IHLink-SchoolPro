@@ -152,7 +152,14 @@ as $function$
     and private.schoolpro_operationally_active(p_school)
     and private.schoolpro_module_allowed(p_school,'cbt')
     and (
-      private.schoolpro_cbt_class_management_access(p_school,p_class)
+      (
+        private.schoolpro_cbt_management_access(p_school)
+        or (
+          private.schoolpro_cbt_class_management_access(p_school,p_class)
+          and p_session is not null
+          and private.schoolpro_valid_session(btrim(p_session))
+        )
+      )
       or private.schoolpro_cbt_staff_scope(p_school,p_class,p_subject,p_session)
       or private.schoolpro_cbt_form_master_read(p_school,p_class,p_session)
       or (
@@ -278,7 +285,14 @@ with check (
         (
           private.schoolpro_cbt_management_access(t.school_id)
           or (
+            (
+          private.schoolpro_cbt_management_access(t.school_id)
+          or (
             private.schoolpro_cbt_class_management_access(t.school_id,t.class_id)
+            and t.session is not null
+            and private.schoolpro_valid_session(btrim(t.session))
+          )
+        )
             and t.session is not null
             and private.schoolpro_valid_session(btrim(t.session))
           )

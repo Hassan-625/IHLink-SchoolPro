@@ -326,6 +326,8 @@ export function SchoolProResultTemplates(){const [visibleStudentIds,setVisibleSt
    const schemeIds=[...new Set((classResults.data||[]).map((row:any)=>row.assessment_scheme_id).filter(Boolean))];
    const schemeRows=schemeIds.length?await fetchSchoolRows(supabase.from("schoolpro_assessment_schemes").select("id,components").eq("school_id",first.schoolId).in("id",schemeIds)):{data:[],error:null};
    if(schemeRows.error)throw new Error("The assessment scheme definitions could not be loaded for the consolidated workbook.");
+   const gradeRows=await supabase.from("schoolpro_grade_scale").select("min_score,max_score,label,remark").eq("school_id",first.schoolId).eq("is_active",true).order("position");
+   if(gradeRows.error)throw new Error("The active school grading scale could not be loaded for the custom class workbook.");
    const assignedTemplateConfig=first.templateAssignment.template_config||{};
    const assignedTemplatePath=String(assignedTemplateConfig.storage_path||"");
    if(!assignedTemplatePath)throw new Error("The saved class template snapshot has no workbook storage path. Reassign the custom workbook before generating this batch.");
@@ -340,6 +342,7 @@ export function SchoolProResultTemplates(){const [visibleStudentIds,setVisibleSt
       subjectRowMappings:first.templateAssignment.subject_row_mappings,
       results:classResults.data||[],
       assessmentSchemes:schemeRows.data||[],
+      gradeScale:gradeRows.data||[],
       schoolName:first.schoolName,
       className:first.student.class_name,
       term:first.term,

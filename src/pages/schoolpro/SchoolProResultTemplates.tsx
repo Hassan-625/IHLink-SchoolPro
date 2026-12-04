@@ -427,25 +427,21 @@ async function resumeClassBatch(){
    for(const review of pendingReviews){
     const student=students.find(row=>row.id===review.student_id);
     if(!student)throw new Error("A student in the saved batch is not present in the currently loaded session roster. Refresh the class roster before resuming.");
-    const file=await supabase.storage.from("schoolpro-class-result-batches").download(review.student_storage_path);
-    if(file.error||!file.data)throw new Error("A private student workbook could not be restored. The saved batch remains unchanged.");
-    const workbook=new ExcelJS.Workbook();await workbook.xlsx.load(await file.data.arrayBuffer());
-    const sheet=workbook.worksheets[0];if(!sheet)throw new Error("A saved student workbook has no worksheet.");
-    const formulaCalculation=calculateWorkbookFormulas(workbook);
-    const preview:Array<{cell:string;value:string;formula:boolean}>=[];
-    sheet.eachRow((row:any)=>row.eachCell((cell:any)=>{if(preview.length<1000)preview.push({cell:cell.address,value:workbookCellText(cell),formula:isFormulaCell(cell)});}));
-    const published=await supabase.from("schoolpro_results").select("status").eq("school_id",batch.school_id).eq("student_id",student.id).eq("term",batch.term).eq("session",batch.session);
-    const isPublished=!published.error&&(published.data||[]).length>0&&(published.data||[]).every((row:any)=>row.status==="published");
-    const meta={
-     schoolId:batch.school_id,classId:batch.class_id,studentId:student.id,student:{...student},
-     schoolName:ctx.schoolName,term:batch.term,session:batch.session,isPublished,
-     hasFormulaCells:formulaCalculation.formulaCount>0,
-     formulaCalculationVerified:true,formulaCalculation:{...formulaCalculation,calculatedAt:new Date().toISOString()},
-     verificationBaseUrl:"https://ihlink-schoolpro.onrender.com",
-     template:{...batch.template_config_snapshot},
-     templateAssignment:{id:batch.template_assignment_id,template_id:batch.template_id,updated_at:batch.template_assignment_updated_at,template_config:{...batch.template_config_snapshot},subject_row_mappings:{...batch.subject_row_mappings_snapshot}}
-    };
-    restored.push({id:student.id,label:[student.first_name,student.middle_name,student.last_name].filter(Boolean).join(" ")||student.admission_number,payload:{workbook:file.data,meta,preview}});
+    // Never trust the previously uploaded workbook as a current result. Rebuild
+    // the preview from live result rows so score changes and formula outputs are
+    // reflected before a staff member can finalize an official output.
+    const regenerated=await generate(student.id);
+    if(!regenerated)throw new Error("A current workbook preview could not be regenerated for "+([student.first_name,student.last_name].filter(Boolean).join(" ")||student.admission_number)+". The saved batch remains unchanged.");
+    const meta=regenerated.meta;
+    const assignment=meta.templateAssignment;
+    if(meta.schoolId!==batch.school_id||meta.classId!==batch.class_id||meta.term!==batch.term||meta.session!==batch.session||
+       assignment?.id!==batch.template_assignment_id||assignment?.template_id!==batch.template_id||
+       assignment?.updated_at!==batch.template_assignment_updated_at||
+       JSON.stringify(assignment?.template_config)!==JSON.stringify(batch.template_config_snapshot)||
+       JSON.stringify(assignment?.subject_row_mappings)!==JSON.stringify(batch.subject_row_mappings_snapshot)){
+      throw new Error("The saved batch design or subject mapping has changed. Start a new class batch using the current assignment; the old batch cannot be resumed.");
+    }
+    restored.push({id:student.id,label:[student.first_name,student.middle_name,student.last_name].filter(Boolean).join(" ")||student.admission_number,payload:regenerated});
    }
    setPersistedBatchId(batch.id);setPersistedBatchStatus(batch.status);setPersistedBatchClassId(batch.class_id);setBatchReviewQueue(restored);
    setBatchProgress({completed:(reviews.data||[]).filter((row:any)=>row.review_status!=="pending").length,total:(reviews.data||[]).length,success:(reviews.data||[]).filter((row:any)=>row.review_status==="approved").length,failed:(reviews.data||[]).filter((row:any)=>row.review_status==="rejected").map((row:any)=>row.student_id)});

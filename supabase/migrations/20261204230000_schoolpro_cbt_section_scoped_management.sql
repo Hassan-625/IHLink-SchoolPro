@@ -122,7 +122,14 @@ as $function$
     and nullif(btrim(p_session),'') is not null
     and private.schoolpro_valid_session(btrim(p_session))
     and (
-      private.schoolpro_cbt_class_management_access(p_school,p_class)
+      (
+        private.schoolpro_cbt_management_access(p_school)
+        or (
+          private.schoolpro_cbt_class_management_access(p_school,p_class)
+          and p_session is not null
+          and private.schoolpro_valid_session(btrim(p_session))
+        )
+      )
       or private.schoolpro_cbt_staff_scope(p_school,p_class,p_subject,p_session)
     );
 $function$;
@@ -268,7 +275,14 @@ with check (
     select 1 from public.schoolpro_cbt_tests t
     where t.id=test_id
       and (
-        private.schoolpro_cbt_class_management_access(t.school_id,t.class_id)
+        (
+          private.schoolpro_cbt_management_access(t.school_id)
+          or (
+            private.schoolpro_cbt_class_management_access(t.school_id,t.class_id)
+            and t.session is not null
+            and private.schoolpro_valid_session(btrim(t.session))
+          )
+        )
         or (
           t.status='draft'
           and t.created_by=(select auth.uid())
@@ -296,7 +310,14 @@ using (
     select 1 from public.schoolpro_cbt_tests t
     where t.id=test_id
       and (
-        private.schoolpro_cbt_class_management_access(t.school_id,t.class_id)
+        (
+          private.schoolpro_cbt_management_access(t.school_id)
+          or (
+            private.schoolpro_cbt_class_management_access(t.school_id,t.class_id)
+            and t.session is not null
+            and private.schoolpro_valid_session(btrim(t.session))
+          )
+        )
         or (
           t.status='draft'
           and t.created_by=(select auth.uid())
@@ -370,7 +391,14 @@ using (
         )
       )
       and (
-        private.schoolpro_cbt_class_management_access(t.school_id,t.class_id)
+        (
+          private.schoolpro_cbt_management_access(t.school_id)
+          or (
+            private.schoolpro_cbt_class_management_access(t.school_id,t.class_id)
+            and t.session is not null
+            and private.schoolpro_valid_session(btrim(t.session))
+          )
+        )
         or (
           t.created_by=(select auth.uid())
           and private.schoolpro_cbt_staff_scope(t.school_id,t.class_id,t.subject_id,t.session)

@@ -229,7 +229,10 @@ create policy "CBT scoped managers or authors delete drafts"
 on public.schoolpro_cbt_tests
 for delete to authenticated
 using (
-  private.schoolpro_cbt_management_access(school_id)
+  (
+    private.schoolpro_cbt_management_access(school_id)
+    and (session is null or private.schoolpro_valid_session(btrim(session)))
+  )
   or (
     private.schoolpro_cbt_class_management_access(school_id,class_id)
     and class_id is not null

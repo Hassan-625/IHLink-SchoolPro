@@ -18,8 +18,10 @@ assert.match(parentDashboard, /if\s*\(!supabase\s*\|\|\s*!user\s*\|\|\s*!ctx\.sc
 assert.match(parentDashboard, /from\('schoolpro_guardian_links'\)[\s\S]*?\.eq\('school_id',\s*ctx\.schoolId\)[\s\S]*?\.eq\('guardian_user_id',\s*user\.id\)[\s\S]*?\.eq\('status',\s*'active'\)/, 'guardian links must be restricted to the authenticated parent and selected school');
 assert.match(parentDashboard, /from\('schoolpro_students'\)[\s\S]*?\.eq\('school_id',\s*ctx\.schoolId\)[\s\S]*?\.in\('id',\s*ids\)/, 'child profiles must remain inside the selected school');
 for (const table of ['schoolpro_invoices', 'schoolpro_results', 'schoolpro_attendance', 'schoolpro_fee_payments']) {
-  const query = new RegExp("from\\\\('" + table + "'\\\\)[\\\\s\\\\S]*?\\\\.eq\\\\('school_id',\\\\s*ctx\\\\.schoolId\\\\)");
-  assert.match(parentDashboard, query, `${table} must be restricted to the selected school`);
+  const queryStart = parentDashboard.indexOf(`from('${table}')`);
+  assert.notEqual(queryStart, -1, `${table} query must exist`);
+  const query = parentDashboard.slice(queryStart, queryStart + 500);
+  assert.match(query, /\.eq\('school_id',\s*ctx\.schoolId\)/, `${table} must be restricted to the selected school`);
 }
 assert.match(parentDashboard, /from\('schoolpro_results'\)[\s\S]*?\.eq\('status',\s*'published'\)[\s\S]*?\.eq\('locked',\s*true\)/, 'parent dashboard must never count draft or unlocked results');
 assert.match(parentDashboard, /setLinks\(\[\]\);setStudents\(\[\]\);setInvoices\(\[\]\);setResults\(\[\]\);setAttendance\(\[\]\);setPayments\(\[\]\)/, 'switching or clearing school context must clear previously loaded family records');

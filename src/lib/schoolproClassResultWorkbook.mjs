@@ -1,6 +1,7 @@
 import ExcelJS from "exceljs";
 import { expandWorksheetRowsForRoster } from "./excelWorksheetRowExpansion.mjs";
 import { calculateWorkbookFormulas } from "./excelFormulaCalculation.mjs";
+import { configureWorkbookPrintLayout } from "./workbookPrintLayout.mjs";
 
 const MAX_STUDENTS = 500;
 
@@ -248,6 +249,7 @@ export async function buildSchoolProConsolidatedClassResultWorkbook(options = {}
   for (const item of totals) sheet.getCell(item.rowNumber, positionColumn).value = ranks.get(item.rowNumber);
 
   sheet.autoFilter = { from: { row: 4, column: 1 }, to: { row: 4 + roster.length, column: lastColumn } };
+  configureWorkbookPrintLayout(sheet, { orientation: "landscape", fitToHeight: 0 });
   const formulaCalculation = calculateWorkbookFormulas(workbook);
   const buffer = await workbook.xlsx.writeBuffer();
   return {

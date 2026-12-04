@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const migration = read('../supabase/migrations/20261117230000_schoolpro_atomic_member_profile_corrections.sql');
+const scopedMigration = read('../supabase/migrations/20261204220000_schoolpro_school_scoped_member_contacts.sql');
 const edge = read('../supabase/functions/schoolpro-profile-correction/index.ts');
 const emailEdge = read('../supabase/functions/schoolpro-request-member-email-change/index.ts');
 const profilePage = read('../src/pages/schoolpro/SchoolProProfile.tsx');
@@ -58,12 +59,14 @@ assert.match(staff, /schoolpro-profile-correction/);
 assert.match(staff, /schoolpro-request-member-email-change/);
 assert.match(staff, /Staff sign-in email/);
 assert.match(staff, /Edit profile/);
-assert.match(staff, /visible in every school linked to that same account/);
+assert.match(staff, /only within this school/);
+assert.match(staff, /schoolpro_member_school_contacts/);
 assert.match(parents, /profile:profiles!schoolpro_guardian_links_guardian_user_id_fkey\([^)]*middle_name[^)]*phone/);
 assert.match(parents, /schoolpro-profile-correction/);
 assert.match(parents, /schoolpro-request-member-email-change/);
 assert.match(parents, /guardian sign-in email/);
 assert.match(parents, /Edit profile/);
-assert.match(parents, /visible in every school linked to that account/);
+assert.match(parents, /only within this school/);
+assert.match(parents, /schoolpro_member_school_contacts/);
 
 console.log('PASS: staff/guardian profile corrections and verified sign-in email change requests are school-authorized, membership-locked and audited.');

@@ -333,8 +333,7 @@ export function SchoolProResultTemplates(){const [visibleStudentIds,setVisibleSt
    if(!assignedTemplatePath)throw new Error("The saved class template snapshot has no workbook storage path. Reassign the custom workbook before generating this batch.");
    const templateDownload=await supabase.storage.from("school-result-templates").download(assignedTemplatePath);
    if(templateDownload.error||!templateDownload.data)throw new Error("The saved class custom workbook could not be downloaded. No class batch was created.");
-   const consolidated=assignedTemplateConfig.student_block
-    ?await buildSchoolProCustomClassResultWorkbook({
+   const customClassWorkbookOptions:any={
       templateBuffer:await templateDownload.data.arrayBuffer(),
       templateConfig:assignedTemplateConfig,
       roster:queued.map(item=>item.payload.meta.student),
@@ -347,7 +346,9 @@ export function SchoolProResultTemplates(){const [visibleStudentIds,setVisibleSt
       className:first.student.class_name,
       term:first.term,
       session:first.session
-     })
+     };
+   const consolidated=assignedTemplateConfig.student_block
+    ?await buildSchoolProCustomClassResultWorkbook(customClassWorkbookOptions)
     :await buildSchoolProConsolidatedClassResultWorkbook({
       roster:queued.map(item=>item.payload.meta.student),
       subjects:classSubjects,

@@ -4,6 +4,7 @@ import ExcelJS from "exceljs";
 import { populateRosterSubjectRows } from "../src/lib/resultTemplateRosterBinding.mjs";
 import { buildSchoolProCustomClassResultWorkbook } from "../src/lib/schoolproCustomClassWorkbook.mjs";
 import { repeatedBlockImageAnchor, storedWorkbookImageFormat } from "../src/lib/resultTemplateMediaLayout.mjs";
+import { configureWorkbookPrintLayout } from "../src/lib/workbookPrintLayout.mjs";
 
 const resultPage = readFileSync(new URL("../src/pages/schoolpro/SchoolProResultTemplates.tsx", import.meta.url), "utf8");
 assert.match(resultPage, /Repeated student block \(for class-wide custom workbooks\)/);
@@ -300,3 +301,19 @@ assert.throws(() => populateRosterSubjectRows({
 assert.equal(duplicateResultColumnWorksheet.rowCount, 0, "duplicate result destinations must fail before row expansion");
 
 console.log("SchoolPro custom class workbook binding regression passed.");
+
+const printWorkbook = new ExcelJS.Workbook();
+const printSheet = printWorkbook.addWorksheet("Print");
+printSheet.getCell("A1").value = "Student";
+printSheet.getCell("J20").value = "Result";
+assert.equal(configureWorkbookPrintLayout(printSheet,{orientation:"landscape",fitToHeight:0}),"A1:J20");
+assert.equal(printSheet.pageSetup.paperSize,9);
+assert.equal(printSheet.pageSetup.orientation,"landscape");
+assert.equal(printSheet.pageSetup.fitToPage,true);
+assert.equal(printSheet.pageSetup.fitToWidth,1);
+assert.equal(printSheet.pageSetup.fitToHeight,0);
+assert.equal(printSheet.pageSetup.printArea,"A1:J20");
+assert.equal(configureWorkbookPrintLayout(printSheet,{orientation:"portrait",fitToHeight:1}),"A1:J20");
+assert.equal(printSheet.pageSetup.orientation,"portrait");
+assert.equal(printSheet.pageSetup.fitToHeight,1);
+console.log("SchoolPro A4 print layout regression passed.");

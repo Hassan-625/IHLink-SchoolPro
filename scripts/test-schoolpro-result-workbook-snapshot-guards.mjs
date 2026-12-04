@@ -14,6 +14,12 @@ assert.doesNotMatch(resume,/formulaCalculationVerified\s*:\s*true/,"Resume must 
 assert.doesNotMatch(resume,/schoolpro-class-result-batches"\)\.download/,"Resume must not trust the previously stored student workbook as current");
 
 assert.match(source,/resultSnapshot:resultRows\.map/,"Individual preview must capture its exact result rows");
+assert.doesNotMatch(source,/const grade=\(score:number\)=>score>=80/,"Workbook generation must not contain a hard-coded fallback grading scale");
+assert.match(source,/if\(!overall\)throw new Error\("The active grading scale does not cover this overall average/,"Overall workbook grades must require a matching configured school grade band");
+assert.match(source,/if\(!band\)throw new Error\("The active grading scale does not cover every subject score/,"Subject workbook grades must require a matching configured school grade band");
+assert.doesNotMatch(source,/profileGrade\|\|band\?\.label\|\|grade\(score\)/,"Subject grade output must not fall back to hard-coded grade thresholds");
+assert.doesNotMatch(source,/profileGrade|profileRemark|layout\?\.grade_thresholds/,"Template-specific grade thresholds must not override the configured school grading scale");
+assert.doesNotMatch(source,/overall\?\.label\|\|grade\(average\)/,"Overall grade output must not fall back to hard-coded grade thresholds");
 assert.match(source,/resultSnapshot:\(classResults\.data\|\|\[\]\)\.map/,"Class batch must capture the complete class result snapshot");
 assert.doesNotMatch(source,/assessment_scores:row\.assessment_scores,updated_at:row\.updated_at/,"Client snapshots must use the same fields as the database snapshot comparison");
 for(const field of ["student_id","subject_id","ca_score","exam_score","total_score","status","locked","assessment_scheme_id","assessment_scores"])

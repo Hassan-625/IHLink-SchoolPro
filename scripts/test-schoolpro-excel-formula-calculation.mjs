@@ -117,15 +117,15 @@ assert.equal(summarySheet.sheet.getCell("B1").result, 50);
 assert.equal(summarySheet.sheet.getCell("C1").result, 25);
 
 const formulaSource = makeWorkbook([[
-  { formula: "A1+1", result: 0 },
+  1, { formula: "A1+1", result: 0 },
 ]], "Source");
 const formulaConsumer = makeWorkbook([[
-  { formula: "Source!A1*2", result: 0 },
+  { formula: "Source!B1*2", result: 0 },
 ]], "Consumer");
 const chainedWorkbook = { worksheets: [formulaSource.sheet, formulaConsumer.sheet], calcProperties: {} };
 calculateWorkbookFormulas(chainedWorkbook);
-assert.equal(formulaSource.sheet.getCell("A1").result, 1);
-assert.equal(formulaConsumer.sheet.getCell("A1").result, 2);
+assert.equal(formulaSource.sheet.getCell("B1").result, 2);
+assert.equal(formulaConsumer.sheet.getCell("A1").result, 4);
 
 const missingSheet = makeWorkbook([[
   { formula: "MissingSheet!A1+1", result: 0 },

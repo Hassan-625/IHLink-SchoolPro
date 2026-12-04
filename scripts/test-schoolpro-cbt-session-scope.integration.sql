@@ -174,8 +174,9 @@ reset role;
 -- Head Teacher can manage only the appointed primary section.
 set local role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-000000000013',true);
-do $$
+do $
 begin
+ if private.schoolpro_cbt_management_access('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa') then raise exception 'FAIL: Head Teacher received school-wide CBT management'; end if;
  if (select count(*) from public.schoolpro_cbt_tests where id='60000000-0000-0000-0000-000000000001')<>1 then raise exception 'FAIL: Head Teacher cannot read own section'; end if;
  if (select count(*) from public.schoolpro_cbt_tests where id='60000000-0000-0000-0000-000000000009')<>0 then raise exception 'FAIL: Head Teacher read another section'; end if;
  update public.schoolpro_cbt_tests set title='Primary section reviewed' where id='60000000-0000-0000-0000-000000000001';

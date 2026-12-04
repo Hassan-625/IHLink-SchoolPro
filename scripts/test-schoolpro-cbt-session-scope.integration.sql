@@ -263,7 +263,7 @@ begin
  if (select count(*) from public.schoolpro_cbt_tests where id='60000000-0000-0000-0000-000000000001')<>0 then raise exception 'FAIL: Vice Principal read unassigned section'; end if;
  update public.schoolpro_cbt_tests set title='Vice Principal reviewed' where id='60000000-0000-0000-0000-000000000009';
  if not found then raise exception 'FAIL: Vice Principal cannot manage appointed section'; end if;
-end $;
+end $$;
 reset role;
 
 -- Principal authority is section-scoped, not school-wide.

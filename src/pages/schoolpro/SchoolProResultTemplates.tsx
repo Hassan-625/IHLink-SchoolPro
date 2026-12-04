@@ -207,7 +207,7 @@ export function SchoolProResultTemplates(){const [visibleStudentIds,setVisibleSt
    const preview:Array<{cell:string;value:string;formula:boolean}>=[];
    sheet.eachRow((row:any)=>row.eachCell((cell:any)=>{if(preview.length<1000){const formula=isFormulaCell(cell);preview.push({cell:cell.address,value:workbookCellText(cell),formula});}}));
    const generatedBlob=new Blob([output],{type:XLSX_MIME});
-   const resultMeta={schoolId,classId:selected.class_id,studentId:targetStudentId,student:{...student},schoolName:schoolQuery.data?.name||ctx.schoolName,term,session,isPublished:resultRows.every((r:any)=>r.status==="published"),hasFormulaCells,formulaCalculationVerified:true,formulaCalculation:{...formulaCalculation,calculatedAt:new Date().toISOString()},verificationBaseUrl:termQuery.data?.verification_base_url||"https://ihlink-schoolpro.onrender.com",template:{...template},templateAssignment:{id:classTemplateAssignment.id,template_id:classTemplateAssignment.template_id,updated_at:classTemplateAssignment.updated_at,template_config:{...classTemplateAssignment.template_config},subject_row_mappings:{...classTemplateAssignment.subject_row_mappings}}};
+   const resultMeta={schoolId,classId:selected.class_id,studentId:targetStudentId,student:{...student},schoolName:schoolQuery.data?.name||ctx.schoolName,term,session,isPublished:resultRows.every((r:any)=>r.status==="published"),hasFormulaCells,formulaCalculationVerified:true,formulaCalculation:{...formulaCalculation,calculatedAt:new Date().toISOString(),resultSnapshot:resultRows.map((row:any)=>({student_id:row.student_id,subject_id:row.subject_id,ca_score:row.ca_score,exam_score:row.exam_score,total_score:row.total_score,status:row.status,locked:row.locked,assessment_scheme_id:row.assessment_scheme_id,assessment_scores:row.assessment_scores})).sort((a:any,b:any)=>a.subject_id.localeCompare(b.subject_id))},verificationBaseUrl:termQuery.data?.verification_base_url||"https://ihlink-schoolpro.onrender.com",template:{...template},templateAssignment:{id:classTemplateAssignment.id,template_id:classTemplateAssignment.template_id,updated_at:classTemplateAssignment.updated_at,template_config:{...classTemplateAssignment.template_config},subject_row_mappings:{...classTemplateAssignment.subject_row_mappings}}};
    setGeneratedPreview(preview);
    setPendingWorkbook(generatedBlob);
    setPendingResultMeta(resultMeta);
@@ -322,7 +322,7 @@ export function SchoolProResultTemplates(){const [visibleStudentIds,setVisibleSt
    if(!sameAssignment||first.classId!==classId||first.schoolId!==schoolId||first.term!==term||first.session!==session)throw new Error("Student previews do not share the same school, class, term, session and saved template assignment. Refresh and try again.");
    const formulaSnapshot=first.formulaCalculation;
    if(!formulaSnapshot||formulaSnapshot.engine!=="hot-formula-parser"||formulaSnapshot.engineVersion!=="4.0.0"||formulaSnapshot.calculationMode!=="same-sheet-dependency-graph"||!Number.isInteger(formulaSnapshot.formulaCount))throw new Error("The formula-calculation snapshot is incomplete. The class batch was not persisted.");
-   const classResults=await fetchSchoolRows(supabase.from("schoolpro_results").select("student_id,subject_id,total_score,status,assessment_scheme_id,assessment_scores").eq("school_id",first.schoolId).in("student_id",queued.map(item=>item.id)).eq("term",first.term).eq("session",first.session));
+   const classResults=await fetchSchoolRows(supabase.from("schoolpro_results").select("student_id,subject_id,ca_score,exam_score,total_score,status,locked,assessment_scheme_id,assessment_scores,updated_at").eq("school_id",first.schoolId).in("student_id",queued.map(item=>item.id)).eq("term",first.term).eq("session",first.session));
    if(classResults.error)throw new Error("Published class subject results could not be loaded for the consolidated workbook.");
    if(!classSubjects.length||classSubjects.some(subject=>!subject.subject_id))throw new Error("The class has no verified canonical subject allocation for the selected session.");
    const schemeIds=[...new Set((classResults.data||[]).map((row:any)=>row.assessment_scheme_id).filter(Boolean))];
@@ -363,7 +363,7 @@ export function SchoolProResultTemplates(){const [visibleStudentIds,setVisibleSt
     p_template_assignment_updated_at:first.templateAssignment.updated_at,
     p_template_config_snapshot:first.templateAssignment.template_config,
     p_subject_row_mappings_snapshot:first.templateAssignment.subject_row_mappings,
-    p_formula_calculation_snapshot:consolidated.formulaCalculation,
+    p_formula_calculation_snapshot:{...consolidated.formulaCalculation,resultSnapshot:(classResults.data||[]).map((row:any)=>({student_id:row.student_id,subject_id:row.subject_id,ca_score:row.ca_score,exam_score:row.exam_score,total_score:row.total_score,status:row.status,locked:row.locked,assessment_scheme_id:row.assessment_scheme_id,assessment_scores:row.assessment_scores})).sort((a:any,b:any)=>a.student_id.localeCompare(b.student_id)||a.subject_id.localeCompare(b.subject_id))},
     p_students:rosterContract.students
    });
    if(created.error||!created.data)throw created.error||new Error("The class batch record could not be created.");
@@ -427,25 +427,21 @@ async function resumeClassBatch(){
    for(const review of pendingReviews){
     const student=students.find(row=>row.id===review.student_id);
     if(!student)throw new Error("A student in the saved batch is not present in the currently loaded session roster. Refresh the class roster before resuming.");
-    const file=await supabase.storage.from("schoolpro-class-result-batches").download(review.student_storage_path);
-    if(file.error||!file.data)throw new Error("A private student workbook could not be restored. The saved batch remains unchanged.");
-    const workbook=new ExcelJS.Workbook();await workbook.xlsx.load(await file.data.arrayBuffer());
-    const sheet=workbook.worksheets[0];if(!sheet)throw new Error("A saved student workbook has no worksheet.");
-    const formulaCalculation=calculateWorkbookFormulas(workbook);
-    const preview:Array<{cell:string;value:string;formula:boolean}>=[];
-    sheet.eachRow((row:any)=>row.eachCell((cell:any)=>{if(preview.length<1000)preview.push({cell:cell.address,value:workbookCellText(cell),formula:isFormulaCell(cell)});}));
-    const published=await supabase.from("schoolpro_results").select("status").eq("school_id",batch.school_id).eq("student_id",student.id).eq("term",batch.term).eq("session",batch.session);
-    const isPublished=!published.error&&(published.data||[]).length>0&&(published.data||[]).every((row:any)=>row.status==="published");
-    const meta={
-     schoolId:batch.school_id,classId:batch.class_id,studentId:student.id,student:{...student},
-     schoolName:ctx.schoolName,term:batch.term,session:batch.session,isPublished,
-     hasFormulaCells:formulaCalculation.formulaCount>0,
-     formulaCalculationVerified:true,formulaCalculation:{...formulaCalculation,calculatedAt:new Date().toISOString()},
-     verificationBaseUrl:"https://ihlink-schoolpro.onrender.com",
-     template:{...batch.template_config_snapshot},
-     templateAssignment:{id:batch.template_assignment_id,template_id:batch.template_id,updated_at:batch.template_assignment_updated_at,template_config:{...batch.template_config_snapshot},subject_row_mappings:{...batch.subject_row_mappings_snapshot}}
-    };
-    restored.push({id:student.id,label:[student.first_name,student.middle_name,student.last_name].filter(Boolean).join(" ")||student.admission_number,payload:{workbook:file.data,meta,preview}});
+    // Never trust the previously uploaded workbook as a current result. Rebuild
+    // the preview from live result rows so score changes and formula outputs are
+    // reflected before a staff member can finalize an official output.
+    const regenerated=await generate(student.id);
+    if(!regenerated)throw new Error("A current workbook preview could not be regenerated for "+([student.first_name,student.last_name].filter(Boolean).join(" ")||student.admission_number)+". The saved batch remains unchanged.");
+    const meta=regenerated.meta;
+    const assignment=meta.templateAssignment;
+    if(meta.schoolId!==batch.school_id||meta.classId!==batch.class_id||meta.term!==batch.term||meta.session!==batch.session||
+       assignment?.id!==batch.template_assignment_id||assignment?.template_id!==batch.template_id||
+       assignment?.updated_at!==batch.template_assignment_updated_at||
+       JSON.stringify(assignment?.template_config)!==JSON.stringify(batch.template_config_snapshot)||
+       JSON.stringify(assignment?.subject_row_mappings)!==JSON.stringify(batch.subject_row_mappings_snapshot)){
+      throw new Error("The saved batch design or subject mapping has changed. Start a new class batch using the current assignment; the old batch cannot be resumed.");
+    }
+    restored.push({id:student.id,label:[student.first_name,student.middle_name,student.last_name].filter(Boolean).join(" ")||student.admission_number,payload:regenerated});
    }
    setPersistedBatchId(batch.id);setPersistedBatchStatus(batch.status);setPersistedBatchClassId(batch.class_id);setBatchReviewQueue(restored);
    setBatchProgress({completed:(reviews.data||[]).filter((row:any)=>row.review_status!=="pending").length,total:(reviews.data||[]).length,success:(reviews.data||[]).filter((row:any)=>row.review_status==="approved").length,failed:(reviews.data||[]).filter((row:any)=>row.review_status==="rejected").map((row:any)=>row.student_id)});

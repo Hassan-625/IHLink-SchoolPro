@@ -24,6 +24,7 @@ jobs:
       - run: node scripts/test-schoolpro-class-teacher-allocation-visibility.mjs
       - run: node scripts/test-schoolpro-class-scoped-subject-catalogue.mjs
       - run: npm run test:schoolpro-custom-result-templates
+      - run: npm run test:schoolpro-result-workbook-snapshot-guards
       - run: npm run test:schoolpro-custom-class-workbook-binding
       - run: npm run test:schoolpro-excel-formula-calculation
       - run: npm run test:schoolpro-exceljs-row-expansion

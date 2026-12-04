@@ -10,6 +10,8 @@ assert.match(resultPage, /Repeated student block \(for class-wide custom workboo
 assert.match(resultPage, /student_block:studentBlock/);
 assert.match(resultPage, /buildSchoolProCustomClassResultWorkbook/);
 assert.match(resultPage, /assignedTemplateConfig\.student_block/);
+assert.match(resultPage, /schoolpro_grade_scale.*is_active.*order\("position"\)/s, "Custom class workbook generation must load active school grading bands.");
+assert.match(resultPage, /gradeScale:gradeRows\.data\|\|\[\]/, "Custom class workbook generation must pass active school grading bands.");
 assert.match(resultPage, /student_block:\{startRow:String\(t\.student_block\?\.startRow/);
 assert.match(resultPage, /Repeated student row stride must fit the configured block height/);
 
@@ -185,8 +187,8 @@ customSheet.getCell("E4").value = { formula: "SUM(C4:D4)" };
 const customResults = [];
 for (const student of roster) {
   customResults.push(
-    { student_id: student.id, subject_id: "math-id", total_score: 75, assessment_scheme_id: "scheme-1", assessment_scores: { ca: 25, exam: 50 }, status: "published" },
-    { student_id: student.id, subject_id: "english-id", total_score: 68, assessment_scheme_id: "scheme-1", assessment_scores: { ca: 28, exam: 40 }, status: "published" },
+    { student_id: student.id, subject_id: "math-id", total_score: 75, assessment_scheme_id: "scheme-1", assessment_scores: { ca: 25, exam: 50 }, status: "published", locked: true },
+    { student_id: student.id, subject_id: "english-id", total_score: 68, assessment_scheme_id: "scheme-1", assessment_scores: { ca: 28, exam: 40 }, status: "published", locked: true },
   );
 }
 const customTemplateBuffer = await customSource.xlsx.writeBuffer();
@@ -196,13 +198,14 @@ const customOutput = await buildSchoolProCustomClassResultWorkbook({
     sheet_name: "Class",
     student_block: { startRow: 3, endRow: 4, rowStride: 2 },
     field_cells: { student_name: "A3", admission_number: "F3" },
-    columns: { subject: "B" },
+    columns: { subject: "B", grade: "H", subject_remark: "I" },
     component_columns: { ca: "C", exam: "D" },
     custom_fields: [{ id: "motto", label: "School motto", cell: "G3", source: "literal", value: "Nigeria Greater Tomorrow", valueType: "text" }],
   },
   roster, subjects, subjectRowMappings: { "math-id": 3, "english-id": 4 },
   results: customResults,
   assessmentSchemes: [{ id: "scheme-1", components: [{ key: "ca", label: "CA", maxScore: 30 }, { key: "exam", label: "Exam", maxScore: 70 }] }],
+  gradeScale: [{ min_score: 70, max_score: 100, label: "A", remark: "Excellent" }, { min_score: 60, max_score: 69, label: "B", remark: "Very Good" }],
   schoolName: "IH Academy", className: "Basic 1 A", term: "First Term", session: "2026/2027",
 });
 const customReopened = new ExcelJS.Workbook();
@@ -214,6 +217,12 @@ assert.equal(customResultSheet.getCell("A3").value, "Amina M Ali");
 assert.equal(customResultSheet.getCell("A5").value, "Bala Bello");
 assert.equal(customResultSheet.getCell("F5").value, "B002");
 assert.equal(customResultSheet.getCell("B5").value, "Mathematics");
+assert.equal(customResultSheet.getCell("H3").value, "A");
+assert.equal(customResultSheet.getCell("I3").value, "Excellent");
+assert.equal(customResultSheet.getCell("H5").value, "A");
+assert.equal(customResultSheet.getCell("I5").value, "Excellent");
+assert.equal(customResultSheet.getCell("H6").value, "B");
+assert.equal(customResultSheet.getCell("I6").value, "Very Good");
 assert.equal(customResultSheet.getCell("C5").value, 25);
 assert.equal(customResultSheet.getCell("D5").value, 50);
 assert.equal(customResultSheet.getCell("G5").value, "Nigeria Greater Tomorrow");
@@ -235,6 +244,31 @@ await assert.rejects(() => buildSchoolProCustomClassResultWorkbook({
   assessmentSchemes: [{ id: "scheme-1", components: [{ key: "ca", label: "CA", maxScore: 30 }, { key: "exam", label: "Exam", maxScore: 70 }] }],
   schoolName: "IH Academy", className: "Basic 1 A", term: "First Term", session: "2026/2027",
 }), /Every class subject result must be published/);
+await assert.rejects(() => buildSchoolProCustomClassResultWorkbook({
+  templateBuffer: customTemplateBuffer,
+  templateConfig: { sheet_name: "Class", student_block: { startRow: 3, endRow: 4 }, columns: { subject: "B" }, component_columns: { ca: "C", exam: "D" } },
+  roster, subjects, subjectRowMappings: { "math-id": 3, "english-id": 4 },
+  results: customResults.map((row, index) => index === 0 ? { ...row, locked: false } : row),
+  assessmentSchemes: [{ id: "scheme-1", components: [{ key: "ca", label: "CA", maxScore: 30 }, { key: "exam", label: "Exam", maxScore: 70 }] }],
+  schoolName: "IH Academy", className: "Basic 1 A", term: "First Term", session: "2026/2027",
+}), /published and locked/);
+await assert.rejects(() => buildSchoolProCustomClassResultWorkbook({
+  templateBuffer: customTemplateBuffer,
+  templateConfig: { sheet_name: "Class", student_block: { startRow: 3, endRow: 4 }, columns: { subject: "B" }, component_columns: { ca: "C", exam: "D" } },
+  roster, subjects, subjectRowMappings: { "math-id": 3, "english-id": 4 },
+  results: customResults.map((row, index) => index === 0 ? { ...row, total_score: 74 } : row),
+  assessmentSchemes: [{ id: "scheme-1", components: [{ key: "ca", label: "CA", maxScore: 30 }, { key: "exam", label: "Exam", maxScore: 70 }] }],
+  schoolName: "IH Academy", className: "Basic 1 A", term: "First Term", session: "2026/2027",
+}), /does not equal the sum/);
+await assert.rejects(() => buildSchoolProCustomClassResultWorkbook({
+  templateBuffer: customTemplateBuffer,
+  templateConfig: { sheet_name: "Class", student_block: { startRow: 3, endRow: 4 }, columns: { subject: "B", grade: "H" }, component_columns: { ca: "C", exam: "D" } },
+  roster, subjects, subjectRowMappings: { "math-id": 3, "english-id": 4 },
+  results: customResults,
+  assessmentSchemes: [{ id: "scheme-1", components: [{ key: "ca", label: "CA", maxScore: 30 }, { key: "exam", label: "Exam", maxScore: 70 }] }],
+  gradeScale: [{ min_score: 70, max_score: 100, label: "A" }],
+  schoolName: "IH Academy", className: "Basic 1 A", term: "First Term", session: "2026/2027",
+}), /does not cover every subject score/);
 
 
 const collisionWorksheet = new ExcelJS.Workbook().addWorksheet("Mapping collision");

@@ -21,18 +21,6 @@ $$;
 create function public.schoolpro_can_manage_cbt(p_school uuid) returns boolean language sql stable as $
   select auth.uid()='00000000-0000-0000-0000-000000000005'::uuid
 $;
-create function private.schoolpro_member_leads_class(p_school uuid,p_class uuid) returns boolean
-language sql stable security definer set search_path=''
-as $
- select exists(
-  select 1 from public.schoolpro_classes c
-  join public.schoolpro_section_leaders sl on sl.school_id=c.school_id and sl.section=c.level and sl.ended_at is null
-  join public.schoolpro_members m on m.id=sl.member_id and m.school_id=sl.school_id
-  where c.id=p_class and c.school_id=p_school and c.archived_at is null
-    and m.user_id=auth.uid() and m.status='active'
-    and m.role in ('head_teacher','vice_principal','administrator')
- )
-$;
 create function public.schoolpro_can_author_cbt(p_school uuid) returns boolean language sql stable security definer as $ select public.schoolpro_can_manage_cbt(p_school) $;
 create function public.mark_schoolpro_cbt_theory(p_attempt uuid,p_question uuid,p_marks numeric,p_feedback text default null) returns jsonb language sql stable security definer as $ select '{}'::jsonb $;
 grant usage on schema auth,private to authenticated;
@@ -67,6 +55,18 @@ create table public.schoolpro_cbt_answers(
   id uuid primary key,attempt_id uuid not null,question_id uuid not null,answer text,
   marks_awarded numeric,feedback text,marked_by uuid,marked_at timestamptz,is_correct boolean
 );
+create function private.schoolpro_member_leads_class(p_school uuid,p_class uuid) returns boolean
+language sql stable security definer set search_path=''
+as $
+ select exists(
+  select 1 from public.schoolpro_classes c
+  join public.schoolpro_section_leaders sl on sl.school_id=c.school_id and sl.section=c.level and sl.ended_at is null
+  join public.schoolpro_members m on m.id=sl.member_id and m.school_id=sl.school_id
+  where c.id=p_class and c.school_id=p_school and c.archived_at is null
+    and m.user_id=auth.uid() and m.status='active'
+    and m.role in ('head_teacher','vice_principal','administrator')
+ )
+$;
 
 alter table public.schoolpro_cbt_tests enable row level security;
 alter table public.schoolpro_question_bank enable row level security;

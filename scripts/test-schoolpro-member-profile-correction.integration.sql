@@ -75,7 +75,7 @@ SELECT public.schoolpro_correct_member_school_contact_atomic(
 );
 DO $$
 BEGIN
-  IF (SELECT first_name||'|'||middle_name||'|'||last_name||'|'||coalesce(phone,'') FROM public.profiles WHERE id='10000000-0000-0000-0000-000000000002')
+  IF (SELECT first_name||'|'||coalesce(middle_name,'')||'|'||last_name||'|'||phone FROM public.profiles WHERE id='10000000-0000-0000-0000-000000000002')
      <> 'Old||Staff|08000000000' THEN RAISE EXCEPTION 'shared staff identity was changed'; END IF;
   IF (SELECT first_name||'|'||middle_name||'|'||last_name||'|'||phone FROM public.schoolpro_member_school_contacts WHERE school_id='20000000-0000-0000-0000-000000000001' AND user_id='10000000-0000-0000-0000-000000000002')
      <> 'Staff|Middle|Corrected|+2348012345678' THEN RAISE EXCEPTION 'school-scoped staff contact was not saved'; END IF;

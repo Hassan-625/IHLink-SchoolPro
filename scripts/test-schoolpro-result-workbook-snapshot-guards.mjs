@@ -15,6 +15,7 @@ assert.doesNotMatch(resume,/schoolpro-class-result-batches"\)\.download/,"Resume
 
 assert.match(source,/resultSnapshot:resultRows\.map/,"Individual preview must capture its exact result rows");
 assert.match(source,/resultSnapshot:\(classResults\.data\|\|\[\]\)\.map/,"Class batch must capture the complete class result snapshot");
+assert.doesNotMatch(source,/assessment_scores:row\.assessment_scores,updated_at:row\.updated_at/,"Client snapshots must use the same fields as the database snapshot comparison");
 for(const field of ["student_id","subject_id","ca_score","exam_score","total_score","status","locked","assessment_scheme_id","assessment_scores"])
  assert(migration.includes("'"+field+"'"),"Database snapshot comparison must include "+field);
 assert.match(migration,/Every student must have a complete, published and locked result/,"Class batch creation must enforce a complete published/locked subject matrix");

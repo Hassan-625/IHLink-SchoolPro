@@ -22,7 +22,7 @@ function requiredText(value, label) {
 export async function buildSchoolProCustomClassResultWorkbook(options) {
   const {
     templateBuffer, templateConfig, roster, subjects, subjectRowMappings,
-    results, assessmentSchemes, schoolName, className, term, session,
+    results, assessmentSchemes, gradeScale, schoolName, className, term, session,
   } = options || {};
   if (!templateBuffer) throw new Error("The saved custom workbook file is unavailable.");
   const config = templateConfig || {};
@@ -42,8 +42,8 @@ export async function buildSchoolProCustomClassResultWorkbook(options) {
       [...subjectIds].some(id => !Number.isInteger(Number(subjectRowMappings[id])))) {
     throw new Error("The saved class workbook must map every allocated subject by its canonical subject ID.");
   }
-  if (!Array.isArray(results) || results.some(row => String(row.status).toLowerCase() !== "published")) {
-    throw new Error("Every class subject result must be published before the custom class workbook can be generated.");
+  if (!Array.isArray(results) || results.some(row => String(row.status).toLowerCase() !== "published" || row.locked !== true)) {
+    throw new Error("Every class subject result must be published and locked before the custom class workbook can be generated.");
   }
 
   const schemesById = new Map((assessmentSchemes || []).map(scheme => [String(scheme.id), scheme]));
@@ -80,6 +80,36 @@ export async function buildSchoolProCustomClassResultWorkbook(options) {
       componentColumns[component.key] = column.toUpperCase();
     }
   }
+
+  const gradeBands = Array.isArray(gradeScale) ? gradeScale : [];
+  const validatedResults = results.map(row => {
+    const subjectId = String(row.subject_id);
+    const components = assessmentComponentsBySubject[subjectId] || [];
+    const supplied = row.assessment_scores;
+    if (!supplied || typeof supplied !== "object" || Array.isArray(supplied) ||
+        Object.keys(supplied).length !== components.length ||
+        components.some(component => !Object.prototype.hasOwnProperty.call(supplied, component.key))) {
+      throw new Error("A published result must contain exactly the configured assessment components.");
+    }
+    let calculatedTotal = 0;
+    for (const component of components) {
+      const value = supplied[component.key];
+      if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || value > component.maxScore) {
+        throw new Error("A published result contains a missing or out-of-range assessment component score.");
+      }
+      calculatedTotal += value;
+    }
+    const total = Number(row.total_score);
+    if (row.total_score === null || row.total_score === undefined || !Number.isFinite(total) ||
+        Math.abs(calculatedTotal - total) > 0.000001) {
+      throw new Error("A published subject total does not equal the sum of its assessment components.");
+    }
+    const band = gradeBands.find(item => total >= Number(item.min_score) && total <= Number(item.max_score));
+    if ((config.columns?.grade || config.columns?.subject_remark) && (!band || !String(band.label || "").trim())) {
+      throw new Error("The active school grading scale does not cover every subject score. Correct the school grading bands before generating the workbook.");
+    }
+    return { ...row, grade_label: band?.label ?? "", subject_remark: band?.remark ?? "" };
+  });
 
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(templateBuffer);
@@ -118,7 +148,7 @@ export async function buildSchoolProCustomClassResultWorkbook(options) {
   }
 
   const plan = populateRosterSubjectRows({
-    worksheet, roster, subjects, subjectRowMappings, results,
+    worksheet, roster, subjects, subjectRowMappings, results: validatedResults,
     columns: config.columns || {},
     componentColumns,
     assessmentComponentsBySubject,

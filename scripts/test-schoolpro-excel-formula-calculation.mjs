@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { calculateWorkbookFormulas, unsupportedWorkbookFormula } from "../src/lib/excelFormulaCalculation.mjs";
 
-function makeWorkbook(rows) {
+function makeWorkbook(rows, name = "Result") {
   const cells = new Map();
   const columnName = (number) => {
     let value = number;
@@ -38,7 +38,7 @@ function makeWorkbook(rows) {
   const maxRow = rows.length;
   const maxColumn = Math.max(...rows.map(row => row.length));
   const sheet = {
-    name: "Result",
+    name,
     getCell,
     eachRow(callback) {
       for (let rowIndex = 1; rowIndex <= maxRow; rowIndex += 1) {
@@ -76,7 +76,7 @@ assert.equal(dateWorkbook.sheet.getCell("B1").result, excelDateSerial + 1);
 assert.equal(workbook.calcProperties.calcMode, "auto");
 assert.equal(workbook.calcProperties.fullCalcOnLoad, true);
 assert.equal(unsupportedWorkbookFormula("SUM(A1:B1)"), null);
-assert.match(unsupportedWorkbookFormula("SUM(Sheet2!A1:A3)"), /cross-worksheet/);
+assert.equal(unsupportedWorkbookFormula("SUM(Sheet2!A1:A3)"), null);
 assert.match(unsupportedWorkbookFormula("TODAY()"), /not supported/);
 assert.match(unsupportedWorkbookFormula("CUSTOM(A1)"), /not supported/);
 
@@ -96,4 +96,45 @@ const broken = makeWorkbook([
 ]);
 assert.throws(() => calculateWorkbookFormulas(broken), /Formula calculation/);
 
-console.log("PASS: formula dependency order, ranges, SUM, AVERAGE, IF, cached-result replacement, circular-reference rejection and calculation metadata.");
+const marks = makeWorkbook([
+  [10, 20],
+  [30, 40],
+], "Continuous Assessment");
+const summarySheet = makeWorkbook([[
+  { formula: "SUM('Continuous Assessment'!A1:B2)", result: 0 },
+  { formula: "'Continuous Assessment'!A2+'Continuous Assessment'!B1", result: 0 },
+  { formula: "AVERAGE('Continuous Assessment'!A1:B2)", result: 0 },
+]], "Summary");
+const crossSheetWorkbook = {
+  worksheets: [marks.sheet, summarySheet.sheet],
+  calcProperties: {},
+};
+const crossSheetSummary = calculateWorkbookFormulas(crossSheetWorkbook);
+assert.equal(crossSheetSummary.formulaCount, 3);
+assert.equal(crossSheetSummary.calculationMode, "cross-sheet-dependency-graph");
+assert.equal(summarySheet.sheet.getCell("A1").result, 100);
+assert.equal(summarySheet.sheet.getCell("B1").result, 50);
+assert.equal(summarySheet.sheet.getCell("C1").result, 25);
+
+const formulaSource = makeWorkbook([[
+  1, { formula: "A1+1", result: 0 },
+]], "Source");
+const formulaConsumer = makeWorkbook([[
+  { formula: "Source!B1*2", result: 0 },
+]], "Consumer");
+const chainedWorkbook = { worksheets: [formulaSource.sheet, formulaConsumer.sheet], calcProperties: {} };
+calculateWorkbookFormulas(chainedWorkbook);
+assert.equal(formulaSource.sheet.getCell("B1").result, 2);
+assert.equal(formulaConsumer.sheet.getCell("A1").result, 4);
+
+const missingSheet = makeWorkbook([[
+  { formula: "MissingSheet!A1+1", result: 0 },
+]], "Summary");
+assert.throws(() => calculateWorkbookFormulas(missingSheet), /references missing worksheet/);
+
+const externalReference = makeWorkbook([[
+  { formula: "'[Other.xlsx]Sheet1'!A1+1", result: 0 },
+]], "Summary");
+assert.throws(() => calculateWorkbookFormulas(externalReference), /external-workbook/);
+
+console.log("PASS: same-sheet and cross-sheet cell/range dependencies, quoted worksheet names, formula chains, cached-result replacement, circular-reference rejection and calculation metadata.");

@@ -247,12 +247,27 @@ with check (
   )
   or private.schoolpro_cbt_staff_scope(school_id,class_id,subject_id,session)
 )
-and (
-  created_by=(select auth.uid())
-  or private.schoolpro_cbt_management_access(school_id)
-  or (
-    class_id is not null
-    and private.schoolpro_cbt_class_management_access(school_id,class_id)
+with check (
+  (
+    (
+      private.schoolpro_cbt_management_access(school_id)
+      and (session is null or private.schoolpro_valid_session(btrim(session)))
+    )
+    or (
+      private.schoolpro_cbt_class_management_access(school_id,class_id)
+      and class_id is not null
+      and session is not null
+      and private.schoolpro_valid_session(btrim(session))
+    )
+    or private.schoolpro_cbt_staff_scope(school_id,class_id,subject_id,session)
+  )
+  and (
+    created_by=(select auth.uid())
+    or private.schoolpro_cbt_management_access(school_id)
+    or (
+      class_id is not null
+      and private.schoolpro_cbt_class_management_access(school_id,class_id)
+    )
   )
 );
 

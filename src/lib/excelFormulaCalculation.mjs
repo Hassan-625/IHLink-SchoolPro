@@ -13,11 +13,12 @@ const UNSUPPORTED_FUNCTIONS = new Set([
 ]);
 
 export function unsupportedWorkbookFormula(formula) {
-  if (/#REF!|_xlfn\\.|_xlws\\.|\\[[^\\]]+\\.(?:xlsx|xlsm|xlsb|xls)\\]/i.test(formula)) {
+  const expression = String(formula).replace(/"(?:[^"]|"")*"/g, "");
+  if (/#REF!|_xlfn\\.|_xlws\\.|\\[[^\\]]+\\.(?:xlsx|xlsm|xlsb|xls)\\]/i.test(expression)) {
     return "broken, external-workbook or unsupported Excel function reference";
   }
-  if (/\\[[^\\]]+\\]/.test(formula)) return "structured table references are not supported";
-  const functions = [...formula.matchAll(/([A-Z][A-Z0-9_.]*)\\s*\\(/gi)].map((match) => match[1].toUpperCase());
+  if (/\\[[^\\]]+\\]/.test(expression)) return "structured table references are not supported";
+  const functions = [...expression.matchAll(/([A-Z][A-Z0-9_.]*)\\s*\\(/gi)].map((match) => match[1].toUpperCase());
   const unsupported = [...new Set(functions.filter((name) => UNSUPPORTED_FUNCTIONS.has(name) || !SUPPORTED_FUNCTIONS.has(name)))];
   return unsupported.length ? "formula function(s) not supported for verified calculation: " + unsupported.join(", ") : null;
 }
@@ -68,7 +69,8 @@ function rewriteCrossSheetReferences(formula, workbook, readCell, formulaSheet, 
       const lastColumn = columnNumber(endColumn);
       const height = lastRow - firstRow + 1;
       const width = lastColumn - firstColumn + 1;
-      if (height < 1 || width < 1 || height * width > MAX_RANGE_CELLS) {
+      if (height < 1 || width < 1 || firstRow > 1048576 || lastRow > 1048576
+        || firstColumn > 16384 || lastColumn > 16384 || height * width > MAX_RANGE_CELLS) {
         throw new Error("Cross-worksheet range at " + formulaSheet.name + "!" + formulaAddress + " is reversed or exceeds the safe 25,000-cell calculation limit.");
       }
       const values = [];
@@ -87,6 +89,9 @@ function rewriteCrossSheetReferences(formula, workbook, readCell, formulaSheet, 
       const sheetName = quotedSheet || plainSheet;
       const targetSheet = findWorksheet(workbook, sheetName);
       if (!targetSheet) throw new Error("Formula at " + formulaSheet.name + "!" + formulaAddress + " references missing worksheet '" + sheetName + "'.");
+      if (Number(row) > 1048576 || columnNumber(column) > 16384) {
+        throw new Error("Cross-worksheet cell reference at " + formulaSheet.name + "!" + formulaAddress + " is outside Excel's worksheet limits.");
+      }
       const variable = "SCHOOLPRO_CROSS_SHEET_REF_" + variableIndex++;
       variables.set(variable, readCell(targetSheet, targetSheet.getCell(column + row)));
       return variable;
@@ -94,7 +99,8 @@ function rewriteCrossSheetReferences(formula, workbook, readCell, formulaSheet, 
     return output;
   }).join("");
 
-  if (rewritten.includes("!") || /\\[[^\\]]+\\]/.test(rewritten)) {
+  const expressionWithoutStrings = rewritten.replace(/"(?:[^"]|"")*"/g, "");
+  if (expressionWithoutStrings.includes("!") || /\\[[^\\]]+\\]/.test(expressionWithoutStrings)) {
     throw new Error("Unsupported cross-worksheet or external reference at " + formulaSheet.name + "!" + formulaAddress + ". Use a direct reference or a same-worksheet range; external workbook links are not recalculated.");
   }
   return { formula: rewritten, variables };

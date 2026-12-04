@@ -52,6 +52,7 @@
     "test:schoolpro-custom-class-workbook-binding": "node scripts/test-schoolpro-custom-class-workbook-binding.mjs",
     "test:schoolpro-class-result-batch-auth-storage": "node scripts/test-schoolpro-class-result-batch-auth-storage.mjs",
     "test:schoolpro-routed-class-result-batch-e2e": "node scripts/test-schoolpro-routed-class-result-batch-e2e.mjs",
+    "test:schoolpro-result-workbook-snapshot-guards": "node scripts/test-schoolpro-result-workbook-snapshot-guards.mjs",
     "test:schoolpro-initial-login-expiry": "node scripts/test-schoolpro-initial-login-expiry.mjs"
   },
   "dependencies": {

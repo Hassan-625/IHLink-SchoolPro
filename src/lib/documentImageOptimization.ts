@@ -17,6 +17,6 @@ export async function optimizeDocumentImage(blob:Blob,options:DocumentImageOptio
   if(outputType==='image/jpeg'){context.fillStyle=options.background||'#fff';context.fillRect(0,0,width,height);}
   context.drawImage(bitmap,0,0,width,height);
   const optimized=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,outputType,Math.min(.94,Math.max(.7,options.quality??.86))));
-  return optimized&&optimized.size<blob.size?optimized:blob;
+  return optimized&&(optimized.size<blob.size||blob.type!==outputType)?optimized:blob;
  }catch{return blob;}finally{bitmap?.close();}
 }

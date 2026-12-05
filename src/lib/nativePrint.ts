@@ -10,7 +10,7 @@ async function compactImageSource(source:string){
 export async function printSchoolDocument(options:{paperSize?:string;orientation?:string;name?:string}={}){
  const sections=Array.from(document.querySelectorAll('.print-document'));
  if(!sections.length){window.alert('Open a printable document first.');return;}
- const images=Array.from(document.querySelectorAll('.print-document img'));
+ const images=Array.from(document.querySelectorAll<HTMLImageElement>('.print-document img'));
  const originalSources=images.map(image=>image.getAttribute('src'));
  try{
   await Promise.all(images.map(async image=>{const source=image.currentSrc||image.src;if(source)image.src=await compactImageSource(source);}));

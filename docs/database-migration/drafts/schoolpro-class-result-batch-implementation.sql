@@ -198,7 +198,7 @@ begin
      or jsonb_typeof(p_formula_calculation_snapshot)<>'object'
      or p_formula_calculation_snapshot->>'engine' is distinct from 'hot-formula-parser'
      or p_formula_calculation_snapshot->>'engineVersion' is distinct from '4.0.0'
-     or p_formula_calculation_snapshot->>'calculationMode' is distinct from 'same-sheet-dependency-graph'
+     or p_formula_calculation_snapshot->>'calculationMode' not in ('same-sheet-dependency-graph','cross-sheet-dependency-graph')
      or jsonb_typeof(p_formula_calculation_snapshot->'formulaCount') is distinct from 'number'
      or coalesce(p_formula_calculation_snapshot->>'formulaCount','') !~ '^[0-9]+$'
      or jsonb_typeof(p_students)<>'array' then
@@ -553,7 +553,7 @@ begin
      or p_formula_calculation_snapshot->>'engine' is distinct from 'hot-formula-parser'
      or p_formula_calculation_snapshot->>'engineVersion' is distinct from '4.0.0'
      or coalesce((p_formula_calculation_snapshot->>'formulaCount')::integer,-1)<0
-     or p_formula_calculation_snapshot->>'calculationMode' is distinct from 'same-sheet-dependency-graph' then
+     or p_formula_calculation_snapshot->>'calculationMode' not in ('same-sheet-dependency-graph','cross-sheet-dependency-graph') then
     raise exception 'The generated result metadata is invalid';
   end if;
 

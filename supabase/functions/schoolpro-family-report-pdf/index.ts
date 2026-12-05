@@ -88,7 +88,8 @@ Deno.serve(async (req) => {
     for (const row of resultRows) {
       const score = Number(row.total_score);
       const components = Object.entries(row.assessment_scores || {}).map(([key, value]) => `${key}: ${clean(value)}`).join("  •  ");
-      draw(`${clean(names.get(row.subject_id) || "Subject")}   |   ${Number.isFinite(score) ? score : "—"}`, 10, true);\n      if (components) draw(components, 8, false, 54);
+      draw(`${clean(names.get(row.subject_id) || "Subject")}   |   ${Number.isFinite(score) ? score : "—"}`, 10, true);
+      if (components) draw(components, 8, false, 54);
     }
     y -= 10;
     draw(`Overall average: ${clean(reportDetails.overall_average ?? reportDetails.average ?? "—")}    Class position: ${clean(reportDetails.rank?.class_position ?? "—")} / ${clean(reportDetails.rank?.class_population ?? "—")}`, 9, true);

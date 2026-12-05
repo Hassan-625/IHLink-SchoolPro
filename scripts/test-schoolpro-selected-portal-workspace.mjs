@@ -26,4 +26,13 @@ for (const table of ['schoolpro_invoices', 'schoolpro_results', 'schoolpro_atten
 assert.match(parentDashboard, /from\('schoolpro_results'\)[\s\S]*?\.eq\('status',\s*'published'\)[\s\S]*?\.eq\('locked',\s*true\)/, 'parent dashboard must never count draft or unlocked results');
 assert.match(parentDashboard, /setLinks\(\[\]\);setStudents\(\[\]\);setInvoices\(\[\]\);setResults\(\[\]\);setAttendance\(\[\]\);setPayments\(\[\]\)/, 'switching or clearing school context must clear previously loaded family records');
 
+
+const studentPortal = await readFile(new URL('../src/pages/schoolpro/SchoolProStudentPortalView.tsx', import.meta.url), 'utf8');
+const studentDashboard = await readFile(new URL('../src/pages/schoolpro/SchoolProStudentDashboard.tsx', import.meta.url), 'utf8');
+
+assert.match(studentPortal, /from\('schoolpro_students'\)[\s\S]*?\.eq\('user_id',\s*user\.id\)[\s\S]*?\.eq\('school_id',\s*ctx\.schoolId\)/, 'student portal identity must be restricted to the selected school');
+assert.match(studentPortal, /from\('schoolpro_results'\)[\s\S]*?\.eq\('school_id',\s*ctx\.schoolId\)[\s\S]*?\.eq\('student_id',\s*me\.data\.id\)[\s\S]*?\.eq\('status',\s*'published'\)[\s\S]*?\.eq\('locked',\s*true\)/, 'student portal results must be published, locked and school-scoped');
+assert.match(studentDashboard, /from\('schoolpro_results'\)[\s\S]*?\.eq\('school_id',\s*ctx\.schoolId\)[\s\S]*?\.eq\('student_id',\s*s\.data\.id\)[\s\S]*?\.eq\('status',\s*'published'\)[\s\S]*?\.eq\('locked',\s*true\)/, 'student dashboard results must be published, locked and school-scoped');
+assert.match(studentDashboard, /setStudent\(null\);setResults\(\[\]\);setAttendance\(\[\]\);setLoadError\(''\)/, 'student dashboard must clear previous workspace records before loading');
+
 console.log('PASS: student and active guardian identities are scoped to the selected workspace; Super Admin still requires explicit selection.');

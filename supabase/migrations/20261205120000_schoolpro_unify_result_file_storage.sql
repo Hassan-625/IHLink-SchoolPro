@@ -2,14 +2,21 @@
 -- Uploaded result templates remain in school-result-templates because they are
 -- reusable design assets, not generated student/class results.
 
-update storage.buckets
-set file_size_limit=52428800,
-    allowed_mime_types=array[
-      'application/pdf',
-      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-    ]
-where id='schoolpro-result-outputs'
-  and public=false;
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
+values (
+  'schoolpro-result-outputs',
+  'schoolpro-result-outputs',
+  false,
+  52428800,
+  array[
+    'application/pdf',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  ]
+)
+on conflict (id) do update
+set public=false,
+    file_size_limit=excluded.file_size_limit,
+    allowed_mime_types=excluded.allowed_mime_types;
 
 do $check$
 begin

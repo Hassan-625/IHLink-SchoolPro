@@ -9,6 +9,7 @@ import {calculateWorkbookFormulas} from '@/lib/excelFormulaCalculation.mjs';
 import {buildSchoolProConsolidatedClassResultWorkbook} from '@/lib/schoolproClassResultWorkbook.mjs';
 import {buildSchoolProCustomClassResultWorkbook} from '@/lib/schoolproCustomClassWorkbook.mjs';
 import {typedCustomValue} from '@/lib/resultTemplateTypedValues.mjs';
+import {optimizeDocumentImage,optimizeWorkbookImages} from '@/lib/documentImageOptimization';
 const isFormulaCell=(cell:any)=>Boolean(cell?.formula||cell?.value?.sharedFormula||cell?.value?.shareType==='array');
 import {saveSchoolFile,downloadSchoolFile,schoolFileName,XLSX_MIME} from '@/lib/schoolDownloads';
 import {SharedTemplateGallery,sampleTemplateUrl} from '@/components/schoolpro/SharedTemplateGallery';

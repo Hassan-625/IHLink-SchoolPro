@@ -38,11 +38,8 @@ drop policy if exists schoolpro_class_result_batches_storage_insert on storage.o
 drop policy if exists schoolpro_class_result_batches_storage_read on storage.objects;
 drop policy if exists schoolpro_class_result_batches_storage_delete_failed on storage.objects;
 
--- The legacy batch bucket was verified empty before consolidation. Remove it only
--- when it still contains no objects; never cascade-delete stored files.
-delete from storage.buckets b
-where b.id='schoolpro-class-result-batches'
-  and not exists (select 1 from storage.objects o where o.bucket_id=b.id);
+-- The legacy batch bucket is intentionally left empty because Supabase protects
+-- storage catalog deletion from SQL. No SchoolPro result workflow reads or writes it.
 
 create policy schoolpro_class_result_batches_storage_insert
   on storage.objects for insert to authenticated

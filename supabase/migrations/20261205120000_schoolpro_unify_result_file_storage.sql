@@ -139,4 +139,3 @@ $$;
 revoke all on function public.schoolpro_mark_class_result_batch_ready(uuid) from public,anon;
 grant execute on function public.schoolpro_mark_class_result_batch_ready(uuid) to authenticated;
 
-comment on bucket storage.objects is 'SchoolPro generated result files and class batch workbooks share the private schoolpro-result-outputs bucket; reusable result templates remain separate.';

@@ -99,7 +99,7 @@ begin
   select p.prosrc into v_source from pg_proc p
   where p.oid=to_regprocedure('public.schoolpro_mark_class_result_batch_ready(uuid)');
   if position('student_storage_path' in v_source)=0
-     or position('schoolpro-class-result-batches' in v_source)=0 then
+     or position('schoolpro-result-outputs' in v_source)=0 then
     raise exception 'Mark-ready RPC must verify every private per-student workbook upload';
   end if;
 
@@ -133,10 +133,14 @@ begin
   end if;
 
   select * into v_bucket from storage.buckets
-  where id='schoolpro-class-result-batches';
+  where id='schoolpro-result-outputs';
   if not found or v_bucket.public is distinct from false
      or v_bucket.file_size_limit<>52428800 then
     raise exception 'Dedicated class-result bucket must be private and limited to 50 MiB';
+  end if;
+
+  if exists (select 1 from storage.objects where bucket_id='schoolpro-class-result-batches') then
+    raise exception 'Legacy class-batch bucket must remain empty; all result objects belong in the canonical result-output bucket';
   end if;
 
   select count(*) into v_policy_count from pg_policies
@@ -327,7 +331,7 @@ begin
   -- exercise upload verification and official per-student approval.
   execute 'reset role';
   insert into storage.objects(bucket_id,name,owner_id,owner,metadata)
-  select 'schoolpro-class-result-batches',b.storage_path,v_owner::text,v_owner,
+  select 'schoolpro-result-outputs',b.storage_path,v_owner::text,v_owner,
     '{"mimetype":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","size":1024}'::jsonb
   from public.schoolpro_class_result_batches b where b.id=v_batch_id;
   -- Mark-ready must fail until every per-student private workbook exists.
@@ -342,7 +346,7 @@ begin
   execute 'reset role';
 
   insert into storage.objects(bucket_id,name,owner_id,owner,metadata)
-  select 'schoolpro-class-result-batches',r.student_storage_path,v_owner::text,v_owner,
+  select 'schoolpro-result-outputs',r.student_storage_path,v_owner::text,v_owner,
     '{"mimetype":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","size":2048}'::jsonb
   from public.schoolpro_class_result_batch_reviews r where r.batch_id=v_batch_id;
 

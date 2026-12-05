@@ -11,7 +11,7 @@ const admin=createClient(url,serviceKey,{auth:{persistSession:false,autoRefreshT
 const email=`batch-${randomUUID()}@example.invalid`,password=`Local-test-${randomUUID()}-Aa9!`;
 const ids={school:randomUUID(),member:randomUUID(),class:randomUUID(),student:randomUUID(),template:randomUUID(),assignment:randomUUID()};
 const config={sheet:"Results"},mappings={subjectRows:[]},formula={engine:"hot-formula-parser",engineVersion:"4.0.0",formulaCount:0,calculationMode:"same-sheet-dependency-graph"};
-const bucket="schoolpro-class-result-batches",uploaded=[];let userId,batchId;
+const bucket="schoolpro-result-outputs",uploaded=[];let userId,batchId;
 async function ok(p,label){const r=await p;if(r.error)throw new Error(label+": "+r.error.message);return r.data;}
 async function workbook(label){const w=new ExcelJS.Workbook();w.addWorksheet("Results").getCell("A1").value=label;return Buffer.from(await w.xlsx.writeBuffer());}
 try{

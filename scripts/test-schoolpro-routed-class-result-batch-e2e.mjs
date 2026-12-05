@@ -13,8 +13,8 @@ const admin=createClient(url,serviceKey,{auth:{persistSession:false,autoRefreshT
 const email=`batch-${randomUUID()}@example.invalid`,password=`Local-test-${randomUUID()}-Aa9!`;
 const ids={school:randomUUID(),member:randomUUID(),class:randomUUID(),student:randomUUID(),subject:randomUUID(),template:randomUUID(),assignment:randomUUID()};
 // Explicit empty media anchors prevent application defaults from colliding with fixture input/result cells.
-const config={name:"Batch Integration Template",sheet_name:"Results",storage_path:"",start_row:10,field_cells:{student_name:"A1",admission_number:"A2",class_name:"A3",term:"A4",session:"A5"},columns:{subject:"A",total:"G",grade:"H",status:""},component_columns:{assignment_1:"B",assignment_2:"C",test_1:"D",test_2:"E",exam:"F"},custom_fields:[],logo_cell:"",photo_cell:"",principal_signature_cell:"",teacher_signature_cell:"",qr_cell:""},mappings={},formula={engine:"hot-formula-parser",engineVersion:"4.0.0",formulaCount:0,calculationMode:"same-sheet-dependency-graph"};
-const bucket="schoolpro-class-result-batches",batchPaths=[],officialPaths=[];let userId,batchId,server,browser;
+const config={name:"Batch Integration Template",sheet_name:"Results",storage_path:"",start_row:10,field_cells:{student_name:"A1",admission_number:"A2",class_name:"A3",term:"A4",session:"A5"},columns:{subject:"A",total:"G",grade:"H",status:""},component_columns:{assignment_1:"B",assignment_2:"C",test_1:"D",test_2:"E",exam:"F"},custom_fields:[],logo_cell:"",photo_cell:"",principal_signature_cell:"Y50",teacher_signature_cell:"Z50",qr_cell:""},mappings={},formula={engine:"hot-formula-parser",engineVersion:"4.0.0",formulaCount:0,calculationMode:"same-sheet-dependency-graph"};
+const bucket="schoolpro-result-outputs",batchPaths=[],officialPaths=[];let userId,batchId,server,browser;
 async function ok(p,label){const r=await p;if(r.error)throw new Error(label+": "+r.error.message);return r.data;}
 async function workbook(label){const w=new ExcelJS.Workbook();w.addWorksheet("Results").getCell("A1").value=label;return Buffer.from(await w.xlsx.writeBuffer());}
 try{
@@ -29,6 +29,7 @@ try{
  await ok(admin.from("schoolpro_subjects").insert({id:ids.subject,school_id:ids.school,name:"Mathematics",code:"MTH",class_name:"Primary",is_catalogue_entry:true}),"Create canonical subject");
  await ok(admin.from("schoolpro_subject_assignments").insert({school_id:ids.school,class_id:ids.class,subject_id:ids.subject,teacher_member_id:ids.member,session:"2026/2027"}),"Allocate subject to fixture class");
  const scheme=await ok(admin.from("schoolpro_assessment_schemes").insert({school_id:ids.school,name:"Batch E2E Assessment Scheme",school_level:"nursery_primary",components:[{key:"assignment_1",label:"1st CA Assignment",maxScore:10},{key:"assignment_2",label:"2nd CA Assignment",maxScore:10},{key:"test_1",label:"1st CA Test",maxScore:10},{key:"test_2",label:"2nd CA Test",maxScore:10},{key:"exam",label:"Examination",maxScore:60}],is_default:true}).select("id,components").single(),"Create fixture assessment scheme");
+ await ok(admin.from("schoolpro_grade_scale").insert({school_id:ids.school,label:"A",min_score:0,max_score:100,remark:"Excellent",overall_remark:"Excellent",position:1,is_active:true}),"Create active school grading band");
  mappings[ids.subject]=10;
  const templatePath=ids.school+"/templates/batch.xlsx";
  await ok(admin.storage.from("school-result-templates").upload(templatePath,await workbook("School result template"),{contentType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}),"Upload private result template");
@@ -38,7 +39,8 @@ try{
  await ok(admin.from("schoolpro_result_template_library").insert({id:ids.template,school_id:ids.school,name:"Batch Integration Template",storage_path:templatePath,sheet_name:"Results",template_config:config,created_by:userId,updated_by:userId}),"Create template");
  await ok(admin.from("schoolpro_result_template_section_mappings").insert({school_id:ids.school,template_id:ids.template,section_key:"primary",mapped_by:userId}),"Map template to Primary section");
  const a=await ok(admin.from("schoolpro_result_template_assignments").insert({id:ids.assignment,school_id:ids.school,class_id:ids.class,term:"First Term",session:"2026/2027",template_name:"Batch Integration Template",template_config:config,subject_row_mappings:mappings,updated_by:userId,template_id:ids.template}).select("id,updated_at,template_id,template_config,subject_row_mappings").single(),"Assign template");
- const resultRow={school_id:ids.school,student_id:ids.student,subject_id:ids.subject,term:"First Term",session:"2026/2027",total_score:82,status:"published",assessment_scheme_id:scheme.id,assessment_scores:{assignment_1:9,assignment_2:9,test_1:8,test_2:8,exam:48}};
+ const resultRow={school_id:ids.school,student_id:ids.student,subject_id:ids.subject,term:"First Term",session:"2026/2027",ca_score:30,exam_score:52,total_score:82,status:"published",locked:true,assessment_scheme_id:scheme.id,assessment_scores:{assignment_1:9,assignment_2:9,test_1:8,test_2:8,exam:48}};
+ await ok(admin.from("schoolpro_results").insert(resultRow),"Create published locked fixture result");
  const browserAuth=createClient(url,anonKey,{auth:{persistSession:true,autoRefreshToken:false}});
  await ok(browserAuth.auth.signInWithPassword({email,password}),"Create browser session");
  const {data:{session:browserSession}}=await browserAuth.auth.getSession();
@@ -82,7 +84,7 @@ try{
  await createBatchButton.click({timeout:60000});
  try{await page.getByRole("heading",{name:"Review each student workbook before finalizing"}).waitFor({timeout:90000});}catch(error){const visible=await page.locator("body").innerText().catch(()=>"<body unavailable>");throw new Error("UI batch creation did not reach review queue. Browser errors: "+browserErrors.join(" | ")+"; visible page text: "+visible.slice(-12000)+"; original: "+error.message);}
  assert.equal(await page.getByTestId("batch-review-item").count(),1,"The routed page did not create and display the student review from the UI");
- const createdBatch=await ok(admin.from("schoolpro_class_result_batches").select("id,status,expected_student_count,created_by").eq("school_id",ids.school).eq("class_id",ids.class).eq("term","First Term").eq("session","2026/2027").single(),"Inspect UI-created class batch");
+ const createdBatchQuery=await admin.from("schoolpro_class_result_batches").select("id,status,expected_student_count,created_by").eq("school_id",ids.school).eq("class_id",ids.class).eq("term","First Term").eq("session","2026/2027").maybeSingle();if(createdBatchQuery.error||!createdBatchQuery.data){const visible=await page.locator("body").innerText().catch(()=>"");const allBatches=await admin.from("schoolpro_class_result_batches").select("id,school_id,class_id,term,session,status,created_by").eq("school_id",ids.school);throw new Error("Inspect UI-created class batch: "+(createdBatchQuery.error?.message||"no row persisted")+"; school batches: "+JSON.stringify(allBatches.data||[])+"; UI start: "+visible.slice(0,3500)+"; UI end: "+visible.slice(-3500)+"; browser: "+browserErrors.join(" | "));}const createdBatch=createdBatchQuery.data;
  batchId=createdBatch.id;
  assert.equal(createdBatch.status,"prepared");
  assert.equal(createdBatch.expected_student_count,1);

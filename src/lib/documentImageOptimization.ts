@@ -20,3 +20,16 @@ export async function optimizeDocumentImage(blob:Blob,options:DocumentImageOptio
   return optimized&&(optimized.size<blob.size||blob.type!==outputType)?optimized:blob;
  }catch{return blob;}finally{bitmap?.close();}
 }
+
+/** Optimise images already embedded in an uploaded Excel template before exporting it. */
+export async function optimizeWorkbookImages(workbook:{media?:Array<{buffer?:Uint8Array|ArrayBuffer;extension?:string}>}):Promise<void>{
+ for(const media of workbook.media||[]){
+  if(!media.buffer)continue;
+  const extension=String(media.extension||'').toLowerCase();
+  if(extension!=='png'&&extension!=='jpeg'&&extension!=='jpg')continue;
+  const bytes=media.buffer instanceof Uint8Array?new Uint8Array(media.buffer):new Uint8Array(media.buffer);
+  const original=new Blob([bytes],{type:extension==='png'?'image/png':'image/jpeg'});
+  const optimized=await optimizeDocumentImage(original,{maxDimension:1600,quality:.86,outputType:extension==='png'?'image/png':'image/jpeg',background:'#fff'});
+  if(optimized!==original){media.buffer=new Uint8Array(await optimized.arrayBuffer());media.extension=optimized.type==='image/png'?'png':'jpeg';}
+ }
+}

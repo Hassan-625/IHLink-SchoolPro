@@ -42,7 +42,7 @@ Deno.serve(async (req) => {
     if (resultRows.some((row: any) => row.status !== "published" || row.locked !== true)) return fail("Only published and locked results can be archived.", 403);
     const [{ data: school }, { data: subjects }] = await Promise.all([
       admin.from("schoolpro_schools").select("name,address").eq("id", schoolId).single(),
-      admin.from("schoolpro_subjects").select("id,name").eq("school_id", schoolId)
+      admin.from("schoolpro_subjects").select("id,name").in("id", [...new Set(resultRows.map((row: any) => row.subject_id).filter(Boolean))])
     ]);
     if (!school) return fail("School details are unavailable.");
     const names = new Map((subjects || []).map((subject: any) => [subject.id, subject.name]));
@@ -79,7 +79,7 @@ Deno.serve(async (req) => {
     y -= 14;
     for (const row of resultRows) {
       const score = Number(row.total_score);
-      draw(`${clean(names.get(row.subject_id) || "Subject")}   |   ${Number.isFinite(score) ? score : "—"}   |   ${clean(row.status)}`, 10);
+      const components = Object.entries(row.assessment_scores || {}).map(([key, value]) => `${key}: ${clean(value)}`).join("  •  ");\n      draw(`${clean(names.get(row.subject_id) || "Subject")}   |   ${Number.isFinite(score) ? score : "—"}`, 10, true);\n      if (components) draw(components, 8, false, 54);
     }
     y -= 12;
     draw("This archived copy was generated from the school's published and locked result records.", 8);

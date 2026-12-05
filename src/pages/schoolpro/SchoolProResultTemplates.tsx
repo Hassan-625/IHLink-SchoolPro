@@ -292,7 +292,7 @@ export function SchoolProResultTemplates(){const [visibleStudentIds,setVisibleSt
   for(const stale of (Array.isArray(recovered.data)?recovered.data:[]) as Array<{batch_id:string;paths:string[]}>){
    const paths=Array.isArray(stale.paths)?stale.paths:[];
    if(paths.length){
-    const removed=await supabase.storage.from("schoolpro-class-result-batches").remove(paths);
+    const removed=await supabase.storage.from("schoolpro-result-outputs").remove(paths);
     if(!removed.error)removedStaleFiles+=paths.length;
    }
   }
@@ -376,11 +376,11 @@ export function SchoolProResultTemplates(){const [visibleStudentIds,setVisibleSt
    const batchId=String(created.data);createdBatchId=batchId;batchSchoolId=first.schoolId;batchClassId=first.classId;setPersistedBatchId(batchId);setPersistedBatchClassId(first.classId);
    for(const item of queued){
     const studentPath=first.schoolId+"/"+first.classId+"/"+batchId+"/students/"+item.id+".xlsx";
-    const studentUpload=await supabase.storage.from("schoolpro-class-result-batches").upload(studentPath,item.payload.workbook,{contentType:XLSX_MIME,upsert:false});
+    const studentUpload=await supabase.storage.from("schoolpro-result-outputs").upload(studentPath,item.payload.workbook,{contentType:XLSX_MIME,upsert:false});
     if(studentUpload.error)throw studentUpload.error;
    }
    const storagePath=first.schoolId+"/"+first.classId+"/"+batchId+"/workbook.xlsx";
-   const uploaded=await supabase.storage.from("schoolpro-class-result-batches").upload(storagePath,new Blob([consolidated.buffer],{type:XLSX_MIME}),{contentType:XLSX_MIME,upsert:false});
+   const uploaded=await supabase.storage.from("schoolpro-result-outputs").upload(storagePath,new Blob([consolidated.buffer],{type:XLSX_MIME}),{contentType:XLSX_MIME,upsert:false});
    if(uploaded.error)throw uploaded.error;
    const ready=await supabase.rpc("schoolpro_mark_class_result_batch_ready",{p_batch_id:batchId});
    if(ready.error)throw ready.error;
@@ -396,7 +396,7 @@ export function SchoolProResultTemplates(){const [visibleStudentIds,setVisibleSt
     if(recovered){
      const paths=queued.map(item=>batchSchoolId+"/"+batchClassId+"/"+createdBatchId+"/students/"+item.id+".xlsx");
      paths.push(batchSchoolId+"/"+batchClassId+"/"+createdBatchId+"/workbook.xlsx");
-     const cleanup=await supabase.storage.from("schoolpro-class-result-batches").remove(paths);
+     const cleanup=await supabase.storage.from("schoolpro-result-outputs").remove(paths);
      setPersistedBatchStatus("failed");
      setBatchReviewQueue([]);
      setPersistedBatchId(null);setPersistedBatchClassId(null);
@@ -412,7 +412,7 @@ export function SchoolProResultTemplates(){const [visibleStudentIds,setVisibleSt
  async function downloadConsolidatedClassWorkbook(){
  if(!supabase||!persistedBatchId||!persistedBatchClassId)return;
  const path=schoolId+"/"+persistedBatchClassId+"/"+persistedBatchId+"/workbook.xlsx";
- const signed=await supabase.storage.from("schoolpro-class-result-batches").createSignedUrl(path,300);
+ const signed=await supabase.storage.from("schoolpro-result-outputs").createSignedUrl(path,300);
  if(signed.error||!signed.data?.signedUrl){setError("The private consolidated class workbook is unavailable. Resume the saved batch and retry.");return;}
  try{const saved=await downloadSchoolFile(signed.data.signedUrl,schoolFileName([ctx.schoolName,selectedPupil?.class_name||"Class",term,session,"Consolidated Class Results"],"xlsx"),XLSX_MIME);setMessage(saved?"Consolidated class workbook downloaded.":"Download cancelled.");}
  catch{setError("The consolidated class workbook could not be downloaded. The saved batch remains unchanged.");}

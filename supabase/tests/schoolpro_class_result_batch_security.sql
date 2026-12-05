@@ -139,8 +139,8 @@ begin
     raise exception 'Dedicated class-result bucket must be private and limited to 50 MiB';
   end if;
 
-  if exists (select 1 from storage.buckets where id='schoolpro-class-result-batches') then
-    raise exception 'Legacy class-batch bucket must be removed after its empty contents are consolidated';
+  if exists (select 1 from storage.objects where bucket_id='schoolpro-class-result-batches') then
+    raise exception 'Legacy class-batch bucket must remain empty; all result objects belong in the canonical result-output bucket';
   end if;
 
   select count(*) into v_policy_count from pg_policies

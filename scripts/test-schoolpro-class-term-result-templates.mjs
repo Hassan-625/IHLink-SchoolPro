@@ -143,7 +143,7 @@ assert.match(page,/Inspect populated workbook preview/,'The batch UI must expose
 assert.match(page,/No verification codes or official output records have been created yet/,'Batch preparation must not issue verification or persist official outputs.');
 const batchGenerator=page.slice(page.indexOf('async function generateClassBatch()'),page.indexOf('async function finalizeBatchWorkbook('));
 assert.doesNotMatch(batchGenerator,/confirmGeneratedResult\(/,'Batch generation must not finalize any student workbook automatically.');
-assert.match(page,/if\(!generated\)\{failed\.push\(label\);\}/,'A student generation failure must be recorded without aborting the remaining batch.');
+assert.match(page,/if\(!generated\)\{failed\.push\(label(?:\+|;)\)/,'A student generation failure must be recorded with its reason without aborting the remaining batch.');
 assert.match(page,/Generate separate workbooks for all /,'The user-facing control must make the separate-per-student batch explicit.');
 assert.match(page,/return true;/,'Finalization must report per-student success to the batch coordinator.');
 assert.match(page,/formulaCalculationVerified:true/,"Published workbooks may proceed only after the supported formula engine recalculates their formulas.");

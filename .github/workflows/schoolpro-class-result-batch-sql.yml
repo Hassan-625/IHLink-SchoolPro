@@ -6,6 +6,7 @@ on:
       - "docs/database-migration/drafts/schoolpro-class-result-batch-implementation.sql"
       - "docs/database-migration/drafts/schoolpro_class_result_batch_upload_recovery.sql"
       - "supabase/migrations/*_schoolpro_class_result_batch_upload_recovery.sql"
+      - "supabase/migrations/*_schoolpro_unify_result_file_storage.sql"
       - "supabase/baselines/schoolpro-c0-baseline.sql"
       - "supabase/baselines/schoolpro-class-result-template-assignment-prerequisite.sql"
       - "scripts/test-schoolpro-class-result-batch-auth-storage.mjs"
@@ -50,6 +51,13 @@ jobs:
           test -n "$recovery_file"
           cp docs/database-migration/drafts/schoolpro_class_result_batch_upload_recovery.sql "$recovery_file"
           echo "Generated and populated $recovery_file"
+          consolidation_source="$(find "$RUNNER_TEMP/schoolpro-existing-migrations" -maxdepth 1 -type f -name '*_schoolpro_unify_result_file_storage.sql' -print -quit)"
+          test -n "$consolidation_source"
+          supabase migration new schoolpro_unify_result_file_storage
+          consolidation_file="$(find supabase/migrations -maxdepth 1 -type f -name '*_schoolpro_unify_result_file_storage.sql' -print -quit)"
+          test -n "$consolidation_file"
+          cp "$consolidation_source" "$consolidation_file"
+          echo "Generated and populated $consolidation_file"
 
       - name: Start disposable Supabase
         shell: bash
@@ -95,10 +103,13 @@ jobs:
           database_url="postgresql://postgres:postgres@127.0.0.1:${SCHOOLPRO_DB_PORT}/postgres"
           migration_file="$(find supabase/migrations -maxdepth 1 -type f -name '*_schoolpro_class_result_batch_persistence.sql' -print -quit)"
           recovery_file="$(find supabase/migrations -maxdepth 1 -type f -name '*_schoolpro_class_result_batch_upload_recovery.sql' -print -quit)"
+          consolidation_file="$(find supabase/migrations -maxdepth 1 -type f -name '*_schoolpro_unify_result_file_storage.sql' -print -quit)"
           test -n "$migration_file"
           test -n "$recovery_file"
+          test -n "$consolidation_file"
           psql "$database_url" --set ON_ERROR_STOP=1 --file "$migration_file"
           psql "$database_url" --set ON_ERROR_STOP=1 --file "$recovery_file"
+          psql "$database_url" --set ON_ERROR_STOP=1 --file "$consolidation_file"
           psql "$database_url" --set ON_ERROR_STOP=1 --file supabase/tests/schoolpro_class_result_batch_security.sql
 
       - uses: actions/setup-node@v4

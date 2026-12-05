@@ -39,10 +39,17 @@ Deno.serve(async (req) => {
       p_student: studentId, p_term: term, p_session: session
     });
     if (resultError || !Array.isArray(resultRows) || !resultRows.length) return fail("Only published and locked results can be archived.", 403);
-    if (resultRows.some((row: any) => row.status !== "published" || row.locked !== true)) return fail("Only published and locked results can be archived.", 403);
+    if (resultRows.some((row: any) => row.school_id !== schoolId || row.status !== "published" || row.locked !== true)) return fail("Only this school's published and locked results can be archived.", 403);
+    const [detailsResult, statsResult] = await Promise.all([
+      userClient.rpc("schoolpro_report_details", { p_student: studentId, p_term: term, p_session: session }),
+      userClient.rpc("schoolpro_subject_statistics", { p_student: studentId, p_term: term, p_session: session })
+    ]);
+    if (detailsResult.error || statsResult.error) return fail("Full report details are unavailable. Please try again.");
+    const reportDetails = detailsResult.data || {};
+    const subjectStats = statsResult.data || {};
     const [{ data: school }, { data: subjects }] = await Promise.all([
       admin.from("schoolpro_schools").select("name,address").eq("id", schoolId).single(),
-      admin.from("schoolpro_subjects").select("id,name").in("id", [...new Set(resultRows.map((row: any) => row.subject_id).filter(Boolean))])
+      admin.from("schoolpro_subjects").select("id,name").eq("school_id", schoolId).in("id", [...new Set(resultRows.map((row: any) => row.subject_id).filter(Boolean))])
     ]);
     if (!school) return fail("School details are unavailable.");
     const names = new Map((subjects || []).map((subject: any) => [subject.id, subject.name]));
@@ -72,16 +79,31 @@ Deno.serve(async (req) => {
     draw(`${term.toUpperCase()} REPORT • ${session} SESSION`, 12, true);
     y -= 8;
     draw(`Student: ${student.first_name} ${student.last_name}`, 11, true);
-    draw(`Admission No: ${student.admission_number || "—"}     Class: ${student.class_name || "—"}`);
-    y -= 12;
+    draw(`Admission No: ${student.admission_number || "—"}     Class: ${reportDetails.class_name || student.class_name || "—"}`);
+    draw(`Gender: ${reportDetails.gender || "—"}     Date of birth: ${reportDetails.date_of_birth || "—"}`);
+    y -= 8;
     draw("SUBJECT RESULTS", 11, true);
     page.drawLine({ start: { x: 42, y: y + 3 }, end: { x: 553, y: y + 3 }, thickness: 1, color: rgb(0.35, 0.2, 0.6) });
     y -= 14;
     for (const row of resultRows) {
       const score = Number(row.total_score);
-      const components = Object.entries(row.assessment_scores || {}).map(([key, value]) => `${key}: ${clean(value)}`).join("  •  ");\n      draw(`${clean(names.get(row.subject_id) || "Subject")}   |   ${Number.isFinite(score) ? score : "—"}`, 10, true);\n      if (components) draw(components, 8, false, 54);
+      const components = Object.entries(row.assessment_scores || {}).map(([key, value]) => `${key}: ${clean(value)}`).join("  •  ");
+      draw(`${clean(names.get(row.subject_id) || "Subject")}   |   ${Number.isFinite(score) ? score : "—"}`, 10, true);\n      if (components) draw(components, 8, false, 54);
     }
-    y -= 12;
+    y -= 10;
+    draw(`Overall average: ${clean(reportDetails.overall_average ?? reportDetails.average ?? "—")}    Class position: ${clean(reportDetails.rank?.class_position ?? "—")} / ${clean(reportDetails.rank?.class_population ?? "—")}`, 9, true);
+    const attendance = reportDetails.attendance || {};
+    draw(`Attendance — School days: ${clean(reportDetails.settings?.class_days ?? "—")}; Present: ${clean(attendance.present ?? "—")}; Absent: ${clean(attendance.absent ?? "—")}; Leave: ${clean(attendance.leave ?? "—")}`, 8);
+    draw(`Term: ${clean(reportDetails.settings?.term_start_date ?? "—")} to ${clean(reportDetails.settings?.term_end_date ?? "—")}    Next term: ${clean(reportDetails.settings?.next_term_begins ?? "—")}`, 8);
+    for (const type of ["affective", "psychomotor"]) {
+      const entries = (reportDetails.domains || []).filter((item: any) => item.type === type);
+      if (entries.length) {
+        draw(type === "affective" ? "BEHAVIOUR AND ATTITUDES" : "PRACTICAL SKILLS", 9, true);
+        for (const item of entries) draw(`${clean(item.name)}: ${clean(item.rating)}`, 8);
+      }
+    }
+    draw(`Class teacher's remark: ${clean(resultRows.find((row: any) => row.teacher_comment)?.teacher_comment || reportDetails.settings?.form_master_remark_template || "—")}`, 8);
+    draw(`School head's remark: ${clean(resultRows.find((row: any) => row.head_teacher_comment)?.head_teacher_comment || reportDetails.settings?.principal_remark_template || "—")}`, 8);
     draw("This archived copy was generated from the school's published and locked result records.", 8);
     draw(`Generated: ${new Date().toISOString()}`, 8);
     const bytes = await pdf.save({ useObjectStreams: true });

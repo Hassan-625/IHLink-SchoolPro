@@ -50,6 +50,9 @@ assert.match(bulkUi, /Existing IHLink accounts keep their current passwords/i);
 const parents = readFileSync("src/pages/schoolpro/SchoolProParents.tsx", "utf8");
 assert.match(parents, /BulkGuardianAccountProvisioner/, "The bulk action must appear on Parents & Guardians.");
 assert.match(parents, /Contact details imported with student records\. These are contact records, not IHLink parent login accounts\./, "Imported contacts must remain distinct from authenticated guardian accounts.");
+assert.match(parents, /student\\?\\.guardian_name/, "The linked-parent list must fall back to the imported guardian name when the profile relation is hidden.");
+assert.match(parents, /email:link\\.profile\\?\\.email\\|\\|student\\?\\.guardian_email/, "The linked-parent list must fall back to the imported guardian email.");
+assert.match(parents, /profile:\\{email:link\\.profile/, "Every guardian link must receive a display profile even when the profile join is null.");
 
 const migration = readFileSync("supabase/migrations/20261112153000_schoolpro_guardian_invitation_verified_email.sql", "utf8");
 assert.match(migration, /email_confirmed_at is not null/, "School-code acceptance must reject unverified Auth identities.");

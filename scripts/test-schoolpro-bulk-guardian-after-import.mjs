@@ -15,6 +15,7 @@ assert.match(provisioner, /accountsCreated/);
 assert.match(provisioner, /childrenLinked/);
 assert.match(provisioner, /surname for first sign-in/i);
 assert.match(edge, /bulk-provision-guardians/);
+assert.match(edge, /member\\?\.status==='active'/);
 assert.match(edge, /const groups=new Map<string,/);
 assert.match(edge, /schoolpro_guardian_links/);
 assert.match(edge, /onConflict:'student_id,guardian_user_id'/);

@@ -28,6 +28,7 @@ jobs:
       - run: node scripts/test-schoolpro-official-result-notifications.mjs
       - run: node scripts/test-schoolpro-schoolwide-academic-analytics.mjs
       - run: node scripts/test-schoolpro-student-academic-history.mjs
+      - run: node scripts/test-schoolpro-family-report-download-audit.mjs
       - run: npm run test:schoolpro-custom-class-workbook-binding
       - run: npm run test:schoolpro-excel-formula-calculation
       - run: npm run test:schoolpro-exceljs-row-expansion

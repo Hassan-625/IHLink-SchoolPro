@@ -248,6 +248,7 @@ create or replace function public.schoolpro_school_academic_analytics(
 returns jsonb
 language sql
 stable
+security definer
 set search_path = ''
 as $function$
   select private.schoolpro_school_academic_analytics(p_school, p_term, p_session)

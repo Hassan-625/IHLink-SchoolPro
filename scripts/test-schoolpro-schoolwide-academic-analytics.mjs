@@ -20,14 +20,14 @@ assert.match(migration,/'gradeDistribution'/i);
 assert.match(migration,/'classes'/i);
 assert.match(migration,/'subjects'/i);
 assert.match(migration,/revoke all on function private\.schoolpro_school_academic_analytics\(uuid,text,text\) from public, anon, authenticated/i);
-assert.match(migration,/grant execute on function public\.schoolpro_school_academic_analytics\(uuid,text,text\) to authenticated/i);
+assert.match(migration,/security definer[\s\S]*?select private\.schoolpro_school_academic_analytics/i);\nassert.match(migration,/grant execute on function public\.schoolpro_school_academic_analytics\(uuid,text,text\) to authenticated/i);
 assert.doesNotMatch(migration,/student_name|admission_number|first_name|last_name/i);
 
 assert.match(page,/supabase\.rpc\('schoolpro_school_academic_analytics'/);
 assert.match(page,/p_school:ctx\.schoolId/);
 assert.match(page,/p_term:term/);
 assert.match(page,/p_session:session/);
-assert.match(page,/value\.schoolId!==ctx\.schoolId/);
+assert.match(page,/value\.schoolId!==ctx\.schoolId/);\nassert.match(page,/requestVersion\.current/);
 assert.match(page,/Only published, locked result rows are counted/i);
 assert.match(page,/No active school grade scale is configured/i);
 assert.doesNotMatch(page,/admission_number|student_name|student_id/i);

@@ -56,6 +56,9 @@ begin
       order by h.created_at desc
       limit 1
     ) history on true
+    join public.schoolpro_classes scoped_class
+      on scoped_class.id = coalesce(history.class_id, s.class_id)
+     and scoped_class.school_id = s.school_id
     where s.school_id = p_school
       and (
         history.class_id is not null

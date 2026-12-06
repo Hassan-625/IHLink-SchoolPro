@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const endpoint=readFileSync('supabase/functions/invite-school-staff/index.ts','utf8');
+const provisioner=readFileSync('src/components/schoolpro/BulkGuardianAccountProvisioner.tsx','utf8');
+assert.match(endpoint,/recover-parent-test-account/);
+assert.match(endpoint,/profile\.role!=='super_admin'/);
+assert.match(endpoint,/school\.code!=='SP-D0FBDE4E01C6'/);
+assert.match(endpoint,/@ha\\\\\.school/);
+assert.match(endpoint,/schoolpro_set_initial_credential/);
+assert.match(endpoint,/schoolpro_accept_access_invitation/);
+assert.match(endpoint,/updateUserById\(existing\.id/);
+assert.match(endpoint,/ban_duration:'none'/);
+assert.match(provisioner,/Recover test account/);
+assert.match(provisioner,/recover-parent-test-account/);
+assert.match(provisioner,/first-login password is the imported surname/);
+console.log('SchoolPro test guardian recovery regression checks passed.');

@@ -7,7 +7,7 @@ import {Link} from 'react-router-dom';
 import {ModulePage} from '@/components/ModulePage';
 import {Card} from '@/components/ui/Card';
 import {Button} from '@/components/ui/Button';
-import supabase from '@/lib/supabase';
+import {supabase} from '@/lib/supabase';
 import {useAuth} from '@/context/AuthContext';
 import {useSchoolProContext} from '@/hooks/useSchoolProContext';
 import {schoolSections,parentSections,studentSections,teacherSections} from './schoolShared';

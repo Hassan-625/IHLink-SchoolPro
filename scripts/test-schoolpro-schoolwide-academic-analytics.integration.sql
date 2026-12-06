@@ -75,7 +75,7 @@ begin
   if report #>> '{summary,rosterStudents}' <> '2' then raise exception 'wrong roster denominator: %',report #>> '{summary,rosterStudents}'; end if;
   if report #>> '{summary,assessedStudents}' <> '2' then raise exception 'wrong assessed count'; end if;
   if report #>> '{summary,publishedSubjectRecords}' <> '3' then raise exception 'draft/unlocked rows were counted'; end if;
-  if report #>> '{summary,passedStudents}' <> '1' or report #>> '{summary,passRate}' <> '50.00' then raise exception 'wrong grade-scale pass rate'; end if;
+  if report #>> '{summary,passedStudents}' <> '1' or (report #>> '{summary,passRate}')::numeric <> 50 then raise exception 'wrong grade-scale pass rate'; end if;
   if report #>> '{classes,0,className}' <> 'Pre-Nursery' then raise exception 'historical session class was not respected'; end if;
   if report ? 'student_id' or report::text ilike '%admission_number%' then raise exception 'individual student data leaked'; end if;
   if has_function_privilege('authenticated','private.schoolpro_school_academic_analytics(uuid,text,text)','execute') then raise exception 'authenticated can execute private analytics function'; end if;

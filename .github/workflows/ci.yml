@@ -26,6 +26,7 @@ jobs:
       - run: npm run test:schoolpro-custom-result-templates
       - run: npm run test:schoolpro-result-workbook-snapshot-guards
       - run: node scripts/test-schoolpro-official-result-notifications.mjs
+      - run: node scripts/test-schoolpro-schoolwide-academic-analytics.mjs
       - run: npm run test:schoolpro-custom-class-workbook-binding
       - run: npm run test:schoolpro-excel-formula-calculation
       - run: npm run test:schoolpro-exceljs-row-expansion

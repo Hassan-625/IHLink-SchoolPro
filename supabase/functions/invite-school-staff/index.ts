@@ -99,13 +99,14 @@ Deno.serve(async(req:Request)=>{
      const activeIds=new Set((verifiedLinks||[]).filter((link:any)=>link.status==='active').map((link:any)=>link.student_id));
      const newlyLinked=guardian.studentIds.filter(id=>!linkByStudent.has(id)&&activeIds.has(id)).length;
      const unresolved=guardian.studentIds.length-activeIds.size;
-     if(account==='created')accountsCreated++;else accountsReused++;
-     childrenLinked+=newlyLinked;childrenAlreadyLinked+=already;
+     let detail=suspended.length?String(suspended.length)+' suspended existing link(s) left unchanged.':unresolved?String(unresolved)+' child link(s) could not be confirmed.':undefined;
      if(!unresolved){
       const {error:closeError}=await admin.from('schoolpro_access_invitations').update({accepted_at:new Date().toISOString()}).eq('school_id',schoolId).eq('email',guardian.email).eq('role','parent').is('accepted_at',null);
-      if(closeError)throw closeError;
+      if(closeError)detail=(detail?detail+' ':'')+'Child links are active, but an older pending invitation could not be closed.';
      }
-     results.push({email:guardian.email,status:unresolved?'partial-conflict':(newlyLinked?'linked':'already-linked'),account,children:guardian.studentIds.length,linked:newlyLinked,alreadyLinked:already,detail:suspended.length?String(suspended.length)+' suspended existing link(s) left unchanged.':unresolved?String(unresolved)+' child link(s) could not be confirmed.':undefined});
+     if(account==='created')accountsCreated++;else accountsReused++;
+     childrenLinked+=newlyLinked;childrenAlreadyLinked+=already;
+     results.push({email:guardian.email,status:unresolved?'partial-conflict':(newlyLinked?'linked':'already-linked'),account,children:guardian.studentIds.length,linked:newlyLinked,alreadyLinked:already,detail});
     }catch(error){
      if(createdUserId)await admin.auth.admin.deleteUser(createdUserId);
      results.push({email:guardian.email,status:'failed',account:createdUserId?'creation-rolled-back':'reused-or-not-created',children:guardian.studentIds.length,linked:0,alreadyLinked:0,detail:error instanceof Error?error.message:'Guardian provisioning failed.'});

@@ -26,6 +26,7 @@ jobs:
       - run: npm run test:schoolpro-custom-result-templates
       - run: npm run test:schoolpro-result-workbook-snapshot-guards
       - run: node scripts/test-schoolpro-official-result-notifications.mjs
+      - run: node scripts/test-schoolpro-schoolwide-academic-analytics.mjs
       - run: npm run test:schoolpro-custom-class-workbook-binding
       - run: npm run test:schoolpro-excel-formula-calculation
       - run: npm run test:schoolpro-exceljs-row-expansion
@@ -112,6 +113,34 @@ jobs:
           path: mobile-ui-evidence/
       - run: npm run build
 
+
+  schoolwide-academic-analytics-integration:
+    name: School-wide academic analytics authorization and aggregate integrity (disposable PostgreSQL)
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: schoolpro_schoolwide_analytics_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d schoolpro_schoolwide_analytics_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/schoolpro_schoolwide_analytics_test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+      - name: Test tenant, session, role, official-result and aggregate-only analytics boundaries
+        run: psql "$DATABASE_URL" --set ON_ERROR_STOP=1 --file scripts/test-schoolpro-schoolwide-academic-analytics.integration.sql
 
   cbt-section-scope-integration:
     name: CBT section and Form Master authorization (disposable PostgreSQL)

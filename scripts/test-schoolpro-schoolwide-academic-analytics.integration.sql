@@ -67,7 +67,7 @@ insert into public.schoolpro_results(id,school_id,student_id,subject_id,term,ses
  ('99999999-9999-4999-8999-999999999996','22222222-2222-4222-8222-222222222222','55555555-5555-4555-8555-555555555555','77777777-7777-4777-8777-777777777771','First Term','2026/2027',95,'published',true);
 
 do $priv$
-beginin
+begin
   if has_function_privilege('authenticated','private.schoolpro_school_academic_analytics(uuid,text,text)','execute') then
     raise exception 'authenticated can execute private analytics function';
   end if;

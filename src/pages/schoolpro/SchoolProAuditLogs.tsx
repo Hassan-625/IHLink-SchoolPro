@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { RefreshCw, Search } from 'lucide-react';
+import { RefreshCw, Search, Download } from 'lucide-react';
 import { ModulePage } from '@/components/ModulePage';
 import { Card } from '@/components/ui/Card';
 import { schoolSections } from './schoolShared';
@@ -16,28 +16,58 @@ type AuditRow = {
   created_at: string;
   actor?: { name: string; role: string; email: string } | null;
 };
+type DownloadAuditRow = {
+  downloaded_at: string;
+  student_name: string;
+  admission_number: string | null;
+  class_name: string | null;
+  term: string;
+  session: string;
+  downloaded_by: string;
+  downloaded_by_email: string | null;
+};
 
 export function SchoolProAuditLogs() {
   const ctx = useSchoolProContext();
   const [rows, setRows] = useState<AuditRow[]>([]);
+  const [downloads, setDownloads] = useState<DownloadAuditRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [downloadLoading, setDownloadLoading] = useState(true);
   const [error, setError] = useState('');
+  const [downloadError, setDownloadError] = useState('');
   const [query, setQuery] = useState('');
 
   async function load() {
     if (!supabase || !ctx.schoolId) {
       setRows([]);
+      setDownloads([]);
       setLoading(false);
+      setDownloadLoading(false);
       return;
     }
     setLoading(true);
+    setDownloadLoading(true);
     setError('');
-    const result = await supabase
-      .from('schoolpro_audit_logs')
-      .select('id,actor_id,action,entity_type,entity_id,metadata,created_at')
-      .eq('school_id', ctx.schoolId)
-      .order('created_at', { ascending: false })
-      .limit(300);
+    setDownloadError('');
+    const [result, downloadResult] = await Promise.all([
+      supabase
+        .from('schoolpro_audit_logs')
+        .select('id,actor_id,action,entity_type,entity_id,metadata,created_at')
+        .eq('school_id', ctx.schoolId)
+        .order('created_at', { ascending: false })
+        .limit(300),
+      supabase.rpc('schoolpro_family_report_download_audit', {
+        p_school: ctx.schoolId,
+        p_limit: 100
+      })
+    ]);
+    if (downloadResult.error) {
+      setDownloadError('Family report download history could not be loaded for this account.');
+      setDownloads([]);
+    } else {
+      setDownloads((downloadResult.data || []) as DownloadAuditRow[]);
+    }
+    setDownloadLoading(false);
     if (result.error) {
       setError(result.error.message);
       setRows([]);
@@ -77,9 +107,9 @@ export function SchoolProAuditLogs() {
   }, [rows, query]);
 
   return (
-    <ModulePage product="schoolpro" sections={schoolSections} title="School Audit Logs" description="Review school-scoped activity records, including the actor, role, affected record and event details." userName={ctx.schoolName} userRole={ctx.role} metrics={[
+    <ModulePage product="schoolpro" sections={schoolSections} title="School Audit Logs" description="Review school-scoped activity, result publication actions and family report downloads." userName={ctx.schoolName} userRole={ctx.role} metrics={[
       { label: 'Recorded events', value: String(rows.length) },
-      { label: 'Visible events', value: String(filtered.length) },
+      { label: 'Family report downloads', value: String(downloads.length) },
       { label: 'Workspace', value: ctx.schoolName }
     ]}>
       {error && <div role="status" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">{error}</div>}
@@ -90,7 +120,7 @@ export function SchoolProAuditLogs() {
             <input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search activity, name, email or record" className="w-full rounded-xl border border-slate-300 py-2.5 pl-10 pr-4 text-sm" />
           </label>
           <button onClick={() => void load()} className="inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold">
-            <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />Refresh
+            <RefreshCw className={`h-4 w-4 ${loading || downloadLoading ? 'animate-spin' : ''}`} />Refresh
           </button>
         </div>
         <div className="overflow-x-auto">
@@ -107,6 +137,28 @@ export function SchoolProAuditLogs() {
           </table>
         </div>
         {!loading && !filtered.length && <p className="py-10 text-center text-sm text-muted">No audit events have been recorded for this workspace yet.</p>}
+      </Card>
+      <Card padding="lg">
+        <div className="mb-4 flex items-center gap-2">
+          <Download className="h-5 w-5 text-muted" />
+          <div><h2 className="font-semibold">Family report downloads</h2><p className="text-xs text-muted">Successful PDF downloads for published and locked student reports in this school.</p></div>
+        </div>
+        {downloadError && <p role="status" className="mb-3 text-sm text-amber-700">{downloadError}</p>}
+        {downloadLoading ? <p className="py-6 text-center text-sm text-muted">Loading download history…</p> : downloads.length ? (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[720px] table-auto text-left text-sm">
+              <thead className="bg-slate-100"><tr>{['Student','Admission no.','Class','Report period','Downloaded by','Date & time'].map(label => <th key={label} className="p-3">{label}</th>)}</tr></thead>
+              <tbody>{downloads.map((row,index) => <tr key={row.downloaded_at+'|'+row.admission_number+'|'+index} className="border-t align-top">
+                <td className="p-3 font-medium">{row.student_name || 'Student record unavailable'}</td>
+                <td className="p-3">{row.admission_number || '—'}</td>
+                <td className="p-3">{row.class_name || '—'}</td>
+                <td className="p-3">{row.term} · {row.session}</td>
+                <td className="p-3">{row.downloaded_by}<div className="text-xs text-muted">{row.downloaded_by_email || ''}</div></td>
+                <td className="p-3 whitespace-nowrap">{new Date(row.downloaded_at).toLocaleString()}</td>
+              </tr>)}</tbody>
+            </table>
+          </div>
+        ) : !downloadError ? <p className="py-8 text-center text-sm text-muted">No family report PDF downloads have been recorded for this school yet.</p> : null}
       </Card>
     </ModulePage>
   );

@@ -9,7 +9,7 @@ const permissions=fs.readFileSync('src/lib/schoolPermissions.ts','utf8');
 
 assert.match(migration,/private\.schoolpro_can_issue_transcript\(p_school\)/i);
 assert.match(migration,/security definer[\s\S]*?set search_path = ''/i);
-assert.match(migration,/result\.school_id = p_school/i);
+assert.match(migration,/result\.school_id = p_school/i);\nassert.match(migration,/scoped_class\.school_id = s\.school_id/i);
 assert.match(migration,/result\.term = trim\(p_term\)/i);
 assert.match(migration,/result\.session = trim\(p_session\)/i);
 assert.match(migration,/result\.status::text = 'published'/i);

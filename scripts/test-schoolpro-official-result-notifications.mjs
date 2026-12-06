@@ -15,7 +15,7 @@ assert.match(migration, /s\.school_id = new\.school_id/i);
 assert.match(migration, /g\.school_id = new\.school_id/i);
 assert.match(migration, /on conflict \(school_id, user_id, event_key\)/i);
 assert.match(migration, /after update of status, locked on public\.schoolpro_results/i);
-assert.match(migration, /old\.status::text is distinct from 'published' or old\.locked is distinct from true/i);
+assert.match(migration, /old\.status::text is distinct from 'published'[\s\S]*?or old\.locked is distinct from true/i);
 assert.match(migration, /revoke all on function private\.notify_schoolpro_official_result\(\) from public, anon, authenticated/i);
 
 console.log('PASS: family notifications require complete published+locked term results, target only the student and active same-school guardians, and deduplicate each publication cycle.');

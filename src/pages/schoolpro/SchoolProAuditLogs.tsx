@@ -16,6 +16,17 @@ type AuditRow = {
   created_at: string;
   actor?: { name: string; role: string; email: string } | null;
 };
+type ViewAuditRow = {
+  viewed_at: string;
+  student_name: string;
+  admission_number: string | null;
+  class_name: string | null;
+  term: string;
+  session: string;
+  viewer_name: string;
+  viewer_email: string | null;
+  viewer_type: string;
+};
 type DownloadAuditRow = {
   downloaded_at: string;
   student_name: string;
@@ -31,6 +42,9 @@ export function SchoolProAuditLogs() {
   const ctx = useSchoolProContext();
   const [rows, setRows] = useState<AuditRow[]>([]);
   const [downloads, setDownloads] = useState<DownloadAuditRow[]>([]);
+  const [views, setViews] = useState<ViewAuditRow[]>([]);
+  const [viewLoading, setViewLoading] = useState(true);
+  const [viewError, setViewError] = useState('');
   const [loading, setLoading] = useState(true);
   const [downloadLoading, setDownloadLoading] = useState(true);
   const [error, setError] = useState('');
@@ -41,15 +55,19 @@ export function SchoolProAuditLogs() {
     if (!supabase || !ctx.schoolId) {
       setRows([]);
       setDownloads([]);
+      setViews([]);
       setLoading(false);
       setDownloadLoading(false);
+      setViewLoading(false);
       return;
     }
     setLoading(true);
     setDownloadLoading(true);
     setError('');
     setDownloadError('');
-    const [result, downloadResult] = await Promise.all([
+    setViewError('');
+    setViewLoading(true);
+    const [result, downloadResult, viewResult] = await Promise.all([
       supabase
         .from('schoolpro_audit_logs')
         .select('id,actor_id,action,entity_type,entity_id,metadata,created_at')
@@ -57,6 +75,10 @@ export function SchoolProAuditLogs() {
         .order('created_at', { ascending: false })
         .limit(300),
       supabase.rpc('schoolpro_family_report_download_audit', {
+        p_school: ctx.schoolId,
+        p_limit: 100
+      }),
+      supabase.rpc('schoolpro_family_report_view_audit', {
         p_school: ctx.schoolId,
         p_limit: 100
       })
@@ -68,6 +90,13 @@ export function SchoolProAuditLogs() {
       setDownloads((downloadResult.data || []) as DownloadAuditRow[]);
     }
     setDownloadLoading(false);
+    if (viewResult.error) {
+      setViewError('Family report view history could not be loaded for this account.');
+      setViews([]);
+    } else {
+      setViews((viewResult.data || []) as ViewAuditRow[]);
+    }
+    setViewLoading(false);
     if (result.error) {
       setError(result.error.message);
       setRows([]);
@@ -109,6 +138,7 @@ export function SchoolProAuditLogs() {
   return (
     <ModulePage product="schoolpro" sections={schoolSections} title="School Audit Logs" description="Review school-scoped activity, result publication actions and family report downloads." userName={ctx.schoolName} userRole={ctx.role} metrics={[
       { label: 'Recorded events', value: String(rows.length) },
+      { label: 'Family report views', value: String(views.length) },
       { label: 'Family report downloads', value: String(downloads.length) },
       { label: 'Workspace', value: ctx.schoolName }
     ]}>
@@ -120,7 +150,7 @@ export function SchoolProAuditLogs() {
             <input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search activity, name, email or record" className="w-full rounded-xl border border-slate-300 py-2.5 pl-10 pr-4 text-sm" />
           </label>
           <button onClick={() => void load()} className="inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold">
-            <RefreshCw className={`h-4 w-4 ${loading || downloadLoading ? 'animate-spin' : ''}`} />Refresh
+            <RefreshCw className={`h-4 w-4 ${loading || downloadLoading || viewLoading ? 'animate-spin' : ''}`} />Refresh
           </button>
         </div>
         <div className="overflow-x-auto">
@@ -137,6 +167,29 @@ export function SchoolProAuditLogs() {
           </table>
         </div>
         {!loading && !filtered.length && <p className="py-10 text-center text-sm text-muted">No audit events have been recorded for this workspace yet.</p>}
+      </Card>
+      <Card padding="lg">
+        <div className="mb-4 flex items-center gap-2">
+          <Search className="h-5 w-5 text-muted" />
+          <div><h2 className="font-semibold">Family report views</h2><p className="text-xs text-muted">Successful authorized views of published and locked reports. No marks or report contents are stored in this audit.</p></div>
+        </div>
+        {viewError && <p role="status" className="mb-3 text-sm text-amber-700">{viewError}</p>}
+        {viewLoading ? <p className="py-6 text-center text-sm text-muted">Loading report view history…</p> : views.length ? (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[760px] table-auto text-left text-sm">
+              <thead className="bg-slate-100"><tr>{['Student','Admission no.','Class','Report period','Viewed by','Viewer type','Date & time'].map(label => <th key={label} className="p-3">{label}</th>)}</tr></thead>
+              <tbody>{views.map((row,index) => <tr key={row.viewed_at+'|'+row.admission_number+'|'+index} className="border-t align-top">
+                <td className="p-3 font-medium">{row.student_name || 'Student record unavailable'}</td>
+                <td className="p-3">{row.admission_number || '—'}</td>
+                <td className="p-3">{row.class_name || '—'}</td>
+                <td className="p-3">{row.term} · {row.session}</td>
+                <td className="p-3">{row.viewer_name}<div className="text-xs text-muted">{row.viewer_email || ''}</div></td>
+                <td className="p-3 capitalize">{row.viewer_type.replaceAll('_', ' ')}</td>
+                <td className="p-3 whitespace-nowrap">{new Date(row.viewed_at).toLocaleString()}</td>
+              </tr>)}</tbody>
+            </table>
+          </div>
+        ) : !viewError ? <p className="py-8 text-center text-sm text-muted">No family report views have been recorded for this school yet.</p> : null}
       </Card>
       <Card padding="lg">
         <div className="mb-4 flex items-center gap-2">

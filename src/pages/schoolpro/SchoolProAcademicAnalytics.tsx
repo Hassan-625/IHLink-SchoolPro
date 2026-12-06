@@ -1,4 +1,4 @@
-import {useCallback,useEffect,useMemo,useState} from 'react';
+import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {AcademicPeriodSelect} from '@/components/AcademicPeriodSelect';
 import {ModulePage} from '@/components/ModulePage';
 import {Card} from '@/components/ui/Card';
@@ -26,14 +26,17 @@ export function SchoolProAcademicAnalytics(){
  const [busy,setBusy]=useState(false);
  const [notice,setNotice]=useState('');
  const [loadedAt,setLoadedAt]=useState('');
+ const requestVersion=useRef(0);
 
  useEffect(()=>{if(workingSession&&!session)setSession(workingSession)},[workingSession,session]);
- useEffect(()=>{setData(null);setNotice('');setLoadedAt('')},[ctx.schoolId,term,session]);
+ useEffect(()=>{requestVersion.current+=1;setBusy(false);setData(null);setNotice('');setLoadedAt('')},[ctx.schoolId,term,session]);
 
  const load=useCallback(async()=>{
   if(!supabase||!ctx.schoolId||!term||!session||busy)return;
+  const requestId=++requestVersion.current;
   setBusy(true);setNotice('');setData(null);
   const result=await supabase.rpc('schoolpro_school_academic_analytics',{p_school:ctx.schoolId,p_term:term,p_session:session});
+  if(requestId!==requestVersion.current)return;
   setBusy(false);
   if(result.error){setNotice(customerMessage(result.error.message));return}
   const value=result.data as Analytics|null;

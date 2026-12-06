@@ -66,6 +66,17 @@ insert into public.schoolpro_results(id,school_id,student_id,subject_id,term,ses
  ('99999999-9999-4999-8999-999999999995','11111111-1111-4111-8111-111111111111','44444444-4444-4444-8444-444444444442','77777777-7777-4777-8777-777777777771','First Term','2026/2027',40,'published',true),
  ('99999999-9999-4999-8999-999999999996','22222222-2222-4222-8222-222222222222','55555555-5555-4555-8555-555555555555','77777777-7777-4777-8777-777777777771','First Term','2026/2027',95,'published',true);
 
+do $
+begin
+  if has_function_privilege('authenticated','private.schoolpro_school_academic_analytics(uuid,text,text)','execute') then
+    raise exception 'authenticated can execute private analytics function';
+  end if;
+  if not has_function_privilege('authenticated','public.schoolpro_school_academic_analytics(uuid,text,text)','execute') then
+    raise exception 'authenticated cannot execute public wrapper';
+  end if;
+end;
+$;
+
 set request.jwt.claim.sub='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 set role authenticated;
 do $$
@@ -78,8 +89,6 @@ begin
   if report #>> '{summary,passedStudents}' <> '1' or (report #>> '{summary,passRate}')::numeric <> 50 then raise exception 'wrong grade-scale pass rate'; end if;
   if report #>> '{classes,0,className}' <> 'Pre-Nursery' then raise exception 'historical session class was not respected'; end if;
   if report ? 'student_id' or report::text ilike '%admission_number%' then raise exception 'individual student data leaked'; end if;
-  if has_function_privilege('authenticated','private.schoolpro_school_academic_analytics(uuid,text,text)','execute') then raise exception 'authenticated can execute private analytics function'; end if;
-  if not has_function_privilege('authenticated','public.schoolpro_school_academic_analytics(uuid,text,text)','execute') then raise exception 'authenticated cannot execute public wrapper'; end if;
 end;
 $$;
 reset role;

@@ -31,6 +31,42 @@ Deno.serve(async(req:Request)=>{
   const [{data:school,error:se},{data:member,error:me},{data:profile,error:pe}]=await Promise.all([admin.from('schoolpro_schools').select('owner_id,code').eq('id',schoolId).maybeSingle(),admin.from('schoolpro_members').select('role').eq('school_id',schoolId).eq('user_id',user.id).maybeSingle(),admin.from('profiles').select('status,role').eq('id',user.id).maybeSingle()]);
   if(se||me||pe)throw new Error('lookup');
   if(!school||profile?.status!=='active'||(profile.role!=='super_admin'&&school.owner_id!==user.id&&!['proprietor','administrator'].includes(member?.role||'')))return respond({error:'Only school leaders can add accounts to this school.'},403);
+  if(body.action==='recover-parent-test-account'){
+   if(profile.role!=='super_admin'||school.code!=='SP-D0FBDE4E01C6')return respond({error:'Only a Super Admin can recover the HA ACADEMY test guardian account.'},403);
+   const target=String(body.email||'').trim().toLowerCase();
+   if(!/^parent_[0-9]{3}@ha\\.school$/.test(target))return respond({error:'Recovery is limited to imported HA ACADEMY test guardian accounts.'},400);
+   const {data:students,error:studentsError}=await admin.from('schoolpro_students').select('id,guardian_name').eq('school_id',schoolId).eq('status','active').eq('guardian_email',target);
+   if(studentsError)throw studentsError;
+   if(!students?.length)return respond({error:'No active HA ACADEMY student records use this test guardian email.'},404);
+   const guardianName=String(students.find((row:any)=>row.guardian_name)?.guardian_name||'').trim();
+   const nameParts=guardianName.split(/\\s+/).filter(Boolean),surname=nameParts.at(-1)||'';
+   if(!surname)return respond({error:'The imported guardian surname is missing; correct the student contact record first.'},400);
+   const {data:existing,error:existingError}=await admin.from('profiles').select('id,status').eq('email',target).maybeSingle();
+   if(existingError)throw existingError;
+   if(!existing?.id||existing.status!=='active')return respond({error:'The existing test guardian account was not found or is inactive. No new account was created.'},404);
+   const {data:identity,error:identityError}=await admin.auth.admin.getUserById(existing.id);
+   if(identityError||!identity.user)throw identityError||new Error('identity');
+   const {data:rateAllowed,error:rateError}=await admin.rpc('schoolpro_take_login_attempt',{p_key:await hash('school-test-guardian-recovery:'+user.id),p_limit:3});
+   if(rateError)throw rateError;
+   if(!rateAllowed)return respond({error:'Test-account recovery is rate limited. Try again later.'},429);
+   const joiningCode=crypto.randomUUID()+crypto.randomUUID(),tokenHash=await hash(joiningCode);
+   const {data:pending,error:pendingError}=await admin.from('schoolpro_access_invitations').select('id').eq('school_id',schoolId).eq('email',target).eq('role','parent').is('accepted_at',null).order('expires_at',{ascending:false}).limit(1);
+   if(pendingError)throw pendingError;
+   if(pending?.length){
+    const {error:updateError}=await admin.from('schoolpro_access_invitations').update({student_ids:students.map((row:any)=>row.id),token_hash:tokenHash,expires_at:new Date(Date.now()+7*86400000).toISOString()}).eq('id',pending[0].id).is('accepted_at',null);
+    if(updateError)throw updateError;
+   }else{
+    const {error:inviteError}=await admin.from('schoolpro_access_invitations').insert({school_id:schoolId,email:target,role:'parent',student_ids:students.map((row:any)=>row.id),relationship:'guardian',token_hash:tokenHash,expires_at:new Date(Date.now()+7*86400000).toISOString(),created_by:user.id});
+    if(inviteError)throw inviteError;
+   }
+   const {error:credentialError}=await admin.rpc('schoolpro_set_initial_credential',{p_user:existing.id,p_school:schoolId,p_surname:surname});
+   if(credentialError)throw credentialError;
+   const {error:acceptError}=await admin.rpc('schoolpro_accept_access_invitation',{p_user:existing.id,p_hash:tokenHash});
+   if(acceptError)throw acceptError;
+   const {error:passwordError}=await admin.auth.admin.updateUserById(existing.id,{password:surname,ban_duration:'none',app_metadata:{...(identity.user.app_metadata||{}),schoolpro_initial_login:true,schoolpro_test_account:true}});
+   if(passwordError)throw passwordError;
+   return respond({ok:true,email:target,children:students.length,initialPassword:'surname',surname,linked:true});
+  }
   if(body.action==='list'){
    const {data,error}=await admin.from('schoolpro_access_invitations').select('id,email,role,position_title,expires_at,accepted_at').eq('school_id',schoolId).neq('role','parent').is('accepted_at',null).order('expires_at',{ascending:false}).limit(200);
    if(error)throw error;return respond({ok:true,invitations:data});

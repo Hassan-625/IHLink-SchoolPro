@@ -44,6 +44,7 @@ import { SchoolProTeacherDashboard } from "@/pages/schoolpro/SchoolProTeacherDas
 import { SchoolProParentDashboard } from "@/pages/schoolpro/SchoolProParentDashboard";
 import { SchoolProParentAcademicModules } from "@/pages/schoolpro/SchoolProParentAcademicModules";
 import { SchoolProParentCare } from "@/pages/schoolpro/SchoolProParentCare";
+import { SchoolProCareManagement } from "@/pages/schoolpro/SchoolProCareManagement";
 import { SchoolProParentAttendance } from "@/pages/schoolpro/SchoolProParentAttendance";
 import { SchoolProParents } from "@/pages/schoolpro/SchoolProParents";
 import { SchoolProReceipt } from "@/pages/schoolpro/SchoolProReceipt";
@@ -168,6 +169,7 @@ export default function App(){
   <Route path="/schoolpro/parent-library" element={<Guard><SchoolProParentAcademicModules kind="library"/></Guard>}/>
   <Route path="/schoolpro/parent-timetable" element={<Guard><SchoolProParentAcademicModules kind="timetable"/></Guard>}/>
   <Route path="/schoolpro/parent-care" element={<Guard><SchoolProParentCare/></Guard>}/>
+  <Route path="/schoolpro/care-management" element={<Guard><SchoolProCareManagement/></Guard>}/>
   <Route path="/schoolpro/payments" element={<Guard><SchoolProPayments/></Guard>}/>
   <Route path="/schoolpro/subscription" element={<Guard><SchoolProSubscription/></Guard>}/>
   <Route path="/schoolpro/student-dashboard" element={<Guard><SchoolProStudentDashboard/></Guard>}/>

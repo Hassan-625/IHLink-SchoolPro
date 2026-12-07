@@ -33,7 +33,7 @@ export function SchoolProParentMeetings({staff=false}:{staff?:boolean}){
     supabase.from('schoolpro_parent_meeting_requests').select('id,student_id,parent_user_id,requested_with,topic,message,preferred_at,alternative_at,status,scheduled_at,staff_response,created_at').eq('school_id',ctx.schoolId).order('created_at',{ascending:false}).limit(300)
    ]);
    if(s.error||m.error)setNotice(customerMessage(s.error?.message||m.error?.message||'Could not load requests.'));
-   setChildren((s.data||[]) as Student[]);setRows((m.data||[]) as Meeting[]);
+   setChildren((s.data||[]) as Student[]);const meetingRows=(m.data||[]) as Meeting[];setRows(meetingRows);setSelected(current=>meetingRows.some(x=>x.id===current)?current:meetingRows[0]?.id||'');
   }else{
    const l=await supabase.from('schoolpro_guardian_links').select('student_id').eq('school_id',ctx.schoolId).eq('guardian_user_id',user.id).eq('status','active');
    if(l.error){setNotice(customerMessage(l.error.message));setLoading(false);return;}
@@ -47,7 +47,6 @@ export function SchoolProParentMeetings({staff=false}:{staff?:boolean}){
    setChildren((s.data||[]) as Student[]);setRows((m.data||[]) as Meeting[]);
    setChildId(current=>ids.includes(current)?current:ids[0]||'');
   }
-  setSelected(current=>(rows.some(x=>x.id===current)?current:''));
   setLoading(false);
  },[user?.id,ctx.schoolId,staff,allowed]);
  useEffect(()=>{void load();},[load]);

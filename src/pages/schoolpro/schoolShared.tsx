@@ -22,6 +22,9 @@ export const parentSections:SidebarSection[]=[{title:'Parent / Guardian',items:[
  {label:'My children & results',href:'/schoolpro/parent-dashboard',icon:<Users className="w-4 h-4"/>},
  {label:'School payments',href:'/schoolpro/payments',icon:<CreditCard className="w-4 h-4"/>},
  {label:'Attendance',href:'/schoolpro/parent-attendance',icon:<CalendarDays className="w-4 h-4"/>},
+ {label:'Assignments',href:'/schoolpro/parent-assignments',icon:<BookOpen className="w-4 h-4"/>},
+ {label:'Timetable',href:'/schoolpro/parent-timetable',icon:<CalendarDays className="w-4 h-4"/>},
+ {label:'Library',href:'/schoolpro/parent-library',icon:<Library className="w-4 h-4"/>},
  {label:'Notifications',href:'/schoolpro/notifications',icon:<Bell className="w-4 h-4"/>},
  {label:'My profile',href:'/schoolpro/profile',icon:<UserCog className="w-4 h-4"/>},
 ]}];

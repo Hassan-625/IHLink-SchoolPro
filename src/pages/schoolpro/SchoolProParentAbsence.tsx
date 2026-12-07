@@ -15,18 +15,16 @@ const fullName=(c?:Child)=>c?[c.first_name,c.middle_name,c.last_name].filter(Boo
 const dateLabel=(d:string)=>new Date(d+'T00:00:00').toLocaleDateString('en-NG',{day:'numeric',month:'short',year:'numeric'});
 const pretty=(s:string)=>s.replaceAll('_',' ').replace(/^./,c=>c.toUpperCase());
 const tone:Record<string,string>={submitted:'amber',under_review:'gray',acknowledged:'blue',approved:'emerald',declined:'rose',cancelled:'gray'};
-const staffRoles=['proprietor','administrator','principal','vice_principal','head_teacher','headmaster','headmistress','class_teacher','form_master','attendance_officer'];
 export function SchoolProParentAbsence({staff=false}:{staff?:boolean}){
  const {user,profile}=useAuth(),ctx=useSchoolProContext();
  const [children,setChildren]=useState<Child[]>([]),[rows,setRows]=useState<Request[]>([]);
  const [childId,setChildId]=useState(''),[kind,setKind]=useState('absence_report'),[start,setStart]=useState(''),[end,setEnd]=useState(''),[reason,setReason]=useState('');
  const [selected,setSelected]=useState(''),[nextStatus,setNextStatus]=useState('under_review'),[response,setResponse]=useState('');
  const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[notice,setNotice]=useState('');
- const allowed=staffRoles.includes(ctx.role.toLowerCase().replaceAll(' ','_'));
+ 
  const load=useCallback(async()=>{
   if(!supabase||!user||!ctx.schoolId){setLoading(false);return;}
   setLoading(true);setNotice('');
-  if(staff&&!allowed){setRows([]);setChildren([]);setLoading(false);return;}
   if(staff){
    const [s,q]=await Promise.all([
     supabase.from('schoolpro_students').select('id,first_name,middle_name,last_name,class_name').eq('school_id',ctx.schoolId).order('first_name'),
@@ -70,7 +68,7 @@ export function SchoolProParentAbsence({staff=false}:{staff?:boolean}){
  return <ModulePage product="schoolpro" sections={staff?schoolSections:parentSections} title={staff?'Parent Absence & Leave Requests':'Absence & Leave Notices'} description={staff?'Review absence notifications and planned leave submitted by parents and guardians.':'Notify the school when your child is absent or request leave in advance. This does not change the official attendance register.'} userName={profile?[profile.first_name,profile.last_name].filter(Boolean).join(' ')||profile.email:ctx.schoolName} userRole={staff?ctx.role:'Parent / Guardian'} metrics={[{label:staff?'Awaiting review':'Requests submitted',value:String(pending)},{label:'Approved / acknowledged',value:String(rows.filter(r=>['approved','acknowledged'].includes(r.status)).length)}]}>
   <div className="flex justify-end"><Button size="sm" variant="secondary" leftIcon={<RefreshCw className="h-4 w-4"/>} disabled={loading} onClick={()=>void load()}>Refresh</Button></div>
   {notice&&<p role="status" className="rounded-xl border p-3 text-sm">{notice}</p>}
-  {loading?<Card><p className="text-sm text-muted">Loading requests…</p></Card>:staff&&!allowed?<Card><p className="text-sm">Your role is not authorised to review parent absence requests.</p></Card>:!staff&&!children.length?<Card><div className="py-8 text-center"><Users className="mx-auto h-9 w-9 text-muted"/><h2 className="mt-3 font-bold">No linked children found</h2><p className="mt-2 text-sm text-muted">Ask the school administrator to confirm your guardian link.</p></div></Card>:<>
+  {loading?<Card><p className="text-sm text-muted">Loading requests…</p></Card>:!staff&&!children.length?<Card><div className="py-8 text-center"><Users className="mx-auto h-9 w-9 text-muted"/><h2 className="mt-3 font-bold">No linked children found</h2><p className="mt-2 text-sm text-muted">Ask the school administrator to confirm your guardian link.</p></div></Card>:<>
    {!staff&&<Card><div className="flex items-center gap-2"><CalendarDays className="h-5 w-5"/><h2 className="font-bold">Submit an absence notice</h2></div><div className="mt-3 grid gap-3 md:grid-cols-2">
     <label className="text-sm font-semibold">Child<select className="mt-1 w-full rounded-xl border p-3" value={childId} onChange={e=>setChildId(e.target.value)}>{children.map(c=><option key={c.id} value={c.id}>{fullName(c)} · {c.class_name}</option>)}</select></label>
     <label className="text-sm font-semibold">Notice type<select className="mt-1 w-full rounded-xl border p-3" value={kind} onChange={e=>setKind(e.target.value)}><option value="absence_report">Report an absence</option><option value="planned_leave">Request planned leave</option></select></label>

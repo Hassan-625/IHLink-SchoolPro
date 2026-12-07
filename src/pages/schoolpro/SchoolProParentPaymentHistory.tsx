@@ -5,7 +5,7 @@ import {Card} from '@/components/ui/Card';
 import {Button} from '@/components/ui/Button';
 import {useAuth} from '@/context/AuthContext';
 import {supabase} from '@/lib/supabase';
-import {downloadSchoolFile,schoolFileName} from '@/lib/schoolDownloads';
+import {saveSchoolFile,schoolFileName} from '@/lib/schoolDownloads';
 import {customerMessage} from '@/lib/customerMessage';
 
 type Student={id:string;first_name:string;last_name:string;admission_number:string;class_name:string};
@@ -60,7 +60,7 @@ export function SchoolProParentPaymentHistory(){
    if(signed.error)throw signed.error;
    const response=await fetch(signed.data.signedUrl);if(!response.ok)throw new Error('Receipt could not be downloaded.');
    const blob=await response.blob();
-   await downloadSchoolFile(URL.createObjectURL(blob),schoolFileName(['Payment receipt',row.payment_date,row.bank_reference||row.id.slice(0,8)],row.receipt_path.split('.').pop()||'pdf'),blob.type);
+   await saveSchoolFile(blob,schoolFileName(['Payment receipt',row.payment_date,row.bank_reference||row.id.slice(0,8)],row.receipt_path.split('.').pop()||'pdf'));
   }catch(e:any){setMessage(customerMessage(e?.message||'Receipt download failed.'));}
   finally{setDownloading('');}
  }

@@ -109,6 +109,26 @@ Deno.serve(async (req) => {
     draw(`Generated: ${new Date().toISOString()}`, 8);
     const bytes = await pdf.save({ useObjectStreams: true });
     if (bytes.byteLength > 5 * 1024 * 1024) return fail("The generated report exceeds the compact PDF size limit.");
+    // Revalidate the recipient, guardian link, result hold and exact published snapshot after PDF rendering.
+    const [{ data: finalStudent, error: finalStudentError }, { data: finalGuardian, error: finalGuardianError }, { data: finalAccess, error: finalAccessError }, { data: finalRows, error: finalRowsError }] = await Promise.all([
+      admin.from("schoolpro_students").select("id,school_id,user_id").eq("id", studentId).eq("school_id", schoolId).maybeSingle(),
+      admin.from("schoolpro_guardian_links").select("id").eq("school_id", schoolId).eq("student_id", studentId).eq("guardian_user_id", user.id).eq("status", "active").maybeSingle(),
+      userClient.rpc("schoolpro_result_access", { target_student: studentId, target_term: term, target_session: session }).maybeSingle(),
+      userClient.rpc("schoolpro_printable_result", { p_student: studentId, p_term: term, p_session: session })
+    ]);
+    if (finalStudentError || !finalStudent || finalStudent.school_id !== schoolId || finalGuardianError || finalAccessError || !finalAccess?.allowed || finalRowsError || !Array.isArray(finalRows) || !finalRows.length) {
+      return fail("This report is no longer available. Please refresh and try again.", 403);
+    }
+    if (finalStudent.user_id !== user.id && !finalGuardian) return fail("This account is no longer linked to the selected student.", 403);
+    if (finalRows.some((row: any) => row.school_id !== schoolId || row.status !== "published" || row.locked !== true)) {
+      return fail("This report is no longer published and locked.", 403);
+    }
+    const finalFingerprintInput = JSON.stringify(finalRows.map((r: any) => ({
+      id: r.id, total: r.total_score, scores: r.assessment_scores, status: r.status, locked: r.locked, updated_at: r.updated_at
+    })));
+    const finalFingerprintBytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(finalFingerprintInput));
+    const finalFingerprint = Array.from(new Uint8Array(finalFingerprintBytes)).map(b => b.toString(16).padStart(2, "0")).join("");
+    if (finalFingerprint !== fingerprint) return fail("The report changed while it was being prepared. Please generate it again.", 409);
     const path = `${schoolId}/family-reports/${studentId}/${session.replace(/[^a-zA-Z0-9-]/g, "-")}-${term.replace(/[^a-zA-Z0-9-]/g, "-")}-${crypto.randomUUID()}.pdf`;
     const upload = await admin.storage.from("schoolpro-result-outputs").upload(path, new Blob([bytes], { type: "application/pdf" }), {
       contentType: "application/pdf", upsert: false, cacheControl: "0"
@@ -122,7 +142,7 @@ Deno.serve(async (req) => {
       await admin.storage.from("schoolpro-result-outputs").remove([path]);
       throw audit.error;
     }
-    const signed = await admin.storage.from("schoolpro-result-outputs").createSignedUrl(path, 180);
+    const signed = await admin.storage.from("schoolpro-result-outputs").createSignedUrl(path, 60);
     if (signed.error) throw signed.error;
     return new Response(JSON.stringify({ ok: true, signed_url: signed.data.signedUrl, file_name: `${student.first_name}-${student.last_name}-${term}-${session}-Report.pdf` }), { headers });
   } catch (error) {

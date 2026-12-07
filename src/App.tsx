@@ -177,6 +177,8 @@ export default function App(){
   <Route path="/schoolpro/parent-calendar" element={<Guard><SchoolProParentUpdates kind="calendar"/></Guard>}/>
   <Route path="/schoolpro/parent-documents" element={<Guard><SchoolProParentDocuments/></Guard>}/>
   <Route path="/schoolpro/parent-payment-history" element={<Guard><SchoolProParentPaymentHistory/></Guard>}/>
+  <Route path="/schoolpro/parent-meetings" element={<Guard><SchoolProParentMeetings/></Guard>}/>
+  <Route path="/schoolpro/meeting-requests" element={<Guard permission="parents"><SchoolProParentMeetings staff/></Guard>}/>
   <Route path="/schoolpro/parent-behaviour" element={<Guard><SchoolProParentBehaviour/></Guard>}/>
   <Route path="/schoolpro/family-behaviour-management" element={<Guard><SchoolProFamilyBehaviourManagement/></Guard>}/>
   <Route path="/schoolpro/parent-assignments" element={<Guard><SchoolProParentAcademicModules kind="assignments"/></Guard>}/>

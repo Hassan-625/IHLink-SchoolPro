@@ -40,7 +40,7 @@ export function SchoolProParentTransport(){
  useEffect(()=>{void load();},[load]);
  const visibleChildren=useMemo(()=>children.filter(child=>!selectedChild||child.id===selectedChild),[children,selectedChild]);
  const childIds=new Set(visibleChildren.map(child=>child.id));
- const visibleAssignments=assignments.filter(item=>childIds.has(item.student_id)&&(!session||!item.session||item.session===session));
+ const visibleAssignments=assignments.filter(item=>childIds.has(item.student_id)&&Boolean(item.route?.active)&&(!session||!item.session||item.session===session));
  const childById=new Map(children.map(child=>[child.id,child]));
  return <ModulePage product="schoolpro" sections={parentSections} title="Children’s Transport" description="View transport arrangements recorded by the school for your linked children. Parent access is read-only." userName={ctx.schoolName} userRole="Parent / Guardian" metrics={[{label:'Linked children',value:String(children.length)},{label:'Active assignments',value:String(visibleAssignments.length)},{label:'Academic session',value:session||'—'}]}>
   <div className="flex justify-end"><Button variant="secondary" size="sm" leftIcon={<RefreshCw className="h-4 w-4"/>} onClick={()=>void load()}>Refresh transport</Button></div>

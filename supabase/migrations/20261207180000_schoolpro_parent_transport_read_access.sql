@@ -12,7 +12,6 @@ using (
   active
   and coalesce(private.is_active_account(), false)
   and private.schoolpro_operationally_active(school_id)
-  and private.schoolpro_module_allowed(school_id, 'transport'::text)
   and exists (
     select 1
     from public.schoolpro_guardian_links g

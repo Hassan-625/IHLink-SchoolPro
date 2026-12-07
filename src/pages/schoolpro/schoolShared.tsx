@@ -24,7 +24,9 @@ export const parentSections:SidebarSection[]=[{title:'Parent / Guardian',items:[
  {label:'Attendance',href:'/schoolpro/parent-attendance',icon:<CalendarDays className="w-4 h-4"/>},
  {label:'Assignments',href:'/schoolpro/parent-assignments',icon:<BookOpen className="w-4 h-4"/>},
  {label:'Timetable',href:'/schoolpro/parent-timetable',icon:<CalendarDays className="w-4 h-4"/>},
- {label:'Library',href:'/schoolpro/parent-library',icon:<Library className="w-4 h-4"/>},\n {label:'Student Care & Concerns',href:'/schoolpro/parent-care',icon:<MessageSquareWarning className="w-4 h-4"/>},\n {label:'Health Updates',href:'/schoolpro/parent-care',icon:<HeartPulse className="w-4 h-4"/>},
+ {label:'Library',href:'/schoolpro/parent-library',icon:<Library className="w-4 h-4"/>},
+ {label:'Student Care & Concerns',href:'/schoolpro/parent-care',icon:<MessageSquareWarning className="w-4 h-4"/>},
+ {label:'Health Updates',href:'/schoolpro/parent-care',icon:<HeartPulse className="w-4 h-4"/>},
  {label:'Notifications',href:'/schoolpro/notifications',icon:<Bell className="w-4 h-4"/>},
  {label:'My profile',href:'/schoolpro/profile',icon:<UserCog className="w-4 h-4"/>},
 ]}];

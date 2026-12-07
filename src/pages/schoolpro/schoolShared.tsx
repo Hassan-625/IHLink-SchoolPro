@@ -21,7 +21,8 @@ export const status = (text: string, tone = 'emerald') => (
 export const parentSections:SidebarSection[]=[{title:'Parent / Guardian',items:[
  {label:'My children & results',href:'/schoolpro/parent-dashboard',icon:<Users className="w-4 h-4"/>},
  {label:'School payments',href:'/schoolpro/payments',icon:<CreditCard className="w-4 h-4"/>},
- {label:'Payment history & statements',href:'/schoolpro/parent-payment-history',icon:<ReceiptText className="w-4 h-4"/>},\n {label:'Parent–Teacher Meetings',href:'/schoolpro/parent-meetings',icon:<CalendarClock className="w-4 h-4"/>},
+ {label:'Payment history & statements',href:'/schoolpro/parent-payment-history',icon:<ReceiptText className="w-4 h-4"/>},
+ {label:'Parent–Teacher Meetings',href:'/schoolpro/parent-meetings',icon:<CalendarClock className="w-4 h-4"/>},
  {label:'Attendance',href:'/schoolpro/parent-attendance',icon:<CalendarDays className="w-4 h-4"/>},
  {label:'Assignments',href:'/schoolpro/parent-assignments',icon:<BookOpen className="w-4 h-4"/>},
  {label:'Timetable',href:'/schoolpro/parent-timetable',icon:<CalendarDays className="w-4 h-4"/>},

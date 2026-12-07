@@ -16,10 +16,6 @@ using (
   and exists (
     select 1
     from public.schoolpro_guardian_links g
-    join public.schoolpro_transport_routes r
-      on r.id = schoolpro_student_transport.route_id
-     and r.school_id = schoolpro_student_transport.school_id
-     and r.active
     where g.school_id = schoolpro_student_transport.school_id
       and g.student_id = schoolpro_student_transport.student_id
       and g.guardian_user_id = (select auth.uid())

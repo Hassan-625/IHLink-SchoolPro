@@ -105,7 +105,7 @@ const Guard=({children,permission}:{children:ReactNode;permission?:string})=>{
  if(ctx.loading)return <p role="status" className="p-8">Checking school membership…</p>;
  if(ctx.schoolId&&!schoolDashboardAllowed(pathname,ctx.role,profile?.role))return <Navigate to={schoolDashboard(ctx.role)} replace/>;
  const module=permission||permissionForSchoolPath(pathname);
- const portalOnly=/\/schoolpro\/(student-|parent-dashboard|parent-attendance|parent-assignments|parent-library|parent-timetable|parent-care|parent-concerns|parent-health|parent-transport|parent-announcements|parent-calendar|parent-documents|parent-payment-history|parent-meetings|parent-absence|cbt\/take)/.test(pathname);
+ const portalOnly=/\/schoolpro\/(student-|parent-dashboard|parent-attendance|parent-assignments|parent-library|parent-timetable|parent-care|parent-concerns|parent-health|parent-transport|parent-announcements|parent-calendar|parent-documents|parent-payment-history|parent-meetings|parent-absence|parent-consents|cbt\/take)/.test(pathname);
  const portal=portalOnly||/\/schoolpro\/(report-card|transcript|receipts|invoices|payments|notifications)(\/|$)/.test(pathname);
  const billingOrProfile=/^\/schoolpro\/(subscription|profile)(\/|$)/.test(pathname);
  // The dashboard is the landing page for a verified student/guardian identity.

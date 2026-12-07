@@ -19,7 +19,7 @@ begin
   where e.id = new.event_id
     and e.school_id = new.school_id;
 
-  if cutoff is not null and now() > cutoff then
+  if cutoff is not null and now() >= cutoff then
     raise exception 'The RSVP deadline for this event has passed'
       using errcode = '22023';
   end if;

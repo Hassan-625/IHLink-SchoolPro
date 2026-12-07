@@ -1,7 +1,7 @@
 import {standardTranscript} from './standard.ts';
 import {createClient} from 'npm:@supabase/supabase-js@2.57.4';
 import {PDFDocument,StandardFonts,rgb} from 'npm:pdf-lib@1.17.1';
-import {orientDocument,drawDesignImage} from '../schoolpro-render-document/design.ts';
+import {orientDocument,drawDesignImage} from './design.ts';
 const cors={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, x-client-info, apikey, content-type','Content-Type':'application/json'};
 Deno.serve(async req=>{
  if(req.method==='OPTIONS')return new Response('ok',{headers:cors});

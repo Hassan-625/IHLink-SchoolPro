@@ -1,4 +1,4 @@
-create or replace function public.schoolpro_calendar_parent_response_totals(
+create or replace function private.schoolpro_calendar_parent_response_totals(
   p_school_id uuid,
   p_session text
 )
@@ -33,6 +33,28 @@ begin
     and e.session = p_session
   group by r.event_id;
 end;
+$function$;
+
+revoke all on function private.schoolpro_calendar_parent_response_totals(uuid, text) from public, anon;
+grant usage on schema private to authenticated;
+grant execute on function private.schoolpro_calendar_parent_response_totals(uuid, text) to authenticated;
+
+create or replace function public.schoolpro_calendar_parent_response_totals(
+  p_school_id uuid,
+  p_session text
+)
+returns table (
+  event_id uuid,
+  attending bigint,
+  not_attending bigint
+)
+language sql
+stable
+security invoker
+set search_path = ''
+as $function$
+  select *
+  from private.schoolpro_calendar_parent_response_totals(p_school_id, p_session);
 $function$;
 
 revoke all on function public.schoolpro_calendar_parent_response_totals(uuid, text) from public, anon;

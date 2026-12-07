@@ -149,7 +149,7 @@ Deno.serve(async (req) => {
         "Access-Control-Allow-Origin": "*",
         "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
         "Access-Control-Expose-Headers": "Content-Disposition",
-        "Content-Type": "application/pdf",
+        "Content-Type": "application/octet-stream",
         "Content-Disposition": `attachment; filename="${fileName}"`,
         "Cache-Control": "private, no-store, max-age=0",
         "Pragma": "no-cache",

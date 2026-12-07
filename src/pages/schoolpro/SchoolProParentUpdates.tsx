@@ -12,7 +12,6 @@ import {parentSections} from './schoolShared';
 
 type Child={id:string;first_name:string;last_name:string;class_id:string|null};
 type UpdateRow={id:string;title:string;body?:string|null;published_at?:string|null;audience?:string|null;event_date?:string;end_date?:string|null;event_type?:string|null;details?:string|null;class_id?:string|null};
-const childName=(c:Child)=>[c.first_name,c.last_name].filter(Boolean).join(' ');
 const date=(v?:string|null)=>v?new Date(v+'T00:00:00').toLocaleDateString('en-NG',{day:'numeric',month:'long',year:'numeric'}):'—';
 export function SchoolProParentUpdates({kind}:{kind:'announcements'|'calendar'}){
  const {user}=useAuth();const ctx=useSchoolProContext();const {session}=useSchoolSession();

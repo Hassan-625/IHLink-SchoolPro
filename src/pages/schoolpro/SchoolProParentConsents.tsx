@@ -67,8 +67,13 @@ export function SchoolProParentConsents({staff=false}:{staff?:boolean}){
  async function submitResponse(){
   if(!supabase||!user||!ctx.schoolId||!current||busy)return;
   setBusy(true);
-  const {error}=await supabase.from('schoolpro_parent_consent_responses').upsert({school_id:ctx.schoolId,request_id:current.id,student_id:current.student_id,guardian_user_id:user.id,decision,note:note.trim()||null,responded_at:new Date().toISOString(),updated_at:new Date().toISOString()},{onConflict:'request_id,guardian_user_id'});
-  setBusy(false);if(error){setMessage(customerMessage(error.message));return;}
+  const existing=await supabase.from('schoolpro_parent_consent_responses').select('id').eq('request_id',current.id).eq('guardian_user_id',user.id).maybeSingle();
+  if(existing.error){setBusy(false);setMessage(customerMessage(existing.error.message));return;}
+  const payload={decision,note:note.trim()||null,responded_at:new Date().toISOString(),updated_at:new Date().toISOString()};
+  const result=existing.data
+   ? await supabase.from('schoolpro_parent_consent_responses').update(payload).eq('id',existing.data.id).select('id').maybeSingle()
+   : await supabase.from('schoolpro_parent_consent_responses').insert({school_id:ctx.schoolId,request_id:current.id,student_id:current.student_id,guardian_user_id:user.id,...payload}).select('id').maybeSingle();
+  setBusy(false);if(result.error){setMessage(customerMessage(result.error.message));return;}
   setMessage('Your consent decision has been recorded.');await load();
  }
  async function setRequestStatus(row:Request,next:'open'|'closed'){

@@ -2,7 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 import { PDFDocument, StandardFonts, rgb } from "npm:pdf-lib@1.17.1";
 
-const headers = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Content-Type": "application/json" };
+const headers = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Expose-Headers": "Content-Disposition", "Content-Type": "application/json" };
 const fail = (message: string, status = 400) => new Response(JSON.stringify({ ok: false, error: message }), { status, headers });
 const clean = (value: unknown) => String(value ?? "").replace(/[\r\n\t]+/g, " ").trim();
 Deno.serve(async (req) => {
@@ -142,9 +142,20 @@ Deno.serve(async (req) => {
       await admin.storage.from("schoolpro-result-outputs").remove([path]);
       throw audit.error;
     }
-    const signed = await admin.storage.from("schoolpro-result-outputs").createSignedUrl(path, 60);
-    if (signed.error) throw signed.error;
-    return new Response(JSON.stringify({ ok: true, signed_url: signed.data.signedUrl, file_name: `${student.first_name}-${student.last_name}-${term}-${session}-Report.pdf` }), { headers });
+    const fileName = `${student.first_name}-${student.last_name}-${term}-${session}-Report.pdf`.replace(/[^a-zA-Z0-9._-]/g, "-");
+    return new Response(bytes, {
+      status: 200,
+      headers: {
+        "Access-Control-Allow-Origin": "*",
+        "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+        "Access-Control-Expose-Headers": "Content-Disposition",
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `attachment; filename="${fileName}"`,
+        "Cache-Control": "private, no-store, max-age=0",
+        "Pragma": "no-cache",
+        "X-Content-Type-Options": "nosniff"
+      }
+    });
   } catch (error) {
     return fail(error instanceof Error ? error.message : "Could not generate the report PDF.");
   }

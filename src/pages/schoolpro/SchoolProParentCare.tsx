@@ -1,0 +1,80 @@
+import {useCallback,useEffect,useMemo,useState} from 'react';
+import {HeartPulse,MessageSquareWarning,RefreshCw,Send,Users} from 'lucide-react';
+import {ModulePage} from '@/components/ModulePage';
+import {Card} from '@/components/ui/Card';
+import {Button} from '@/components/ui/Button';
+import {useAuth} from '@/context/AuthContext';
+import {useSchoolProContext} from '@/hooks/useSchoolProContext';
+import {supabase} from '@/lib/supabase';
+import {customerMessage} from '@/lib/customerMessage';
+import {parentSections,status} from './schoolShared';
+
+type Child={id:string;first_name:string;middle_name?:string|null;last_name:string;class_name:string};
+type Concern={id:string;student_id:string;reference_code:string;category:string;subject:string;description:string;status:string;staff_summary:string|null;created_at:string;updated_at:string};
+type Update={id:string;concern_id:string;message:string;created_at:string;author_user_id:string};
+type Health={id:string;student_id:string;title:string;parent_safe_summary:string;action_required:string|null;follow_up_at:string|null;published_at:string};
+const fullName=(c:Child)=>[c.first_name,c.middle_name,c.last_name].filter(Boolean).join(' ');
+const date=(v:string)=>new Date(v).toLocaleString('en-NG',{dateStyle:'medium',timeStyle:'short'});
+const concernCategories=['academic','attendance','bullying','safety','behaviour','wellbeing','transport','other'];
+const concernStatus:Record<string,string>={submitted:'amber',under_review:'gray',action_required:'rose',resolved:'emerald',closed:'gray'};
+
+export function SchoolProParentCare(){
+ const {user}=useAuth();const ctx=useSchoolProContext();
+ const [children,setChildren]=useState<Child[]>([]),[concerns,setConcerns]=useState<Concern[]>([]),[updates,setUpdates]=useState<Update[]>([]),[health,setHealth]=useState<Health[]>([]);
+ const [childId,setChildId]=useState(''),[category,setCategory]=useState('wellbeing'),[subject,setSubject]=useState(''),[description,setDescription]=useState('');
+ const [selectedConcern,setSelectedConcern]=useState(''),[reply,setReply]=useState(''),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
+ const load=useCallback(async()=>{
+  if(!supabase||!user||!ctx.schoolId){setChildren([]);setConcerns([]);setUpdates([]);setHealth([]);setLoading(false);return;}
+  setLoading(true);setMessage('');
+  const links=await supabase.from('schoolpro_guardian_links').select('student_id').eq('school_id',ctx.schoolId).eq('guardian_user_id',user.id).eq('status','active');
+  if(links.error){setMessage(customerMessage(links.error.message));setLoading(false);return;}
+  const ids=(links.data||[]).map(x=>x.student_id);
+  if(!ids.length){setChildren([]);setConcerns([]);setUpdates([]);setHealth([]);setLoading(false);return;}
+  const [s,c,h]=await Promise.all([
+   supabase.from('schoolpro_students').select('id,first_name,middle_name,last_name,class_name').eq('school_id',ctx.schoolId).in('id',ids).order('first_name'),
+   supabase.from('schoolpro_parent_concerns').select('id,student_id,reference_code,category,subject,description,status,staff_summary,created_at,updated_at').eq('school_id',ctx.schoolId).eq('parent_user_id',user.id).order('created_at',{ascending:false}),
+   supabase.from('schoolpro_family_health_updates').select('id,student_id,title,parent_safe_summary,action_required,follow_up_at,published_at').eq('school_id',ctx.schoolId).in('student_id',ids).eq('published',true).order('published_at',{ascending:false})
+  ]);
+  const err=s.error||c.error||h.error;if(err)setMessage(customerMessage(err.message));
+  const childRows=(s.data||[]) as Child[];const concernRows=(c.data||[]) as Concern[];
+  setChildren(childRows);setConcerns(concernRows);setHealth((h.data||[]) as Health[]);
+  setChildId(current=>ids.includes(current)?current:ids[0]||'');
+  setSelectedConcern(current=>concernRows.some(x=>x.id===current)?current:concernRows[0]?.id||'');
+  if(concernRows.length){const u=await supabase.from('schoolpro_parent_concern_updates').select('id,concern_id,message,created_at,author_user_id').in('concern_id',concernRows.map(x=>x.id)).eq('parent_visible',true).order('created_at');if(u.error)setMessage(customerMessage(u.error.message));setUpdates((u.data||[]) as Update[]);}else setUpdates([]);
+  setLoading(false);
+ },[user?.id,ctx.schoolId]);
+ useEffect(()=>{void load();},[load]);
+ const childById=useMemo(()=>new Map(children.map(x=>[x.id,x])),[children]);
+ const currentConcern=concerns.find(x=>x.id===selectedConcern);
+ const visibleHealth=health.filter(x=>!childId||x.student_id===childId);
+ async function submitConcern(){
+  if(!supabase||!user||!ctx.schoolId||!childId||subject.trim().length<4||description.trim().length<10||busy)return;
+  setBusy(true);const r=await supabase.from('schoolpro_parent_concerns').insert({school_id:ctx.schoolId,student_id:childId,parent_user_id:user.id,category,subject:subject.trim(),description:description.trim()}).select('id').single();
+  setBusy(false);if(r.error){setMessage(customerMessage(r.error.message));return;}
+  setSubject('');setDescription('');setMessage('Your concern has been submitted. Keep its reference number for follow-up.');await load();
+ }
+ async function sendReply(){
+  if(!supabase||!user||!ctx.schoolId||!currentConcern||reply.trim().length<1||busy)return;
+  setBusy(true);const r=await supabase.from('schoolpro_parent_concern_updates').insert({school_id:ctx.schoolId,concern_id:currentConcern.id,author_user_id:user.id,message:reply.trim(),parent_visible:true});
+  setBusy(false);if(r.error){setMessage(customerMessage(r.error.message));return;}setReply('');setMessage('Your follow-up message was sent.');await load();
+ }
+ return <ModulePage product="schoolpro" sections={parentSections} title="Student Care & Concerns" description="Report a concern about a linked child, follow its status and view health updates the school has explicitly published for parents." userName={ctx.schoolName} userRole="Parent / Guardian" metrics={[{label:'Linked children',value:String(children.length)},{label:'Concerns submitted',value:String(concerns.length)},{label:'Published health updates',value:String(visibleHealth.length)}]}>
+  <div className="flex justify-end"><Button size="sm" variant="secondary" leftIcon={<RefreshCw className="h-4 w-4"/>} onClick={()=>void load()}>Refresh</Button></div>
+  {message&&<p role="status" className="rounded-xl border p-3 text-sm">{message}</p>}
+  {loading?<Card><p className="text-sm text-muted">Loading your family care records…</p></Card>:!children.length?<Card><div className="py-8 text-center"><Users className="mx-auto h-9 w-9 text-muted"/><h2 className="mt-3 font-bold">No linked children found</h2><p className="mt-2 text-sm text-muted">Ask the school administrator to confirm your guardian link.</p></div></Card>:<>
+   <Card><div className="flex items-center gap-2"><MessageSquareWarning className="h-5 w-5"/><h2 className="font-bold">Report a student concern</h2></div><p className="mt-1 text-sm text-muted">Use this for academic difficulties, attendance, bullying, safety, behaviour, wellbeing or transport concerns. For immediate danger, contact the school or emergency services directly.</p>
+    <div className="mt-4 grid gap-3 md:grid-cols-2">
+     <label className="text-sm font-semibold">Child<select className="mt-1 w-full rounded-xl border p-3" value={childId} onChange={e=>setChildId(e.target.value)}>{children.map(c=><option key={c.id} value={c.id}>{fullName(c)}</option>)}</select></label>
+     <label className="text-sm font-semibold">Concern category<select className="mt-1 w-full rounded-xl border p-3" value={category} onChange={e=>setCategory(e.target.value)}>{concernCategories.map(x=><option key={x} value={x}>{x.replaceAll('_',' ').replace(/^./,v=>v.toUpperCase())}</option>)}</select></label>
+     <label className="text-sm font-semibold md:col-span-2">Subject<input className="mt-1 w-full rounded-xl border p-3" maxLength={160} value={subject} onChange={e=>setSubject(e.target.value)} placeholder="Briefly describe the concern"/></label>
+     <label className="text-sm font-semibold md:col-span-2">Details<textarea className="mt-1 w-full rounded-xl border p-3" rows={4} maxLength={5000} value={description} onChange={e=>setDescription(e.target.value)} placeholder="Share relevant details and what support you are requesting."/></label>
+    </div><Button className="mt-3" disabled={busy||!childId||subject.trim().length<4||description.trim().length<10} onClick={()=>void submitConcern()}>{busy?'Submitting…':'Submit concern'}</Button>
+   </Card>
+   <div className="grid gap-4 xl:grid-cols-2">
+    <Card><h2 className="font-bold">My concern reports</h2><div className="mt-3 space-y-2">{concerns.map(c=><button key={c.id} onClick={()=>setSelectedConcern(c.id)} className={'w-full rounded-xl border p-3 text-left '+(selectedConcern===c.id?'border-blue-500 bg-blue-50/50':'')}><div className="flex flex-wrap items-center justify-between gap-2"><b className="text-sm">{c.subject}</b>{status(c.status.replaceAll('_',' '),concernStatus[c.status]||'gray')}</div><p className="mt-1 text-xs text-muted">{c.reference_code} · {fullName(childById.get(c.student_id)||{id:'',first_name:'',last_name:'',class_name:''})} · {date(c.created_at)}</p></button>)}{!concerns.length&&<p className="py-5 text-sm text-muted">You have not submitted a concern yet.</p>}</div></Card>
+    <Card><h2 className="font-bold">Concern updates</h2>{currentConcern?<><p className="mt-1 text-xs text-muted">{currentConcern.reference_code} · {currentConcern.status.replaceAll('_',' ')}</p>{currentConcern.staff_summary&&<div className="mt-3 rounded-xl bg-slate-50 p-3 text-sm"><b>School update:</b><p className="mt-1 whitespace-pre-wrap">{currentConcern.staff_summary}</p></div>}<div className="mt-3 max-h-72 space-y-2 overflow-auto">{updates.filter(x=>x.concern_id===currentConcern.id).map(x=><div key={x.id} className="rounded-xl border p-3"><p className="whitespace-pre-wrap text-sm">{x.message}</p><p className="mt-1 text-xs text-muted">{date(x.created_at)}</p></div>)}</div>{!['resolved','closed'].includes(currentConcern.status)&&<div className="mt-3"><textarea className="w-full rounded-xl border p-3 text-sm" rows={2} value={reply} onChange={e=>setReply(e.target.value)} placeholder="Add a follow-up message"/><Button className="mt-2" size="sm" disabled={busy||!reply.trim()} leftIcon={<Send className="h-4 w-4"/>} onClick={()=>void sendReply()}>Send follow-up</Button></div>}</>:<p className="mt-3 text-sm text-muted">Select a concern to view its updates.</p>}</Card>
+   </div>
+   <Card><div className="flex items-center gap-2"><HeartPulse className="h-5 w-5"/><h2 className="font-bold">Health & clinic updates</h2></div><p className="mt-1 text-sm text-muted">Only updates deliberately published by authorised school clinic staff appear here. Private clinical notes remain confidential.</p><div className="mt-3 space-y-3">{visibleHealth.map(h=><div key={h.id} className="rounded-xl border p-3"><div className="flex flex-wrap justify-between gap-2"><b>{h.title}</b><span className="text-xs text-muted">{date(h.published_at)}</span></div><p className="mt-2 whitespace-pre-wrap text-sm">{h.parent_safe_summary}</p>{h.action_required&&<p className="mt-2 rounded-lg bg-amber-50 p-2 text-sm"><b>Action requested:</b> {h.action_required}</p>}{h.follow_up_at&&<p className="mt-2 text-xs text-muted">Follow-up: {date(h.follow_up_at)}</p>}<p className="mt-1 text-xs text-muted">{fullName(childById.get(h.student_id)||{id:'',first_name:'',last_name:'',class_name:''})}</p></div>)}{!visibleHealth.length&&<p className="py-5 text-sm text-muted">No health updates have been published for this child.</p>}</div></Card>
+  </>}
+ </ModulePage>;
+}

@@ -1,3 +1,4 @@
+import {SchoolProAnnouncementAcknowledgements} from './SchoolProAnnouncementAcknowledgements';
 import {useSchoolSession} from '@/hooks/useSchoolSession';
 import {scopeSchoolSession,SCHOOL_SESSION_TABLES} from '@/lib/schoolOperationalSession';
 import {fetchSchoolRows} from '@/lib/schoolDataPaging';

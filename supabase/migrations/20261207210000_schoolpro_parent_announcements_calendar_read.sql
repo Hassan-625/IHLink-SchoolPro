@@ -15,7 +15,12 @@ using (
     'parents',
     'parent',
     'parent/guardian',
+    'parent/guardians',
+    'parents/guardians',
     'parent_guardians',
+    'parents & guardians',
+    'students and parents',
+    'students & parents',
     'families'
   )
   and exists (

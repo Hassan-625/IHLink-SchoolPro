@@ -68,6 +68,15 @@ using (
     where g.school_id=schoolpro_parent_calendar_responses.school_id
       and g.guardian_user_id=auth.uid() and g.status='active'
   )
+  and exists (
+    select 1 from public.schoolpro_calendar_events e
+    where e.id=schoolpro_parent_calendar_responses.event_id
+      and e.school_id=schoolpro_parent_calendar_responses.school_id
+      and (
+        e.class_id is null
+        or private.schoolpro_family_class_read(e.school_id,e.class_id,e.session)
+      )
+  )
 )
 with check (
   guardian_user_id=auth.uid()

@@ -40,8 +40,13 @@ for insert to authenticated with check (
       and g.student_id = schoolpro_parent_absence_requests.student_id
       and g.guardian_user_id = auth.uid() and g.status = 'active')
 );
-create policy "attendance staff manage parent absence" on public.schoolpro_parent_absence_requests
-for all to authenticated using (
+create policy "attendance staff read parent absence" on public.schoolpro_parent_absence_requests
+for select to authenticated using (
+  coalesce(private.is_active_account(),false)
+  and private.schoolpro_module_allowed(school_id,'attendance')
+);
+create policy "attendance staff update parent absence" on public.schoolpro_parent_absence_requests
+for update to authenticated using (
   coalesce(private.is_active_account(),false)
   and private.schoolpro_module_allowed(school_id,'attendance')
 ) with check (

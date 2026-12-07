@@ -172,7 +172,8 @@ export default function App(){
   <Route path="/schoolpro/parent-transport" element={<Guard><SchoolProParentTransport/></Guard>}/>
   <Route path="/schoolpro/parent-announcements" element={<Guard><SchoolProParentUpdates kind="announcements"/></Guard>}/>
   <Route path="/schoolpro/parent-calendar" element={<Guard><SchoolProParentUpdates kind="calendar"/></Guard>}/>
-  <Route path="/schoolpro/parent-documents" element={<Guard><SchoolProParentDocuments/></Guard}/>\n  <Route path="/schoolpro/parent-payment-history" element={<Guard><SchoolProParentPaymentHistory/></Guard>}/>
+  <Route path="/schoolpro/parent-documents" element={<Guard><SchoolProParentDocuments/></Guard/>}>
+  <Route path="/schoolpro/parent-payment-history" element={<Guard><SchoolProParentPaymentHistory/></Guard>}/>
   <Route path="/schoolpro/parent-assignments" element={<Guard><SchoolProParentAcademicModules kind="assignments"/></Guard>}/>
   <Route path="/schoolpro/parent-library" element={<Guard><SchoolProParentAcademicModules kind="library"/></Guard>}/>
   <Route path="/schoolpro/parent-timetable" element={<Guard><SchoolProParentAcademicModules kind="timetable"/></Guard>}/>

@@ -46,7 +46,7 @@ export function SchoolProParentAbsence({staff=false}:{staff?:boolean}){
    setChildren(linked);setRows(list);setChildId(current=>ids.includes(current)?current:ids[0]||'');setSelected(current=>list.some(x=>x.id===current)?current:list[0]?.id||'');
   }
   setLoading(false);
- },[user?.id,ctx.schoolId,staff,allowed]);
+ },[user?.id,ctx.schoolId,staff]);
  useEffect(()=>{void load();},[load]);
  const childById=useMemo(()=>new Map(children.map(c=>[c.id,c])),[children]);
  const current=rows.find(r=>r.id===selected);

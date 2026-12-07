@@ -3,7 +3,7 @@ create table if not exists public.schoolpro_parent_meeting_requests (
   school_id uuid not null references public.schoolpro_schools(id) on delete cascade,
   student_id uuid not null references public.schoolpro_students(id) on delete cascade,
   parent_user_id uuid not null references auth.users(id) on delete cascade,
-  requested_with text not null default 'class_teacher',
+  requested_with text not null default 'class_teacher' check (requested_with in ('class_teacher','subject_teacher','school_leadership','counsellor','other')),
   topic text not null,
   message text not null,
   preferred_at timestamptz,
@@ -35,7 +35,7 @@ create policy "parent meeting linked guardian create" on public.schoolpro_parent
 for insert to authenticated with check (
   auth.uid() = parent_user_id
   and status = 'requested'
-  and scheduled_at is null and staff_response is null and reviewed_by is null
+  and scheduled_at is null and staff_response is null and reviewed_by is null and reviewed_at is null
   and coalesce(private.is_active_account(),false)
   and exists (select 1 from public.schoolpro_guardian_links g
     where g.school_id = schoolpro_parent_meeting_requests.school_id

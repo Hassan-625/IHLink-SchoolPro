@@ -15,12 +15,20 @@ Deno.serve(async req=>{
  const access=await reader.rpc('schoolpro_student_transcripts',{p_student:student_id});
  const record=(Array.isArray(access.data)?access.data:[]).find((r:any)=>r.id===issue_id&&r.allowed&&!r.revoked);
  if(access.error||!record?.snapshot)return respond({error:'This transcript is unavailable. Contact your school.'},403);
+ // Rendering can take several seconds. Re-authorise against live transcript and result-access state
+ // immediately before sending the PDF so a concurrent withdrawal or access hold is respected.
+ const stillAuthorised=async()=>{
+  const latest=await reader.rpc('schoolpro_student_transcripts',{p_student:student_id});
+  if(latest.error||!Array.isArray(latest.data))return false;
+  const current=latest.data.find((r:any)=>r.id===issue_id);
+  return Boolean(current?.allowed&&!current?.revoked&&current?.snapshot);
+ };
  const admin=createClient(Deno.env.get('SUPABASE_URL')!,Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
  const {data:issued,error:ie}=await admin.from('schoolpro_transcript_issues').select('school_id,student_id').eq('id',issue_id).eq('student_id',student_id).single();if(ie||!issued)return respond({error:'Transcript unavailable'},404);
  const saved=record.snapshot.design_snapshot;
  const selected=await admin.from('schoolpro_document_templates').select('*').eq('school_id',issued.school_id).eq('document_type','transcript').eq('is_active',true).eq('is_default',true).limit(1).maybeSingle();
  if(selected.error)throw selected.error;const template=saved||selected.data;
- if(standard===true||!template){const pdf=await standardTranscript(record,admin,issued.school_id);const bytes=await pdf.save();let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));return respond({ok:true,base64:btoa(binary),template_name:'Certified academic transcript',pages:pdf.getPageCount()});}
+ if(standard===true||!template){const pdf=await standardTranscript(record,admin,issued.school_id);const bytes=await pdf.save();if(!(await stillAuthorised()))return respond({error:'This transcript is no longer available. Contact your school.'},403);let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));return respond({ok:true,base64:btoa(binary),template_name:'Certified academic transcript',pages:pdf.getPageCount()});}
  let pdf=await PDFDocument.create();
  if(template?.storage_path){
  if(!String(template.storage_path).startsWith(issued.school_id+'/'))throw new Error('Invalid source');
@@ -55,7 +63,7 @@ Deno.serve(async req=>{
  }
  page.drawText('Page '+(part+1)+' of '+parts+' | Issued '+values.issue_date,{x:40,y:20,size:8,font:normal});
  }
- const bytes=await pdf.save();let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+ const bytes=await pdf.save();if(!(await stillAuthorised()))return respond({error:'This transcript is no longer available. Contact your school.'},403);let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
  return respond({ok:true,base64:btoa(binary),template_name:template?.name||'Standard academic transcript',pages:pdf.getPageCount()});
  }catch{return respond({error:'The transcript could not be prepared. Check the school template and try again.'},400);}
 });

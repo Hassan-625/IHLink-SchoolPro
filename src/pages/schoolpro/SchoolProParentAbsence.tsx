@@ -14,7 +14,7 @@ type Request={id:string;student_id:string;parent_user_id:string;request_type:str
 const fullName=(c?:Child)=>c?[c.first_name,c.middle_name,c.last_name].filter(Boolean).join(' '):'Linked child';
 const dateLabel=(d:string)=>new Date(d+'T00:00:00').toLocaleDateString('en-NG',{day:'numeric',month:'short',year:'numeric'});
 const pretty=(s:string)=>s.replaceAll('_',' ').replace(/^./,c=>c.toUpperCase());
-const tone:Record<string,string>={submitted:'amber',under_review:'gray',acknowledged:'blue',approved:'emerald',declined:'rose',cancelled:'gray'};
+const tone:Record<string,string>={submitted:'amber',under_review:'gray',acknowledged:'emerald',approved:'emerald',declined:'rose',cancelled:'gray'};
 export function SchoolProParentAbsence({staff=false}:{staff?:boolean}){
  const {user,profile}=useAuth(),ctx=useSchoolProContext();
  const [children,setChildren]=useState<Child[]>([]),[rows,setRows]=useState<Request[]>([]);

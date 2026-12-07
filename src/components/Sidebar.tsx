@@ -62,7 +62,7 @@ export function DashboardLayout({
   const isPlatformSchoolProSuperAdmin=product==='schoolpro'&&profile?.role==='super_admin';
   const canonical=isPlatformSchoolProSuperAdmin?schoolSections:role==='student'?studentSections:role==='parent'?parentSections:['teacher','class_teacher'].includes(role)?teacherSections:schoolSections;
   const sections=product==='schoolpro'
-    ? (isPlatformSchoolProSuperAdmin?canonical:(permissions.loading||permissions.error?[]:canonical.map(section=>({...section,items:section.items.filter(item=>{
+    ? (isPlatformSchoolProSuperAdmin||role==='parent'?canonical:(permissions.loading||permissions.error?[]:canonical.map(section=>({...section,items:section.items.filter(item=>{
       if(isPlatformSchoolProSuperAdmin)return true;
       const teacherScopeAllowed=!['teacher','class_teacher'].includes(role)||!['/schoolpro/former-students','/schoolpro/broadsheet','/schoolpro/result-templates'].includes(item.href)||classScope.coordinatorClassIds.length>0;
       if(!teacherScopeAllowed)return false;

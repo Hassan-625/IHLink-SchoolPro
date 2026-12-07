@@ -14,7 +14,7 @@ type Member={id:string;role:string;profile?:{first_name:string|null;last_name:st
 type Concern={id:string;student_id:string;parent_user_id:string;reference_code:string;category:string;subject:string;description:string;status:string;assigned_to:string|null;staff_summary:string|null;created_at:string;updated_at:string};
 type Thread={id:string;concern_id:string;author_user_id:string;message:string;parent_visible:boolean;created_at:string};
 type Health={id:string;student_id:string;title:string;parent_safe_summary:string;action_required:string|null;follow_up_at:string|null;published:boolean;published_at:string|null;created_at:string};
-const roles=['proprietor','administrator','vice_principal','head_teacher','counsellor','discipline_master','nurse','super_administrator','super_admin'];
+const roles=['proprietor','administrator','vice_principal','head_teacher','counsellor','discipline_master','nurse'];
 const fullName=(s?:Student)=>s?[s.first_name,s.middle_name,s.last_name].filter(Boolean).join(' '):'Student';
 const stamp=(v:string)=>new Date(v).toLocaleString('en-NG',{dateStyle:'medium',timeStyle:'short'});
 const label=(v:string)=>v.replaceAll('_',' ').replace(/^./,x=>x.toUpperCase());

@@ -17,7 +17,7 @@ const name=(child:Child)=>[child.first_name,child.middle_name,child.last_name].f
 const day=(n:number)=>['','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'][n]||'—';
 const date=(value?:string|null)=>value?new Date(value).toLocaleDateString('en-NG',{day:'numeric',month:'short',year:'numeric'}):'—';
 const money=(value?:number)=>new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN',maximumFractionDigits:0}).format(Number(value||0));
-const isOverdue=(dueAt?:string|null,returnedAt?:string|null)=>{if(!dueAt||returnedAt)return false;const dueDate=dueAt.slice(0,10);if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(dueDate)||Number.isNaN(Date.parse(dueDate)))return false;const today=new Date();const todayDate=[today.getFullYear(),String(today.getMonth()+1).padStart(2,'0'),String(today.getDate()).padStart(2,'0')].join('-');return dueDate<todayDate;};
+const isOverdue=(dueAt?:string|null,returnedAt?:string|null)=>{if(!dueAt||returnedAt)return false;const dueDate=dueAt.slice(0,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(dueDate)||Number.isNaN(Date.parse(dueDate)))return false;const today=new Date();const todayDate=[today.getFullYear(),String(today.getMonth()+1).padStart(2,'0'),String(today.getDate()).padStart(2,'0')].join('-');return dueDate<todayDate;};
 
 export function SchoolProParentAcademicModules({kind}:{kind:'assignments'|'library'|'timetable'}){
  const {user}=useAuth();const ctx=useSchoolProContext();const {session}=useSchoolSession();

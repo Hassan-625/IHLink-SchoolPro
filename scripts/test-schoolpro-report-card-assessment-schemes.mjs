@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 const page=fs.readFileSync('src/pages/schoolpro/SchoolProReportCard.tsx','utf8');
 assert.match(page,/schemeIds=\[\.\.\.new Set\(resultRows\.map\(r=>r\.assessment_scheme_id\)/);
+// Keep the tenant scope in the query while accepting the school filter before the ID filter.
 assert.match(page,/\.select\("id,components"\)(?:\.eq\("school_id",s\.school_id\))?\.in\("id",schemeIds\)/);
 assert.match(page,/setComponentsByScheme\(schemeMap\)/);
 assert.match(page,/componentsByScheme\[r\.assessment_scheme_id\|\|''\]/);

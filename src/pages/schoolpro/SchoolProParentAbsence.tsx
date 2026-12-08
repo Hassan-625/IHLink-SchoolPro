@@ -5,6 +5,7 @@ import {Card} from '@/components/ui/Card';
 import {Button} from '@/components/ui/Button';
 import {useAuth} from '@/context/AuthContext';
 import {useSchoolProContext} from '@/hooks/useSchoolProContext';
+import {useParentPortalSelection} from '@/hooks/useParentPortalSelection';
 import {supabase} from '@/lib/supabase';
 import {customerMessage} from '@/lib/customerMessage';
 import {parentSections,schoolSections,status} from './schoolShared';
@@ -18,7 +19,8 @@ const tone:Record<string,string>={submitted:'amber',under_review:'gray',acknowle
 export function SchoolProParentAbsence({staff=false}:{staff?:boolean}){
  const {user,profile}=useAuth(),ctx=useSchoolProContext();
  const [children,setChildren]=useState<Child[]>([]),[rows,setRows]=useState<Request[]>([]);
- const [childId,setChildId]=useState(''),[kind,setKind]=useState('absence_report'),[start,setStart]=useState(''),[end,setEnd]=useState(''),[reason,setReason]=useState('');
+ const [childId,setChildId]=useParentPortalSelection(ctx.schoolId,user?.id);
+ const [kind,setKind]=useState('absence_report'),[start,setStart]=useState(''),[end,setEnd]=useState(''),[reason,setReason]=useState('');
  const [selected,setSelected]=useState(''),[nextStatus,setNextStatus]=useState('under_review'),[response,setResponse]=useState('');
  const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[notice,setNotice]=useState('');
  
@@ -49,7 +51,8 @@ export function SchoolProParentAbsence({staff=false}:{staff?:boolean}){
  },[user?.id,ctx.schoolId,staff]);
  useEffect(()=>{void load();},[load]);
  const childById=useMemo(()=>new Map(children.map(c=>[c.id,c])),[children]);
- const current=rows.find(r=>r.id===selected);
+ const visibleRows=staff?rows:rows.filter(r=>!childId||r.student_id===childId);
+ const current=visibleRows.find(r=>r.id===selected);
  async function submit(){
   if(!supabase||!user||!ctx.schoolId||!childId||!start||!end||end<start||reason.trim().length<8||busy)return;
   setBusy(true);
@@ -64,8 +67,8 @@ export function SchoolProParentAbsence({staff=false}:{staff?:boolean}){
   setBusy(false);if(error){setNotice(customerMessage(error.message));return;}if(!data){setNotice('The request was not updated. Check your attendance-module access.');return;}setNotice('Parent request updated.');await load();
  }
  useEffect(()=>{if(current){setNextStatus(current.status);setResponse(current.staff_response||'');}},[current?.id,current?.status,current?.staff_response]);
- const pending=rows.filter(r=>['submitted','under_review'].includes(r.status)).length;
- return <ModulePage product="schoolpro" sections={staff?schoolSections:parentSections} title={staff?'Parent Absence & Leave Requests':'Absence & Leave Notices'} description={staff?'Review absence notifications and planned leave submitted by parents and guardians.':'Notify the school when your child is absent or request leave in advance. This does not change the official attendance register.'} userName={profile?[profile.first_name,profile.last_name].filter(Boolean).join(' ')||profile.email:ctx.schoolName} userRole={staff?ctx.role:'Parent / Guardian'} metrics={[{label:staff?'Awaiting review':'Requests submitted',value:String(pending)},{label:'Approved / acknowledged',value:String(rows.filter(r=>['approved','acknowledged'].includes(r.status)).length)}]}>
+ const pending=visibleRows.filter(r=>['submitted','under_review'].includes(r.status)).length;
+ return <ModulePage product="schoolpro" sections={staff?schoolSections:parentSections} title={staff?'Parent Absence & Leave Requests':'Absence & Leave Notices'} description={staff?'Review absence notifications and planned leave submitted by parents and guardians.':'Notify the school when your child is absent or request leave in advance. This does not change the official attendance register.'} userName={profile?[profile.first_name,profile.last_name].filter(Boolean).join(' ')||profile.email:ctx.schoolName} userRole={staff?ctx.role:'Parent / Guardian'} metrics={[{label:staff?'Awaiting review':'Requests submitted',value:String(pending)},{label:'Approved / acknowledged',value:String(visibleRows.filter(r=>['approved','acknowledged'].includes(r.status)).length)}]}>
   <div className="flex justify-end"><Button size="sm" variant="secondary" leftIcon={<RefreshCw className="h-4 w-4"/>} disabled={loading} onClick={()=>void load()}>Refresh</Button></div>
   {notice&&<p role="status" className="rounded-xl border p-3 text-sm">{notice}</p>}
   {loading?<Card><p className="text-sm text-muted">Loading requests…</p></Card>:!staff&&!children.length?<Card><div className="py-8 text-center"><Users className="mx-auto h-9 w-9 text-muted"/><h2 className="mt-3 font-bold">No linked children found</h2><p className="mt-2 text-sm text-muted">Ask the school administrator to confirm your guardian link.</p></div></Card>:<>
@@ -76,7 +79,7 @@ export function SchoolProParentAbsence({staff=false}:{staff?:boolean}){
     <label className="text-sm font-semibold">End date<input type="date" className="mt-1 w-full rounded-xl border p-3" min={start||undefined} value={end} onChange={e=>setEnd(e.target.value)}/></label>
     <label className="text-sm font-semibold md:col-span-2">Reason / details<textarea className="mt-1 w-full rounded-xl border p-3" rows={3} maxLength={3000} value={reason} onChange={e=>setReason(e.target.value)} placeholder="Explain the reason and any information the school should know."/></label>
    </div><Button className="mt-3" disabled={busy||!childId||!start||!end||end<start||reason.trim().length<8} leftIcon={<Send className="h-4 w-4"/>} onClick={()=>void submit()}>{busy?'Sending…':'Send notice'}</Button></Card>}
-   <div className="grid gap-4 xl:grid-cols-2"><Card><h2 className="font-bold">{staff?'Parent requests':'My absence notices'}</h2><div className="mt-3 space-y-2">{rows.map(row=><button key={row.id} onClick={()=>setSelected(row.id)} className={'w-full rounded-xl border p-3 text-left '+(selected===row.id?'border-blue-500 bg-blue-50/50':'')}><div className="flex flex-wrap items-center justify-between gap-2"><b className="text-sm">{fullName(childById.get(row.student_id))}</b>{status(pretty(row.status),tone[row.status]||'gray')}</div><p className="mt-1 text-xs text-muted">{pretty(row.request_type)} · {dateLabel(row.start_date)} – {dateLabel(row.end_date)}</p></button>)}{!rows.length&&<p className="py-5 text-sm text-muted">No absence notices yet.</p>}</div></Card>
+   <div className="grid gap-4 xl:grid-cols-2"><Card><h2 className="font-bold">{staff?'Parent requests':'My absence notices'}</h2><div className="mt-3 space-y-2">{visibleRows.map(row=><button key={row.id} onClick={()=>setSelected(row.id)} className={'w-full rounded-xl border p-3 text-left '+(selected===row.id?'border-blue-500 bg-blue-50/50':'')}><div className="flex flex-wrap items-center justify-between gap-2"><b className="text-sm">{fullName(childById.get(row.student_id))}</b>{status(pretty(row.status),tone[row.status]||'gray')}</div><p className="mt-1 text-xs text-muted">{pretty(row.request_type)} · {dateLabel(row.start_date)} – {dateLabel(row.end_date)}</p></button>)}{!visibleRows.length&&<p className="py-5 text-sm text-muted">No absence notices for this child.</p>}</div></Card>
     <Card><h2 className="font-bold">{staff?'Review notice':'Notice details'}</h2>{current?<><p className="mt-2 text-sm font-semibold">{fullName(childById.get(current.student_id))}</p><p className="mt-1 text-xs text-muted">{pretty(current.request_type)} · {dateLabel(current.start_date)} – {dateLabel(current.end_date)}</p><p className="mt-3 whitespace-pre-wrap text-sm">{current.reason}</p>{staff?<><label className="mt-3 block text-sm font-semibold">Decision<select className="mt-1 w-full rounded-xl border p-3" value={nextStatus} onChange={e=>setNextStatus(e.target.value)}>{['under_review','acknowledged','approved','declined'].map(v=><option key={v} value={v}>{pretty(v)}</option>)}</select></label><label className="mt-3 block text-sm font-semibold">Response to parent<textarea className="mt-1 w-full rounded-xl border p-3" rows={3} maxLength={2000} value={response} onChange={e=>setResponse(e.target.value)} placeholder="Provide a parent-visible response."/></label><Button className="mt-3" disabled={busy} onClick={()=>void save()}>Save response</Button></>:<p className="mt-3 text-sm"><b>School response:</b> {current.staff_response||'Awaiting school response.'}</p>}</>:<p className="mt-3 text-sm text-muted">Select a notice to view details.</p>}</Card></div>
   </>}
  </ModulePage>;

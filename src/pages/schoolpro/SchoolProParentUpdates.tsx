@@ -14,10 +14,11 @@ type Child={id:string;first_name:string;last_name:string;class_id:string|null};
 type UpdateRow={id:string;title:string;body?:string|null;published_at?:string|null;audience?:string|null;event_date?:string;end_date?:string|null;event_type?:string|null;details?:string|null;class_id?:string|null;rsvp_deadline?:string|null};
 type CalendarResponse={event_id:string;response:'attending'|'not_attending';responded_at:string};
 const date=(v?:string|null)=>v?new Date(v+'T00:00:00').toLocaleDateString('en-NG',{day:'numeric',month:'long',year:'numeric'}):'—';
-export function SchoolProParentUpdates({kind}:{kind:'announcements'|'calendar'}){
+export function SchoolProParentUpdates({kind}:{kind:'announcements'|'calendar'|'activities'}){
  const {user}=useAuth();const ctx=useSchoolProContext();const {session}=useSchoolSession();
  const [children,setChildren]=useState<Child[]>([]),[rows,setRows]=useState<UpdateRow[]>([]),[acknowledged,setAcknowledged]=useState<string[]>([]),[responses,setResponses]=useState<Record<string,CalendarResponse>>({}),[loading,setLoading]=useState(true),[error,setError]=useState(''),[busyId,setBusyId]=useState('');
- const isCalendar=kind==='calendar';
+ const isCalendar=kind!=='announcements';
+ const isActivities=kind==='activities';
  async function load(){
   if(!supabase||!user||!ctx.schoolId||!session){setChildren([]);setRows([]);setAcknowledged([]);setResponses({});setLoading(false);return;}
   setLoading(true);setError('');
@@ -38,6 +39,7 @@ export function SchoolProParentUpdates({kind}:{kind:'announcements'|'calendar'})
    const classIds=[...new Set(linked.map(c=>c.class_id).filter(Boolean))] as string[];
    let query=supabase.from('schoolpro_calendar_events').select('id,title,event_date,end_date,event_type,details,class_id,session,rsvp_deadline').eq('school_id',ctx.schoolId).eq('session',session);
    query=classIds.length?query.or('class_id.is.null,class_id.in.('+classIds.join(',')+')'):query.is('class_id',null);
+   if(isActivities)query=query.in('event_type',['sports','athletics','competition','games','cultural','excursion','club','activity']);
    result=await query.order('event_date',{ascending:true});
   }else{
    result=await supabase.from('schoolpro_announcements').select('id,title,body,audience,published_at,session').eq('school_id',ctx.schoolId).eq('session',session).eq('published',true).order('published_at',{ascending:false}).limit(100);

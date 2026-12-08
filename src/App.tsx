@@ -105,13 +105,13 @@ const Guard=({children,permission}:{children:ReactNode;permission?:string})=>{
  if(ctx.loading)return <p role="status" className="p-8">Checking school membership…</p>;
  if(ctx.schoolId&&!schoolDashboardAllowed(pathname,ctx.role,profile?.role))return <Navigate to={schoolDashboard(ctx.role)} replace/>;
  const module=permission||permissionForSchoolPath(pathname);
- const portalOnly=/\/schoolpro\/(student-|parent-dashboard|parent-attendance|parent-assignments|parent-library|parent-timetable|parent-care|parent-concerns|parent-health|parent-transport|parent-announcements|parent-calendar|parent-documents|parent-payment-history|parent-meetings|parent-absence|parent-consents|cbt\/take)/.test(pathname);
+ const portalOnly=/\/schoolpro\/(student-|parent-dashboard|parent-attendance|parent-assignments|parent-library|parent-timetable|parent-care|parent-concerns|parent-health|parent-transport|parent-announcements|parent-calendar|parent-activities|parent-documents|parent-payment-history|parent-meetings|parent-absence|parent-consents|cbt\/take)/.test(pathname);
  const portal=portalOnly||/\/schoolpro\/(report-card|transcript|receipts|invoices|payments|notifications)(\/|$)/.test(pathname);
  const billingOrProfile=/^\/schoolpro\/(subscription|profile)(\/|$)/.test(pathname);
  // The dashboard is the landing page for a verified student/guardian identity.
  // Their school role is resolved from the authenticated user's linked student or
  // active guardian record; staff-only module permission RPCs must not block it.
- const verifiedFamilyDashboard=Boolean(ctx.schoolId&&((pathname==='/schoolpro/student-dashboard'&&ctx.role==='student')||(pathname==='/schoolpro/parent-dashboard'&&ctx.role==='parent')||(pathname==='/schoolpro/parent-attendance'&&ctx.role==='parent')||(['assignments','library','timetable'].some(kind=>pathname==='/schoolpro/parent-'+kind)&&ctx.role==='parent')||(['parent-care','parent-concerns','parent-health'].some(route=>pathname===`/schoolpro/${route}`)&&ctx.role==='parent')||(pathname==='/schoolpro/parent-transport'&&ctx.role==='parent')||(['parent-announcements','parent-calendar','parent-documents','parent-payment-history','parent-behaviour','parent-meetings','parent-absence','parent-consents'].some(route=>pathname===`/schoolpro/${route}`)&&ctx.role==='parent')));
+ const verifiedFamilyDashboard=Boolean(ctx.schoolId&&((pathname==='/schoolpro/student-dashboard'&&ctx.role==='student')||(pathname==='/schoolpro/parent-dashboard'&&ctx.role==='parent')||(pathname==='/schoolpro/parent-attendance'&&ctx.role==='parent')||(['assignments','library','timetable'].some(kind=>pathname==='/schoolpro/parent-'+kind)&&ctx.role==='parent')||(['parent-care','parent-concerns','parent-health'].some(route=>pathname===`/schoolpro/${route}`)&&ctx.role==='parent')||(pathname==='/schoolpro/parent-transport'&&ctx.role==='parent')||(['parent-announcements','parent-calendar','parent-activities','parent-documents','parent-payment-history','parent-behaviour','parent-meetings','parent-absence','parent-consents'].some(route=>pathname===`/schoolpro/${route}`)&&ctx.role==='parent')));
  const permitted=module&&!billingOrProfile&&!verifiedFamilyDashboard?<SchoolProPermissionGate permission={module} portal={portal} portalOnly={portalOnly}>{children}</SchoolProPermissionGate>:children;
  return <ProtectedRoute product="schoolpro" requireServiceAccess={!ctx.schoolId}>{ctx.schoolId&&!billingOrProfile?<SchoolProActivationGate>{permitted}</SchoolProActivationGate>:permitted}</ProtectedRoute>;
 };
@@ -177,6 +177,7 @@ export default function App(){
   <Route path="/schoolpro/parent-transport" element={<Guard><SchoolProParentTransport/></Guard>}/>
   <Route path="/schoolpro/parent-announcements" element={<Guard><SchoolProParentUpdates kind="announcements"/></Guard>}/>
   <Route path="/schoolpro/parent-calendar" element={<Guard><SchoolProParentUpdates kind="calendar"/></Guard>}/>
+  <Route path="/schoolpro/parent-activities" element={<Guard><SchoolProParentUpdates kind="activities"/></Guard>}/>
   <Route path="/schoolpro/parent-documents" element={<Guard><SchoolProParentDocuments/></Guard>}/>
   <Route path="/schoolpro/parent-payment-history" element={<Guard><SchoolProParentPaymentHistory/></Guard>}/>
   <Route path="/schoolpro/parent-meetings" element={<Guard><SchoolProParentMeetings/></Guard>}/>

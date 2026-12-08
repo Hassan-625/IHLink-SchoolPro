@@ -6,6 +6,7 @@ import {Button} from '@/components/ui/Button';
 import {useAuth} from '@/context/AuthContext';
 import {useSchoolProContext} from '@/hooks/useSchoolProContext';
 import {useSchoolSession} from '@/hooks/useSchoolSession';
+import {useParentPortalSelection} from '@/hooks/useParentPortalSelection';
 import {supabase} from '@/lib/supabase';
 import {customerMessage} from '@/lib/customerMessage';
 import {parentSections,status} from './schoolShared';
@@ -17,9 +18,9 @@ const childName=(child:Child)=>[child.first_name,child.middle_name,child.last_na
 const money=(amount?:number|null)=>new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN',maximumFractionDigits:0}).format(Number(amount||0));
 
 export function SchoolProParentTransport(){
- const {user}=useAuth();const ctx=useSchoolProContext();const {session}=useSchoolSession();
+ const {user}=useAuth();const ctx=useSchoolProContext();const {session}=useSchoolSession();const [selectedChild,setSelectedChild]=useParentPortalSelection(ctx.schoolId,user?.id);
  const [children,setChildren]=useState<Child[]>([]),[assignments,setAssignments]=useState<Assignment[]>([]);
- const [selectedChild,setSelectedChild]=useState(''),[loading,setLoading]=useState(true),[error,setError]=useState('');
+ const [loading,setLoading]=useState(true),[error,setError]=useState('');
  const load=useCallback(async()=>{
   if(!supabase||!user||!ctx.schoolId){setChildren([]);setAssignments([]);setLoading(false);return;}
   setLoading(true);setError('');

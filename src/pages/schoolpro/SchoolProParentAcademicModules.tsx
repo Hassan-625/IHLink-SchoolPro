@@ -6,6 +6,7 @@ import {Button} from '@/components/ui/Button';
 import {useAuth} from '@/context/AuthContext';
 import {useSchoolProContext} from '@/hooks/useSchoolProContext';
 import {useSchoolSession} from '@/hooks/useSchoolSession';
+import {useParentPortalSelection} from '@/hooks/useParentPortalSelection';
 import {supabase} from '@/lib/supabase';
 import {customerMessage} from '@/lib/customerMessage';
 import {parentSections,status} from './schoolShared';
@@ -21,8 +22,8 @@ const loanIsReturned=(row:Pick<Row,'returned_at'|'status'>)=>Boolean(row.returne
 const loanIsOverdue=(row:Pick<Row,'due_at'|'returned_at'|'status'>)=>{if(loanIsReturned(row)||!row.due_at)return false;const dueDate=row.due_at.slice(0,10);if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(dueDate)||Number.isNaN(Date.parse(dueDate)))return false;const today=new Date();const todayDate=[today.getFullYear(),String(today.getMonth()+1).padStart(2,'0'),String(today.getDate()).padStart(2,'0')].join('-');return dueDate<todayDate;};
 
 export function SchoolProParentAcademicModules({kind}:{kind:'assignments'|'library'|'timetable'}){
- const {user}=useAuth();const ctx=useSchoolProContext();const {session}=useSchoolSession();
- const [children,setChildren]=useState<Child[]>([]),[rows,setRows]=useState<Row[]>([]),[submissions,setSubmissions]=useState<Submission[]>([]),[selectedChild,setSelectedChild]=useState(''),[loading,setLoading]=useState(true),[error,setError]=useState('');
+ const {user}=useAuth();const ctx=useSchoolProContext();const {session}=useSchoolSession();const [selectedChild,setSelectedChild]=useParentPortalSelection(ctx.schoolId,user?.id);
+ const [children,setChildren]=useState<Child[]>([]),[rows,setRows]=useState<Row[]>([]),[submissions,setSubmissions]=useState<Submission[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState('');
  const title=kind==='assignments'?'Children’s Assignments':kind==='library'?'Children’s Library':'Children’s Timetable';
  const description=kind==='assignments'?'Homework and class tasks assigned to your linked children.':kind==='library'?'Books borrowed by your linked children, including due and return dates.':'Class timetable for your linked children in the selected academic session.';
  async function load(){

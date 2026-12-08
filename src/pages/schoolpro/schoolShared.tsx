@@ -33,6 +33,7 @@ export const parentSections:SidebarSection[]=[{title:'Parent / Guardian',items:[
  {label:'My Children’s Documents',href:'/schoolpro/parent-documents',icon:<FileText className="w-4 h-4"/>},
  {label:'Announcements',href:'/schoolpro/parent-announcements',icon:<MessageSquare className="w-4 h-4"/>},
  {label:'School Calendar',href:'/schoolpro/parent-calendar',icon:<CalendarDays className="w-4 h-4"/>},
+ {label:'Activities & Competitions',href:'/schoolpro/parent-activities',icon:<GraduationCap className="w-4 h-4"/>},
  {label:'Student Care & Concerns',href:'/schoolpro/parent-concerns',icon:<MessageSquareWarning className="w-4 h-4"/>},
  {label:'Health Updates',href:'/schoolpro/parent-health',icon:<HeartPulse className="w-4 h-4"/>},
  {label:'Behaviour & Wellbeing',href:'/schoolpro/parent-behaviour',icon:<ShieldCheck className="w-4 h-4"/>},

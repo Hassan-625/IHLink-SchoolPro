@@ -54,6 +54,7 @@
     "test:schoolpro-routed-class-result-batch-e2e": "node scripts/test-schoolpro-routed-class-result-batch-e2e.mjs",
     "test:schoolpro-result-workbook-snapshot-guards": "node scripts/test-schoolpro-result-workbook-snapshot-guards.mjs",
     "test:schoolpro-initial-login-expiry": "node scripts/test-schoolpro-initial-login-expiry.mjs",
+    "test:schoolpro-parent-academic-scope": "node scripts/test-schoolpro-parent-academic-scope.mjs",
     "test:schoolpro-parent-dashboard-scope": "node scripts/test-schoolpro-parent-dashboard-scope.mjs"
   },
   "dependencies": {

@@ -5,6 +5,7 @@ import {Card} from '@/components/ui/Card';
 import {Button} from '@/components/ui/Button';
 import {useAuth} from '@/context/AuthContext';
 import {useSchoolProContext} from '@/hooks/useSchoolProContext';
+import {useParentPortalSelection} from '@/hooks/useParentPortalSelection';
 import {supabase} from '@/lib/supabase';
 import {customerMessage} from '@/lib/customerMessage';
 import {parentSections,schoolSections,status} from './schoolShared';
@@ -20,7 +21,8 @@ export function SchoolProParentMeetings({staff=false}:{staff?:boolean}){
  const {user}=useAuth(),ctx=useSchoolProContext();
  const allowed=staffRoles.includes(ctx.role.toLowerCase().replaceAll(' ','_'));
  const [children,setChildren]=useState<Student[]>([]),[rows,setRows]=useState<Meeting[]>([]);
- const [childId,setChildId]=useState(''),[requestedWith,setRequestedWith]=useState('class_teacher'),[topic,setTopic]=useState(''),[messageText,setMessageText]=useState(''),[preferred,setPreferred]=useState(''),[alternative,setAlternative]=useState('');
+ const [childId,setChildId]=useParentPortalSelection(ctx.schoolId,user?.id);
+ const [requestedWith,setRequestedWith]=useState('class_teacher'),[topic,setTopic]=useState(''),[messageText,setMessageText]=useState(''),[preferred,setPreferred]=useState(''),[alternative,setAlternative]=useState('');
  const [selected,setSelected]=useState(''),[nextStatus,setNextStatus]=useState('under_review'),[scheduled,setScheduled]=useState(''),[response,setResponse]=useState('');
  const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[notice,setNotice]=useState('');
  const load=useCallback(async()=>{
@@ -51,7 +53,8 @@ export function SchoolProParentMeetings({staff=false}:{staff?:boolean}){
  },[user?.id,ctx.schoolId,staff,allowed]);
  useEffect(()=>{void load();},[load]);
  const childMap=useMemo(()=>new Map(children.map(x=>[x.id,x])),[children]);
- const current=rows.find(x=>x.id===selected);
+ const visibleRows=staff?rows:rows.filter(x=>!childId||x.student_id===childId);
+ const current=visibleRows.find(x=>x.id===selected);
  async function submit(){
   if(!supabase||!user||!ctx.schoolId||!childId||topic.trim().length<4||messageText.trim().length<10||busy)return;
   setBusy(true);
@@ -66,7 +69,7 @@ export function SchoolProParentMeetings({staff=false}:{staff?:boolean}){
   setBusy(false);if(error){setNotice(customerMessage(error.message));return;}setNotice('Meeting request updated.');await load();
  }
  useEffect(()=>{if(current){setNextStatus(current.status);setScheduled(current.scheduled_at?new Date(current.scheduled_at).toISOString().slice(0,16):'');setResponse(current.staff_response||'');}},[selected,current?.status,current?.scheduled_at]);
- return <ModulePage product="schoolpro" sections={staff?schoolSections:parentSections} title={staff?'Parent Meeting Requests':'Parent–Teacher Meetings'} description={staff?'Review family meeting requests, confirm a suitable time and send a response.':'Request a meeting with your child’s class teacher, subject teacher or school leadership and track the school’s response.'} userName={ctx.schoolName} userRole={staff?ctx.role:'Parent / Guardian'} metrics={[{label:staff?'Requests to review':'Requests sent',value:String(rows.filter(x=>['requested','under_review','reschedule_requested'].includes(x.status)).length)},{label:'Confirmed',value:String(rows.filter(x=>x.status==='confirmed').length)}]}>
+ return <ModulePage product="schoolpro" sections={staff?schoolSections:parentSections} title={staff?'Parent Meeting Requests':'Parent–Teacher Meetings'} description={staff?'Review family meeting requests, confirm a suitable time and send a response.':'Request a meeting with your child’s class teacher, subject teacher or school leadership and track the school’s response.'} userName={ctx.schoolName} userRole={staff?ctx.role:'Parent / Guardian'} metrics={[{label:staff?'Requests to review':'Requests sent',value:String(visibleRows.filter(x=>['requested','under_review','reschedule_requested'].includes(x.status)).length)},{label:'Confirmed',value:String(visibleRows.filter(x=>x.status==='confirmed').length)}]}>
   <div className="flex justify-end"><Button size="sm" variant="secondary" disabled={loading} leftIcon={<RefreshCw className="h-4 w-4"/>} onClick={()=>void load()}>Refresh</Button></div>
   {notice&&<p role="status" className="rounded-xl border p-3 text-sm">{notice}</p>}
   {loading?<Card><p className="text-sm text-muted">Loading meeting requests…</p></Card>:staff&&!allowed?<Card><p className="text-sm">Your role is not authorised to review parent meeting requests.</p></Card>:!staff&&!children.length?<Card><div className="py-8 text-center"><Users className="mx-auto h-9 w-9 text-muted"/><h2 className="mt-3 font-bold">No linked children found</h2><p className="mt-2 text-sm text-muted">Ask the school administrator to confirm your guardian link.</p></div></Card>:<>
@@ -78,7 +81,7 @@ export function SchoolProParentMeetings({staff=false}:{staff?:boolean}){
     <label className="text-sm font-semibold">Preferred date/time<input type="datetime-local" className="mt-1 w-full rounded-xl border p-3" value={preferred} onChange={e=>setPreferred(e.target.value)}/></label>
     <label className="text-sm font-semibold">Alternative date/time<input type="datetime-local" className="mt-1 w-full rounded-xl border p-3" value={alternative} onChange={e=>setAlternative(e.target.value)}/></label>
    </div><Button className="mt-3" disabled={busy||!childId||topic.trim().length<4||messageText.trim().length<10} leftIcon={<Send className="h-4 w-4"/>} onClick={()=>void submit()}>{busy?'Sending…':'Send meeting request'}</Button></Card>}
-   <div className="grid gap-4 xl:grid-cols-2"><Card><h2 className="font-bold">{staff?'Meeting requests':'My meeting requests'}</h2><div className="mt-3 space-y-2">{rows.map(row=><button key={row.id} onClick={()=>setSelected(row.id)} className={'w-full rounded-xl border p-3 text-left '+(selected===row.id?'border-blue-500 bg-blue-50/50':'')}><div className="flex flex-wrap items-center justify-between gap-2"><b className="text-sm">{row.topic}</b>{status(label(row.status),tones[row.status]||'gray')}</div><p className="mt-1 text-xs text-muted">{name(childMap.get(row.student_id))} · {label(row.requested_with)} · {stamp(row.created_at)}</p></button>)}{!rows.length&&<p className="py-5 text-sm text-muted">No meeting requests yet.</p>}</div></Card>
+   <div className="grid gap-4 xl:grid-cols-2"><Card><h2 className="font-bold">{staff?'Meeting requests':'My meeting requests'}</h2><div className="mt-3 space-y-2">{visibleRows.map(row=><button key={row.id} onClick={()=>setSelected(row.id)} className={'w-full rounded-xl border p-3 text-left '+(selected===row.id?'border-blue-500 bg-blue-50/50':'')}><div className="flex flex-wrap items-center justify-between gap-2"><b className="text-sm">{row.topic}</b>{status(label(row.status),tones[row.status]||'gray')}</div><p className="mt-1 text-xs text-muted">{name(childMap.get(row.student_id))} · {label(row.requested_with)} · {stamp(row.created_at)}</p></button>)}{!visibleRows.length&&<p className="py-5 text-sm text-muted">No meeting requests for this child.</p>}</div></Card>
     <Card><h2 className="font-bold">{staff?'Review request':'Request details'}</h2>{current?<><p className="mt-2 text-sm font-semibold">{current.topic}</p><p className="mt-1 text-xs text-muted">{name(childMap.get(current.student_id))} · {label(current.requested_with)}</p><p className="mt-3 whitespace-pre-wrap text-sm">{current.message}</p><p className="mt-3 text-xs text-muted">Preferred: {stamp(current.preferred_at)} · Alternative: {stamp(current.alternative_at)}</p>{staff?<><label className="mt-3 block text-sm font-semibold">Status<select className="mt-1 w-full rounded-xl border p-3" value={nextStatus} onChange={e=>setNextStatus(e.target.value)}>{['under_review','confirmed','reschedule_requested','declined','completed'].map(x=><option key={x} value={x}>{label(x)}</option>)}</select></label><label className="mt-3 block text-sm font-semibold">Confirmed date/time<input type="datetime-local" className="mt-1 w-full rounded-xl border p-3" value={scheduled} onChange={e=>setScheduled(e.target.value)}/></label><label className="mt-3 block text-sm font-semibold">Response to parent<textarea className="mt-1 w-full rounded-xl border p-3" rows={3} maxLength={3000} value={response} onChange={e=>setResponse(e.target.value)}/></label><Button className="mt-3" disabled={busy} onClick={()=>void save()}>Save response</Button></>:<><p className="mt-3 text-sm"><b>School response:</b> {current.staff_response||'Awaiting school response.'}</p>{current.scheduled_at&&<p className="mt-2 text-sm"><b>Confirmed meeting:</b> {stamp(current.scheduled_at)}</p>}</>}</>:<p className="mt-3 text-sm text-muted">Select a request to view details.</p>}</Card></div>
   </>}
  </ModulePage>;

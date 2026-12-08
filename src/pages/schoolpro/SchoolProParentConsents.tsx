@@ -42,6 +42,7 @@ export function SchoolProParentConsents({staff=false}:{staff?:boolean}){
    const links=await supabase.from('schoolpro_guardian_links').select('student_id').eq('school_id',ctx.schoolId).eq('guardian_user_id',user.id).eq('status','active');
    if(links.error){setMessage(customerMessage(links.error.message));setLoading(false);return;}
    const ids=[...new Set((links.data||[]).map(x=>x.student_id))];
+   setSelectedChildId(current=>ids.includes(current)?current:'');
    if(!ids.length){setStudents([]);setRequests([]);setResponses([]);setLoading(false);return;}
    const [s,r,p]=await Promise.all([
     supabase.from('schoolpro_students').select('id,first_name,middle_name,last_name,class_name').eq('school_id',ctx.schoolId).in('id',ids).order('first_name'),

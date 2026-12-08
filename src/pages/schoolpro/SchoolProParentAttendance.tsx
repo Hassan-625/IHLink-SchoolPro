@@ -6,6 +6,7 @@ import {Button} from '@/components/ui/Button';
 import {useAuth} from '@/context/AuthContext';
 import {useSchoolProContext} from '@/hooks/useSchoolProContext';
 import {useSchoolSession} from '@/hooks/useSchoolSession';
+import {useParentPortalSelection} from '@/hooks/useParentPortalSelection';
 import {supabase} from '@/lib/supabase';
 import {customerMessage} from '@/lib/customerMessage';
 import {parentSections,status} from './schoolShared';
@@ -15,9 +16,9 @@ type Attendance={id:string;student_id:string;attendance_date:string;status:strin
 const childName=(child:Child)=>[child.first_name,child.middle_name,child.last_name].filter(Boolean).join(' ');
 
 export function SchoolProParentAttendance(){
- const ctx=useSchoolProContext();const {user,profile}=useAuth();const {session}=useSchoolSession();
+ const ctx=useSchoolProContext();const {user,profile}=useAuth();const {session}=useSchoolSession();const [selectedChild,setSelectedChild]=useParentPortalSelection(ctx.schoolId,user?.id);
  const [children,setChildren]=useState<Child[]>([]),[records,setRecords]=useState<Attendance[]>([]);
- const [selectedChild,setSelectedChild]=useState(''),[loading,setLoading]=useState(true),[error,setError]=useState('');
+ const [loading,setLoading]=useState(true),[error,setError]=useState('');
  const userName=profile?[profile.first_name,profile.last_name].filter(Boolean).join(' ')||profile.email:'Parent / Guardian';
  const load=useCallback(async()=>{
   if(!supabase||!user||!ctx.schoolId){setChildren([]);setRecords([]);setLoading(false);return;}

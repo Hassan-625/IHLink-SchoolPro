@@ -18,7 +18,7 @@ const day=(n:number)=>['','Monday','Tuesday','Wednesday','Thursday','Friday','Sa
 const date=(value?:string|null)=>value?new Date(value).toLocaleDateString('en-NG',{day:'numeric',month:'short',year:'numeric'}):'—';
 const money=(value?:number)=>new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN',maximumFractionDigits:0}).format(Number(value||0));
 const loanIsReturned=(row:Pick<Row,'returned_at'|'status'>)=>Boolean(row.returned_at)||String(row.status||'').toLowerCase()==='returned';
-const loanIsOverdue=(row:Pick<Row,'due_at'|'returned_at'|'status'>,now=Date.now())=>!loanIsReturned(row)&&Boolean(row.due_at)&&Number.isFinite(Date.parse(row.due_at!))&&Date.parse(row.due_at!)<now;
+const loanIsOverdue=(row:Pick<Row,'due_at'|'returned_at'|'status'>)=>{if(loanIsReturned(row)||!row.due_at)return false;const dueDate=row.due_at.slice(0,10);if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(dueDate)||Number.isNaN(Date.parse(dueDate)))return false;const today=new Date();const todayDate=[today.getFullYear(),String(today.getMonth()+1).padStart(2,'0'),String(today.getDate()).padStart(2,'0')].join('-');return dueDate<todayDate;};
 
 export function SchoolProParentAcademicModules({kind}:{kind:'assignments'|'library'|'timetable'}){
  const {user}=useAuth();const ctx=useSchoolProContext();const {session}=useSchoolSession();

@@ -1,4 +1,5 @@
 import {useEffect,useMemo,useState} from 'react';
+import {useParentPortalSelection} from '@/hooks/useParentPortalSelection';
 import {Home,RefreshCw,Users} from 'lucide-react';
 import {ModulePage} from '@/components/ModulePage';
 import {Card} from '@/components/ui/Card';
@@ -16,7 +17,8 @@ const childName=(c:Child)=>[c.first_name,c.middle_name,c.last_name].filter(Boole
 
 export function SchoolProParentHostel(){
  const {user}=useAuth();const ctx=useSchoolProContext();const {session}=useSchoolSession();
- const [children,setChildren]=useState<Child[]>([]),[allocations,setAllocations]=useState<Allocation[]>([]),[selected,setSelected]=useState(''),[loading,setLoading]=useState(true),[error,setError]=useState('');
+ const [children,setChildren]=useState<Child[]>([]),[allocations,setAllocations]=useState<Allocation[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState('');
+ const [selected,setSelected]=useParentPortalSelection(ctx.schoolId,user?.id);
  async function load(){
   if(!supabase||!user||!ctx.schoolId||!session){setChildren([]);setAllocations([]);setLoading(false);return;}
   setLoading(true);setError('');

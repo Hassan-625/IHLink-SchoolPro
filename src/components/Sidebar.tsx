@@ -205,7 +205,7 @@ export function DashboardLayout({
               <Bell className="w-4 h-4" />
 
             </Link>
-            <div className="relative">
+            <div className="relative ml-auto">
               <button aria-label="Open profile menu" onClick={() => { setProfileOpen((v) => !v); setSearchOpen(false); }} className="flex items-center gap-2.5 pl-3 border-l border-border">
                 <Avatar name={accountDisplayName} size="sm" />
                 <div className="hidden lg:block text-left">
@@ -214,7 +214,7 @@ export function DashboardLayout({
                 </div>
                 <ChevronDown className="w-3.5 h-3.5 text-muted" />
               </button>
-              {profileOpen && <div className="absolute right-0 top-11 z-50 w-56 rounded-xl border border-border bg-white p-2 shadow-xl">
+              {profileOpen && <div className="absolute right-0 top-full z-50 mt-2 w-56 max-w-[calc(100vw-1.5rem)] rounded-xl border border-border bg-white p-2 shadow-xl">
                 <Link to={product==='schoolpro'?'/schoolpro/profile':'/account/profile'} onClick={() => setProfileOpen(false)} className="block rounded-lg px-3 py-2 text-sm font-medium hover:bg-gray-50">My profile</Link>
                 {canSeeAdministration && <Link to="/admin/settings" onClick={() => setProfileOpen(false)} className="block rounded-lg px-3 py-2 text-sm font-medium hover:bg-gray-50">Administration settings</Link>}
                 <button onClick={handleSignOut} className="w-full rounded-lg px-3 py-2 text-left text-sm font-medium text-rose-600 hover:bg-rose-50">Sign out</button>

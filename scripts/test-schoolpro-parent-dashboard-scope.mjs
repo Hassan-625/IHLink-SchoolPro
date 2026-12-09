@@ -5,6 +5,7 @@ const source=readFileSync('src/pages/schoolpro/SchoolProParentDashboard.tsx','ut
 
 assert.match(source,/visibleStudentIds=new Set\(selectedChild\?\[selectedChild\]:students\.map\(child=>child\.id\)\)/,'Dashboard summaries must derive the visible student set from the selected child.');
 assert.match(source,/visibleInvoices=invoices\.filter\(item=>visibleStudentIds\.has\(item\.student_id\)\)/,'Outstanding balance must be limited to the selected child.');
+assert.match(source,/invoiceOutstanding=\(invoice:Pick<Invoice,'amount_due'\|'amount_paid'\|'status'>\)=>\['paid','waived'\]\.includes\(String\(invoice\.status\|\|''\)\.toLowerCase\(\)\)\?0:Math\.max\(0,Number\(invoice\.amount_due\|\|0\)-Number\(invoice\.amount_paid\|\|0\)\)/,'Paid and waived invoices must not inflate parent balances; overpayments must not create negative balances.');
 assert.match(source,/visibleResults=results\.filter\(item=>visibleStudentIds\.has\(item\.student_id\)\)/,'Average score must be limited to the selected child.');
 assert.match(source,/visibleAttendance=attendance\.filter\(item=>visibleStudentIds\.has\(item\.student_id\)\)/,'Attendance rate must be limited to the selected child.');
 assert.match(source,/visibleCalendarEvents=calendarEvents\.filter\(event=>!event\.class_id\|\|visibleClassIds\.has\(event\.class_id\)\)/,'Class-specific calendar events must be limited to the selected child’s class.');

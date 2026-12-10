@@ -107,7 +107,7 @@ begin
   v_result := replace(v_settings.number_template, '{PREFIX}', upper(regexp_replace(v_prefix, '[^A-Za-z0-9]+', '', 'g')));
   v_result := replace(v_result, '{YYYY}', to_char(current_date, 'YYYY'));
   v_result := replace(v_result, '{YY}', to_char(current_date, 'YY'));
-  v_result := replace(v_result, '{SEQ}', lpad(v_sequence::text, v_settings.sequence_width, '0'));
+  v_result := replace(v_result, '{SEQ}', case when length(v_sequence::text) > v_settings.sequence_width then v_sequence::text else lpad(v_sequence::text, v_settings.sequence_width, '0') end);
   return v_result;
 end;
 $function$;

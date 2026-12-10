@@ -171,11 +171,11 @@ export function DashboardLayout({
       {/* Main */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top bar */}
-        <header className="min-h-16 md:h-16 bg-white border-b border-border flex flex-wrap gap-2 items-center justify-between px-3 py-2 sm:px-6 sticky top-0 z-30">
-          <div className="flex min-w-0 items-center gap-2 sm:gap-4">
+        <header className="min-h-16 md:h-16 bg-white border-b border-border flex flex-nowrap gap-2 items-center px-3 py-2 sm:px-6 sticky top-0 z-30">
+          <div className="flex flex-1 min-w-0 items-center gap-2 sm:gap-4">
             <button type="button" aria-label="Open workspace navigation" aria-expanded={mobileOpen} aria-controls="workspace-navigation" onClick={() => { setCollapsed(false); setMobileOpen(v => !v); }} className="md:hidden min-h-11 min-w-11 rounded-lg grid place-items-center hover:bg-gray-100"><Menu className="w-5 h-5" /></button>
-            <div>
-              <div className="flex items-center gap-2 text-xs text-muted">
+            <div className="min-w-0">
+              <div className="flex min-w-0 items-center gap-2 text-xs text-muted overflow-hidden whitespace-nowrap">
                 <Link to={`/${product === 'corporate' ? '' : product}`} className="hover:underline">{theme.name}</Link>
                 {pageBreadcrumb?.map((crumb, i) => (
                   <span key={i} className="flex items-center gap-2">
@@ -184,10 +184,10 @@ export function DashboardLayout({
                   </span>
                 ))}
               </div>
-              <h1 className="text-base sm:text-lg font-bold text-ink break-words">{pageTitle}</h1>
+              <h1 className="max-w-full truncate text-base sm:text-lg font-bold text-ink">{pageTitle}</h1>
             </div>
           </div>
-          <div className="flex min-w-0 flex-wrap items-center justify-end gap-1 sm:gap-3">
+          <div className="ml-auto flex shrink-0 flex-nowrap items-center justify-end gap-1 sm:gap-3">
             {rightActions}
             <div className="relative">
               <button aria-label="Search dashboard" onClick={() => { setSearchOpen((v) => !v); setProfileOpen(false); }} className="p-2 rounded-lg text-muted hover:bg-gray-100 transition-colors">

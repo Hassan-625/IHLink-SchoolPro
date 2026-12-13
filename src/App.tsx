@@ -54,7 +54,7 @@ import { SchoolProExamTimetable } from "@/pages/schoolpro/SchoolProExamTimetable
 import { SchoolProParentCare } from "@/pages/schoolpro/SchoolProParentCare";
 import { SchoolProCareManagement } from "@/pages/schoolpro/SchoolProCareManagement";
 import { SchoolProSicknessReports } from "@/pages/schoolpro/SchoolProSicknessReports";
-import { SchoolProFirstAid } from "@/pages/schoolpro/SchoolProFirstAid";
+import { SchoolProFirstAidRegister } from "@/pages/schoolpro/SchoolProFirstAidRegister";
 import { SchoolProParentBehaviour } from "@/pages/schoolpro/SchoolProParentBehaviour";
 import { SchoolProFamilyBehaviourManagement } from "@/pages/schoolpro/SchoolProFamilyBehaviourManagement";
 import { SchoolProParentAttendance } from "@/pages/schoolpro/SchoolProParentAttendance";
@@ -214,7 +214,7 @@ export default function App(){
   <Route path="/schoolpro/parent-concerns" element={<Guard><SchoolProParentCare view="concerns"/></Guard>}/>
   <Route path="/schoolpro/parent-health" element={<Guard><SchoolProParentCare view="health"/></Guard>}/>
   <Route path="/schoolpro/parent-sickness" element={<Guard><SchoolProSicknessReports/></Guard>}/>
-  <Route path="/schoolpro/first-aid" element={<Guard permission="medical"><SchoolProFirstAid/></Guard>}/>
+  <Route path="/schoolpro/first-aid" element={<Guard permission="medical"><SchoolProFirstAidRegister/></Guard>}/>
   <Route path="/schoolpro/sickness-reports" element={<Guard permission="medical"><SchoolProSicknessReports staff/></Guard>}/>
   <Route path="/schoolpro/parent-care" element={<Navigate to="/schoolpro/parent-concerns" replace/>}/>
   <Route path="/schoolpro/care-management" element={<Guard><SchoolProCareManagement/></Guard>}/>

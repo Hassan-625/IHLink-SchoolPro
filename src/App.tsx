@@ -27,6 +27,7 @@ import {SchoolProTranscript} from "@/pages/schoolpro/SchoolProTranscript";
 import { SchoolProStudents } from "@/pages/schoolpro/SchoolProStudents";
 import { SchoolProResults } from "@/pages/schoolpro/SchoolProResults";
 import { SchoolProFees } from "@/pages/schoolpro/SchoolProFees";
+import { SchoolProImprestExpenses } from "@/pages/schoolpro/SchoolProImprestExpenses";
 import { SchoolProExamFees } from "@/pages/schoolpro/SchoolProExamFees";
 import { SchoolProLevies } from "@/pages/schoolpro/SchoolProLevies";
 import { SchoolProRemedialLearning } from "@/pages/schoolpro/SchoolProRemedialLearning";
@@ -158,6 +159,7 @@ export default function App(){
   <Route path="/schoolpro/results" element={<Guard permission="results"><SchoolProResults/></Guard>}/>
   <Route path="/schoolpro/result-templates" element={<Guard><Suspense fallback={<div className="p-6 text-sm">Loading result templates…</div>}><SchoolProResultTemplates/></Suspense></Guard>}/>
   <Route path="/schoolpro/fees" element={<Guard permission="finance"><SchoolProFees/></Guard>}/>
+  <Route path="/schoolpro/imprest-expenses" element={<Guard permission="finance"><SchoolProImprestExpenses/></Guard>}/>
   <Route path="/schoolpro/examination-fees" element={<Guard permission="finance"><SchoolProExamFees/></Guard>}/>
   <Route path="/schoolpro/levies" element={<Guard permission="finance"><SchoolProLevies/></Guard>}/>
   <Route path="/schoolpro/remedial-learning" element={<Guard permission="classes"><SchoolProRemedialLearning/></Guard>}/>

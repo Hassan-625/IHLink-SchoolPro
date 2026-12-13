@@ -11,7 +11,7 @@ alter table public.schoolpro_finance_user_permissions enable row level security;
 grant select on public.schoolpro_finance_user_permissions to authenticated;
 drop policy if exists "SchoolPro finance user permissions read" on public.schoolpro_finance_user_permissions;
 create policy "SchoolPro finance user permissions read" on public.schoolpro_finance_user_permissions
- for select to authenticated using(private.has_school_access(school_id,array['proprietor','administrator','accountant','bursar']::public.school_member_role[]));
+ for select to authenticated using(user_id=auth.uid() or private.has_school_access(school_id,array['proprietor','administrator','accountant','bursar']::public.school_member_role[]));
 create or replace function public.schoolpro_set_finance_user_permission(p_school uuid,p_user uuid,p_permission text,p_allowed boolean)
 returns void language plpgsql security definer set search_path=''
 as $function$

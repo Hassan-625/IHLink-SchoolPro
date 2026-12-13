@@ -100,7 +100,7 @@ export function SchoolProExamTimetable(){
  }
 
  async function removeDraft(row:ExamRow){
-  if(!supabase||!canManage||row.status!=='draft')return;
+  if(!supabase||!ctx.schoolId||!canManage||row.status!=='draft')return;
   const result=await supabase.from('schoolpro_exam_timetable_entries').delete().eq('id',row.id).eq('school_id',ctx.schoolId);
   if(result.error){setError(customerMessage(result.error.message));return;}
   setNotice('Draft entry deleted.');await load();

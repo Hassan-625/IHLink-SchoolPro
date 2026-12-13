@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const students=readFileSync('src/pages/schoolpro/SchoolProStudents.tsx','utf8');
+const former=readFileSync('src/pages/schoolpro/SchoolProFormerStudents.tsx','utf8');
+assert.match(students,/function confirmReturnStudent/,'returning student flow must have explicit confirmation');
+assert.match(students,/AcademicPeriodSelect kind="session" value=\{returnSession\}/,'returning student must select the target academic session');
+assert.match(students,/New class<select/,'returning student must choose a real class from the school class list');
+assert.match(students,/schoolpro_return_student/,'returning student must use the audited re-enrolment RPC');
+assert.match(students,/original admission number and previous academic history have been retained/,'re-enrolment must communicate retention of admission number and academic history');
+assert.match(former,/transfer_destination,transfer_reason,transferred_out_at/,'former-student query must retrieve transfer details');
+assert.match(former,/Transfer details/,'former-student register must display transfer details');
+assert.match(former,/s\.transfer_destination/,'former-student register must display destination');
+assert.match(former,/s\.transfer_reason/,'former-student register must display transfer reason');
+assert.match(former,/s\.transferred_out_at/,'former-student register must display transfer date');
+console.log('Student Register returning-student and former-student continuity checks passed.');

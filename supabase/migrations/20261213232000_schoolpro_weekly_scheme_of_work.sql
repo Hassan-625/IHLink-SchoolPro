@@ -95,13 +95,23 @@ end;$function$;
 create or replace function public.schoolpro_submit_scheme_of_work(p_id uuid)
 returns void language plpgsql security definer set search_path=''
 as $function$
-declare v_row public.schoolpro_schemes_of_work;
+declare v_row public.schoolpro_schemes_of_work; v_member public.schoolpro_members; v_role text;
 begin
  select * into v_row from public.schoolpro_schemes_of_work where id=p_id for update;
  if v_row.id is null or v_row.created_by<>auth.uid() or v_row.status not in ('draft','changes_requested')
   or auth.uid() is null or not coalesce(private.is_active_account(),false) or not private.schoolpro_operationally_active(v_row.school_id)
   or not exists(select 1 from public.schoolpro_members m where m.school_id=v_row.school_id and m.user_id=auth.uid()) then
   raise exception 'Only your editable Scheme of Work in an active school membership can be submitted.';
+ end if;
+ select * into v_member from public.schoolpro_members where school_id=v_row.school_id and user_id=auth.uid();
+ if v_member.id is null then raise exception 'You are no longer a member of this school.'; end if;
+ v_role:=v_member.role::text;
+ if v_role not in ('proprietor','administrator','super_administrator','head_teacher','headmistress','principal','vice_principal') then
+  if v_role not in ('teacher','class_teacher') then raise exception 'Only assigned teachers can submit a Scheme of Work.'; end if;
+  if not exists(select 1 from public.schoolpro_subject_assignments a where a.school_id=v_row.school_id and a.session=v_row.session and a.class_id=v_row.class_id and a.subject_id=v_row.subject_id and a.teacher_member_id=v_member.id)
+   and not exists(select 1 from public.schoolpro_classes c where c.id=v_row.class_id and c.school_id=v_row.school_id and c.form_teacher_id=v_member.id) then
+   raise exception 'Your class or subject assignment has changed. You can no longer submit this plan.';
+  end if;
  end if;
  if length(trim(v_row.objectives))<3 or length(trim(v_row.teaching_activities))<3 then
   raise exception 'Add learning objectives and teaching activities before submitting.';

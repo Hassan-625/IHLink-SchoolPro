@@ -28,6 +28,7 @@ import { SchoolProStudents } from "@/pages/schoolpro/SchoolProStudents";
 import { SchoolProResults } from "@/pages/schoolpro/SchoolProResults";
 import { SchoolProFees } from "@/pages/schoolpro/SchoolProFees";
 import { SchoolProImprestExpenses } from "@/pages/schoolpro/SchoolProImprestExpenses";
+import { SchoolProSchemeOfWork } from "@/pages/schoolpro/SchoolProSchemeOfWork";
 import { SchoolProExamFees } from "@/pages/schoolpro/SchoolProExamFees";
 import { SchoolProLevies } from "@/pages/schoolpro/SchoolProLevies";
 import { SchoolProRemedialLearning } from "@/pages/schoolpro/SchoolProRemedialLearning";

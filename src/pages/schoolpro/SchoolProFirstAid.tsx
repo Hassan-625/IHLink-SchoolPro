@@ -45,6 +45,7 @@ export function SchoolProFirstAid(){
  useEffect(()=>{if(!current)return;setTreatment(current.first_aid_administered||'');setGuardianContacted(current.guardian_contacted);setGuardianContactedAt(current.guardian_contacted_at?new Date(current.guardian_contacted_at).toISOString().slice(0,16):localDateTime());setGuardianNotes(current.guardian_contact_notes||'');setReferralRequired(current.referral_required);setReferralDestination(current.referral_destination||'');setReferredAt(current.referred_at?new Date(current.referred_at).toISOString().slice(0,16):localDateTime());setFollowUpRequired(current.follow_up_required);setFollowUpAt(current.follow_up_at?current.follow_up_at.slice(0,10):'');setOutcome(current.outcome||'');setStatus(current.status);},[selected,current?.updated_at]);
  async function createIncident(){
   if(!supabase||!ctx.schoolId||!studentId||!description.trim()||busy)return;
+  if(!incidentAt||!Number.isFinite(Date.parse(incidentAt))){setError('Enter a valid incident date and time.');return;}
   setBusy(true);setError('');setMessage('');
   const {data,error:issue}=await supabase.rpc('schoolpro_create_first_aid_incident',{p_school:ctx.schoolId,p_student:studentId,p_incident_at:new Date(incidentAt).toISOString(),p_location:location,p_incident_type:incidentType,p_severity:severity,p_description:description.trim(),p_symptoms:symptoms.trim()});
   setBusy(false);if(issue){setError(customerMessage(issue.message));return;}
@@ -52,6 +53,10 @@ export function SchoolProFirstAid(){
  }
  async function saveCare(){
   if(!supabase||!current||!canManage||busy)return;
+  if(guardianContacted&&(!guardianContactedAt||!Number.isFinite(Date.parse(guardianContactedAt)))){setError('Record a valid guardian contact date and time.');return;}
+  if(referralRequired&&(!referralDestination.trim()||!referredAt||!Number.isFinite(Date.parse(referredAt)))){setError('Enter the referral destination and date/time.');return;}
+  if(followUpRequired&&!followUpAt){setError('Choose a follow-up date.');return;}
+  if(status==='closed'&&outcome.trim().length<3){setError('Enter the outcome before closing the incident.');return;}
   setBusy(true);setError('');setMessage('');
   const {error:issue}=await supabase.rpc('schoolpro_update_first_aid_incident',{p_id:current.id,p_first_aid:treatment,p_guardian_contacted:guardianContacted,p_guardian_contacted_at:guardianContacted?new Date(guardianContactedAt).toISOString():null,p_guardian_contact_notes:guardianNotes,p_referral_required:referralRequired,p_referral_destination:referralDestination,p_referred_at:referralRequired?new Date(referredAt).toISOString():null,p_follow_up_required:followUpRequired,p_follow_up_at:followUpRequired?new Date(followUpAt+'T12:00:00').toISOString():null,p_outcome:outcome,p_status:status});
   setBusy(false);if(issue){setError(customerMessage(issue.message));return;}setMessage('Treatment, guardian contact, referral and follow-up details saved to the First Aid record.');await load();

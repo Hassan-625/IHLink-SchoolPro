@@ -97,3 +97,44 @@ create policy "SchoolPro exam timetable staff delete"
    or private.is_admin(array['super_admin']::public.user_role[])
   )
  );
+
+
+create or replace function private.validate_schoolpro_exam_timetable_entry()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+begin
+ if not exists (
+  select 1 from public.schoolpro_classes c
+  where c.id=new.class_id and c.school_id=new.school_id and c.archived_at is null
+ ) then
+  raise exception 'Select an active class belonging to this school.';
+ end if;
+ if not exists (
+  select 1 from public.schoolpro_subjects s
+  where s.id=new.subject_id and s.school_id=new.school_id
+ ) then
+  raise exception 'Select a subject belonging to this school.';
+ end if;
+ if new.status<>'cancelled' and exists (
+  select 1 from public.schoolpro_exam_timetable_entries e
+  where e.school_id=new.school_id and e.session=new.session
+   and e.exam_date=new.exam_date and e.id<>new.id and e.status<>'cancelled'
+   and (e.class_id=new.class_id or (
+    nullif(btrim(new.venue),'') is not null
+    and lower(btrim(e.venue))=lower(btrim(new.venue))
+   ))
+   and new.start_time<e.end_time and new.end_time>e.start_time
+ ) then
+  raise exception 'This time overlaps another examination for the selected class or venue.';
+ end if;
+ return new;
+end;
+$function$;
+
+drop trigger if exists schoolpro_validate_exam_timetable_entry on public.schoolpro_exam_timetable_entries;
+create trigger schoolpro_validate_exam_timetable_entry
+ before insert or update on public.schoolpro_exam_timetable_entries
+ for each row execute function private.validate_schoolpro_exam_timetable_entry();

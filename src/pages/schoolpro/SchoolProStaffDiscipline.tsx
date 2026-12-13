@@ -43,7 +43,7 @@ export function SchoolProStaffDiscipline(){
   setBusy(true);setMessage('');
   const {error}=await supabase.rpc('schoolpro_create_staff_disciplinary_case',{p_school:ctx.schoolId,p_member:memberId,p_action:action,p_severity:severity,p_summary:summary.trim(),p_details:details.trim()||null,p_effective_at:new Date().toISOString()});
   setBusy(false);
-  if(error){setMessage(error.message.includes('Only the proprietor')?'Suspension and dismissal must be executed by the proprietor or administrator.': 'The disciplinary action could not be recorded. Check your role and the selected staff member.');return;}
+  if(error){setMessage(error.message.includes('Only the proprietor')?'Suspension, dismissal and expulsion must be executed by the proprietor or administrator.': 'The disciplinary action could not be recorded. Check your role and the selected staff member.');return;}
   setSummary('');setDetails('');setMessage('Disciplinary action recorded. Suspension, dismissal or expulsion also updates staff access and ends active appointments.');await load();
  }
  async function respond(id:string,appeal:boolean){

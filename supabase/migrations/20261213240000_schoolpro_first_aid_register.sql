@@ -70,15 +70,15 @@ $function$;
 create policy "SchoolPro first aid records authorised read" on public.schoolpro_first_aid_records
  for select to authenticated using(
   private.schoolpro_first_aid_manager(school_id)
-  or (recorded_by=auth.uid() and coalesce(private.is_active_account(),false) and private.schoolpro_operationally_active(school_id) and private.schoolpro_module_allowed(school_id,'medical'))
-  or exists(select 1 from public.schoolpro_members m where m.id=attended_by and m.school_id=schoolpro_first_aid_records.school_id and m.user_id=auth.uid() and private.schoolpro_module_allowed(schoolpro_first_aid_records.school_id,'medical'))
+  or (recorded_by=auth.uid() and coalesce(private.is_active_account(),false) and private.schoolpro_operationally_active(school_id) and private.schoolpro_module_allowed(school_id,'medical') and exists(select 1 from public.schoolpro_members m where m.school_id=schoolpro_first_aid_records.school_id and m.user_id=auth.uid() and m.status='active'))
+  or exists(select 1 from public.schoolpro_members m where m.id=attended_by and m.school_id=schoolpro_first_aid_records.school_id and m.user_id=auth.uid() and m.status='active' and private.schoolpro_module_allowed(schoolpro_first_aid_records.school_id,'medical'))
  );
 create policy "SchoolPro first aid events authorised read" on public.schoolpro_first_aid_events
  for select to authenticated using(
   private.schoolpro_first_aid_manager(school_id)
-  or exists(select 1 from public.schoolpro_first_aid_records r where r.id=schoolpro_first_aid_events.first_aid_record_id
-   and r.school_id=schoolpro_first_aid_events.school_id and (r.recorded_by=auth.uid()
-    or exists(select 1 from public.schoolpro_members m where m.id=r.attended_by and m.school_id=r.school_id and m.user_id=auth.uid())))
+  or (coalesce(private.is_active_account(),false) and private.schoolpro_operationally_active(school_id) and private.schoolpro_module_allowed(school_id,'medical') and exists(select 1 from public.schoolpro_first_aid_records r where r.id=schoolpro_first_aid_events.first_aid_record_id
+   and r.school_id=schoolpro_first_aid_events.school_id and (r.recorded_by=auth.uid() and exists(select 1 from public.schoolpro_members own where own.school_id=r.school_id and own.user_id=auth.uid() and own.status='active')
+    or exists(select 1 from public.schoolpro_members m where m.id=r.attended_by and m.school_id=r.school_id and m.user_id=auth.uid() and m.status='active'))))
  );
 
 create or replace function private.capture_schoolpro_first_aid_event()

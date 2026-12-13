@@ -156,9 +156,13 @@ as $function$
 declare v_type text;
 begin
  v_type:=case when tg_table_name='schoolpro_imprest_requests' then 'imprest' else 'expense' end;
- insert into public.schoolpro_finance_operation_audit(school_id,entity_type,entity_id,action,actor_id,new_status,details)
- values(new.school_id,v_type,new.id,'created',auth.uid(),new.status,
-  jsonb_build_object('amount',case when v_type='imprest' then new.requested_amount else new.amount end,'category',new.category));
+ if v_type='imprest' then
+  insert into public.schoolpro_finance_operation_audit(school_id,entity_type,entity_id,action,actor_id,new_status,details)
+  values(new.school_id,v_type,new.id,'created',auth.uid(),new.status,jsonb_build_object('amount',new.requested_amount,'category',new.category));
+ else
+  insert into public.schoolpro_finance_operation_audit(school_id,entity_type,entity_id,action,actor_id,new_status,details)
+  values(new.school_id,v_type,new.id,'created',auth.uid(),new.status,jsonb_build_object('amount',new.amount,'category',new.category));
+ end if;
  return new;
 end;
 $function$;
@@ -187,7 +191,7 @@ begin
   raise exception 'You are not authorised to review imprest requests.';
  end if;
  if v_request.status<>'pending' then raise exception 'Only pending imprest requests can be reviewed.'; end if;
- if p_decision not in ('approve','reject') then raise exception 'Choose approve or reject.'; end if;
+ if p_decision is null or p_decision not in ('approve','reject') then raise exception 'Choose approve or reject.'; end if;
  v_amount:=coalesce(p_approved_amount,v_request.requested_amount);
  if p_decision='approve' and (v_amount<=0 or v_amount>v_request.requested_amount) then
   raise exception 'Approved amount must be greater than zero and cannot exceed the requested amount.';
@@ -245,7 +249,7 @@ declare v_request public.schoolpro_imprest_requests; v_expenses numeric(12,2);
 begin
  select * into v_request from public.schoolpro_imprest_requests where id=p_request for update;
  if v_request.id is null then raise exception 'Imprest request not found.'; end if;
- if auth.uid() is null or not private.schoolpro_operationally_active(v_request.school_id)
+ if auth.uid() is null or not coalesce(private.is_active_account(),false) or not private.schoolpro_operationally_active(v_request.school_id)
   or (v_request.requested_by<>auth.uid() and not private.has_school_access(v_request.school_id,array['proprietor','administrator','accountant','bursar']::public.school_member_role[])) then
   raise exception 'You are not authorised to reconcile this imprest.';
  end if;

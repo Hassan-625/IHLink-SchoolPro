@@ -70,9 +70,11 @@ begin
    or not private.has_school_access(p_school,array['proprietor','administrator','accountant','bursar']::public.school_member_role[]) then
    raise exception 'You do not have permission to manage examination fees for this school';
  end if;
- if exists(select 1 from unnest(p_student_ids) x group by x having count(*)>1) then raise exception 'Duplicate candidate selection'; end if;
+ if exists(select 1 from unnest(p_student_ids) as selected(student_id) group by student_id having count(*)>1) then raise exception 'Duplicate candidate selection'; end if;
  if exists(select 1 from unnest(p_student_ids) x(id)
    left join public.schoolpro_students s on s.id=x.id and s.school_id=p_school and s.status='active' and s.class_name=p_candidate_class
+     and (not exists(select 1 from public.schoolpro_enrollment_history h where h.school_id=p_school)
+       or exists(select 1 from public.schoolpro_enrollment_history e where e.school_id=p_school and e.student_id=s.id and e.session=p_session and e.class_name||case when coalesce(e.arm,'')='' then '' else ' '||e.arm end=p_candidate_class))
    where s.id is null) then raise exception 'Every selected candidate must be an active student in the selected class'; end if;
  schedule_name := initcap(replace(p_exam_type,'_',' ')) || ' Examination Fee';
  insert into public.schoolpro_fee_structures(school_id,name,class_name,term,session,amount,due_date,is_active,created_by)

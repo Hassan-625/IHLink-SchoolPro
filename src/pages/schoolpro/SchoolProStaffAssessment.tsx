@@ -40,8 +40,8 @@ export function SchoolProStaffAssessment(){
   if(!supabase||!ctx.schoolId||!workingSession){setLoading(false);return;}
   setLoading(true);setError('');
   const [memberResult,criteriaResult,assessmentResult]=await Promise.all([
-   supabase.from('schoolpro_members').select('id,user_id,role,status,employment_status,position_title,profile:profiles!schoolpro_members_user_id_fkey(first_name,last_name,email)').eq('school_id',ctx.schoolId).eq('status','active').eq('employment_status','active').order('created_at'),
-   supabase.from('schoolpro_staff_assessment_criteria').select('criterion_key,label,description,weight,sort_order').eq('school_id',ctx.schoolId).eq('is_active',true).order('sort_order'),
+   canAssess?supabase.from('schoolpro_members').select('id,user_id,role,status,employment_status,position_title,profile:profiles!schoolpro_members_user_id_fkey(first_name,last_name,email)').eq('school_id',ctx.schoolId).eq('status','active').eq('employment_status','active').order('created_at'):Promise.resolve({data:[],error:null} as any),
+   canAssess?supabase.from('schoolpro_staff_assessment_criteria').select('criterion_key,label,description,weight,sort_order').eq('school_id',ctx.schoolId).eq('is_active',true).order('sort_order'):Promise.resolve({data:[],error:null} as any),
    supabase.from('schoolpro_staff_assessments').select('*').eq('school_id',ctx.schoolId).eq('session',workingSession).order('created_at',{ascending:false})
   ]);
   const issue=memberResult.error||criteriaResult.error||assessmentResult.error;
@@ -49,7 +49,7 @@ export function SchoolProStaffAssessment(){
   setMembers((memberResult.data||[]) as unknown as Member[]);
   setCriteria(criteriaResult.data?.length?(criteriaResult.data as any[]).map(x=>({key:x.criterion_key,label:x.label,description:x.description||'',weight:Number(x.weight),sort_order:x.sort_order})):defaults);
   setAssessments((assessmentResult.data||[]) as Assessment[]);setLoading(false);
- },[ctx.schoolId,workingSession]);
+ },[ctx.schoolId,workingSession,canAssess]);
  useEffect(()=>{setMembers([]);setAssessments([]);setSelectedMember('');setEditingId('');void load();},[load]);
  const memberName=(id:string)=>{const m=members.find(x=>x.id===id);return m?[m.profile?.first_name,m.profile?.last_name].filter(Boolean).join(' ')||m.profile?.email||schoolRoleLabel(m.role):'Staff member';};
  const selected=members.find(m=>m.id===selectedMember);

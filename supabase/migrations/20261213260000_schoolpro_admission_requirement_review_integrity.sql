@@ -1,7 +1,7 @@
 begin;
 
 -- Applicant requirement rows are immutable snapshots. Only the review fields
--- may change after creation; new rows must always begin pending.
+-- may change after creation; new rows must always start pending.
 create or replace function private.schoolpro_stamp_admission_requirement_review()
 returns trigger
 language plpgsql
@@ -10,7 +10,7 @@ set search_path = ''
 as $function$
 begin
   if tg_op = 'INSERT' then
-    if new.status <> 'pending'
+    if new.status is distinct from 'pending'
        or new.reviewed_by is not null
        or new.reviewed_at is not null then
       raise exception 'New admission requirements must start pending and unreviewed';

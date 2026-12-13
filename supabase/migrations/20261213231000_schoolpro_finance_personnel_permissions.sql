@@ -65,7 +65,7 @@ end;$block$;
 -- Ensure all finance read, submit and form-management paths honor personnel grants.
 drop policy if exists "SchoolPro imprest own or finance read" on public.schoolpro_imprest_requests;
 create policy "SchoolPro imprest own or finance read" on public.schoolpro_imprest_requests for select to authenticated
- using(requested_by=auth.uid() or private.schoolpro_finance_user_can(school_id,'view_finance'));
+ using(requested_by=auth.uid() or (private.schoolpro_finance_user_can(school_id,'view_finance') or private.schoolpro_finance_user_can(school_id,'export_reports') or private.schoolpro_finance_user_can(school_id,'submit_imprest') or private.schoolpro_finance_user_can(school_id,'submit_expense')));
 drop policy if exists "SchoolPro finance admins create imprest" on public.schoolpro_imprest_requests;
 create policy "SchoolPro finance admins create imprest" on public.schoolpro_imprest_requests for insert to authenticated
  with check(private.schoolpro_operationally_active(school_id) and requested_by=auth.uid() and status='pending'

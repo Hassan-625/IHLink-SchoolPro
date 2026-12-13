@@ -10,7 +10,7 @@ import {customerMessage} from '@/lib/customerMessage';
 import {schoolSections} from './schoolShared';
 
 type Student={id:string;first_name:string;middle_name:string|null;last_name:string;class_name:string};
-type Incident={id:string;student_id:string;created_by:string;incident_at:string;location:string;incident_type:string;severity:string;description:string;symptoms:string;first_aid_administered:string;guardian_contacted:boolean;guardian_contacted_at:string|null;guardian_contact_notes:string;referral_required:boolean;referral_destination:string;referred_at:string|null;follow_up_required:boolean;follow_up_at:string|null;outcome:string;status:string;created_at:string};
+type Incident={id:string;student_id:string;created_by:string;incident_at:string;location:string;incident_type:string;severity:string;description:string;symptoms:string;first_aid_administered:string;guardian_contacted:boolean;guardian_contacted_at:string|null;guardian_contact_notes:string;referral_required:boolean;referral_destination:string;referred_at:string|null;follow_up_required:boolean;follow_up_at:string|null;outcome:string;status:string;created_at:string;updated_at:string};
 const field='mt-1 w-full min-w-0 rounded-xl border bg-white p-3 text-sm';
 const roles=(v:string)=>v.trim().toLowerCase().replaceAll(' ','_');
 const name=(s?:Student)=>s?[s.first_name,s.middle_name,s.last_name].filter(Boolean).join(' '):'Student';

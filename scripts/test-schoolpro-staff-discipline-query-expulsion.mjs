@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const migration=readFileSync('supabase/migrations/20261213233000_schoolpro_staff_discipline_query_expulsion.sql','utf8');
+const page=readFileSync('src/pages/schoolpro/SchoolProStaffDiscipline.tsx','utf8');
+assert.match(migration,/action_type in \([^;]*'query'[^;]*'expulsion'/s,'database action constraint must include query and expulsion');
+assert.match(migration,/p_action not in \([^;]*'query'[^;]*'expulsion'/s,'creation RPC must validate query and expulsion');
+assert.match(migration,/p_action in \('suspension','dismissal','expulsion'\)/,'suspension, dismissal and expulsion must be proprietor-only');
+assert.match(migration,/p_action in \('dismissal','expulsion'\)[\s\S]*employment_status='dismissed'/,'expulsion must execute the audited terminal employment transition');
+assert.match(page,/\['verbal_warning','query','written_warning','final_warning','investigation','performance_plan','suspension','dismissal','expulsion'\]/,'HR UI must offer query and expulsion actions');
+assert.match(page,/Submit appeal/,'staff must retain the response and appeal workflow');
+console.log('Staff disciplinary query and expulsion contracts passed.');

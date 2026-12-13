@@ -20,6 +20,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
+      - run: npm run test:schoolpro-staff-discipline
       - run: npm run test:schoolpro-initial-login-expiry
       - run: node scripts/test-schoolpro-class-teacher-allocation-visibility.mjs
       - run: node scripts/test-schoolpro-class-scoped-subject-catalogue.mjs

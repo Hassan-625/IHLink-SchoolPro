@@ -21,13 +21,13 @@ export function SchoolProExamFees(){
  const [busy,setBusy]=useState(false),[message,setMessage]=useState<{error:boolean;text:string}|null>(null);
  const load=useCallback(async()=>{
   if(!supabase||!schoolId)return;
-  const [s,e,c]=await Promise.all([
-   supabase.from('schoolpro_students').select('id,first_name,last_name,admission_number,class_name').eq('school_id',schoolId).eq('status','active').order('class_name').order('last_name'),
-   supabase.from('schoolpro_exam_fee_schedules').select('id,exam_type,session,candidate_class,amount,due_date,created_at').eq('school_id',schoolId).order('created_at',{ascending:false}),
-   supabase.from('schoolpro_exam_candidates').select('id,registration_number,status,invoice_id,student_id,schedule_id').eq('school_id',schoolId)
+  const db=supabase as any;const [s,e,c]=await Promise.all([
+   db.from('schoolpro_students').select('id,first_name,last_name,admission_number,class_name').eq('school_id',schoolId).eq('status','active').order('class_name').order('last_name'),
+   db.from('schoolpro_exam_fee_schedules').select('id,exam_type,session,candidate_class,amount,due_date,created_at').eq('school_id',schoolId).order('created_at',{ascending:false}),
+   db.from('schoolpro_exam_candidates').select('id,registration_number,status,invoice_id,student_id,schedule_id').eq('school_id',schoolId)
   ]);
   const error=s.error||e.error||c.error;if(error)setMessage({error:true,text:customerMessage(error.message)});
-  setStudents((s.data||[]) as Student[]);setSchedules(((e.data||[]) as any[]).map(x=>({...x,amount:Number(x.amount)})));const candidateRows=(c.data||[]) as any[];const invoiceIds=candidateRows.map(x=>x.invoice_id);const invoiceResult=invoiceIds.length?await supabase.from('schoolpro_invoices').select('id,status,amount_due,amount_paid').in('id',invoiceIds):{data:[],error:null};if(invoiceResult.error)setMessage({error:true,text:customerMessage(invoiceResult.error.message)});const invoiceMap=new Map((invoiceResult.data||[]).map((x:any)=>[x.id,x]));setCandidates(candidateRows.map(x=>{const i=invoiceMap.get(x.invoice_id) as any;return {...x,invoice_status:i?.status||'unknown',amount_due:Number(i?.amount_due||0),amount_paid:Number(i?.amount_paid||0)}}));
+  setStudents((s.data||[]) as Student[]);setSchedules(((e.data||[]) as any[]).map(x=>({...x,amount:Number(x.amount)})));const candidateRows=(c.data||[]) as any[];const invoiceIds=candidateRows.map(x=>x.invoice_id);const invoiceResult=invoiceIds.length?await db.from('schoolpro_invoices').select('id,status,amount_due,amount_paid').in('id',invoiceIds):{data:[],error:null};if(invoiceResult.error)setMessage({error:true,text:customerMessage(invoiceResult.error.message)});const invoiceMap=new Map((invoiceResult.data||[]).map((x:any)=>[x.id,x]));setCandidates(candidateRows.map(x=>{const i=invoiceMap.get(x.invoice_id) as any;return {...x,invoice_status:i?.status||'unknown',amount_due:Number(i?.amount_due||0),amount_paid:Number(i?.amount_paid||0)}}));
  },[schoolId]);
  useEffect(()=>{void load()},[load]);
  const classes=useMemo(()=>[...new Set(students.map(s=>s.class_name).filter(Boolean))].sort(),[students]);

@@ -55,7 +55,7 @@ export function SchoolProSchemeOfWork(){
   }catch(e){setError(customerMessage(e instanceof Error?e.message:'The Scheme of Work could not be saved.'));return null;}finally{setBusy(false);}
  }
  async function submit(){
-  const id=form.id||await saveDraft();if(!id||!supabase)return;
+  const id=await saveDraft();if(!id||!supabase)return;
   setBusy(true);setError('');const {error:issue}=await supabase.rpc('schoolpro_submit_scheme_of_work',{p_id:id});setBusy(false);
   if(issue){setError(customerMessage(issue.message));return;}setMessage('Scheme of Work submitted to the school for review.');setForm(blank(workingSession));await reload();
  }

@@ -57,9 +57,10 @@ export function SchoolProImprestExpenses(){
  const [accessMember,setAccessMember]=useState('');
  const [accessBusy,setAccessBusy]=useState(false);
  const [myFinancePermissions,setMyFinancePermissions]=useState<string[]>([]);
- const canManage=profile?.role==='super_admin'||['proprietor','administrator','accountant','bursar','super_administrator','super_admin'].includes(role)||myFinancePermissions.some(p=>financeAccessOptions.some(([key])=>key===p));
+ const canDefaultFinance=profile?.role==='super_admin'||['proprietor','administrator','accountant','bursar','super_administrator','super_admin'].includes(role);
+ const canManage=canDefaultFinance||myFinancePermissions.some(p=>financeAccessOptions.some(([key])=>key===p));
  const canConfigureForms=canManageAccess||myFinancePermissions.includes('configure_forms');
- const canExport=canManage||myFinancePermissions.includes('export_reports');
+ const canExport=canDefaultFinance||myFinancePermissions.includes('export_reports');
 
  const load=useCallback(async()=>{
   if(!supabase||!ctx.schoolId||!session){setImprests([]);setExpenses([]);setLoading(false);return;}
@@ -79,7 +80,7 @@ export function SchoolProImprestExpenses(){
   setConfigs(Object.fromEntries((configResult.data||[]).map((row:any)=>[row.form_kind,{form_kind:row.form_kind,title:row.title,instructions:row.instructions,fields:Array.isArray(row.fields)?row.fields:[]}])));
   setFinanceMembers((membersResult.data||[]) as any[]);setFinanceGrants(Object.fromEntries((grantsResult.data||[]).map((g:any)=>[`${g.user_id}:${g.permission}`,g.allowed])));setMyFinancePermissions((myGrantsResult.data||[]).filter((g:any)=>g.allowed).map((g:any)=>g.permission));
   setLoading(false);
- },[ctx.schoolId,session]);
+ },[ctx.schoolId,session,user?.id,canManageAccess]);
 
  useEffect(()=>{void load();},[load]);
 
@@ -121,7 +122,7 @@ export function SchoolProImprestExpenses(){
   }catch(e){setError(customerMessage(e instanceof Error?e.message:'Could not create Excel workbook.'));}finally{setExporting(false);}
  }
  async function submitRequest(){
-  if(!supabase||!user||!ctx.schoolId||!session||!(canManage||myFinancePermissions.includes('submit_imprest')))return;
+  if(!supabase||!user||!ctx.schoolId||!session||!(canDefaultFinance||myFinancePermissions.includes('submit_imprest')))return;
   const fields=configs.imprest?.fields||[];if(fields.some(f=>f.required&&(f.type==='checkbox'?!Boolean(customValues['imprest:'+f.key]):!String(customValues['imprest:'+f.key]??'').trim()))){setError('Complete all required custom imprest fields.');return;}
   const extra=Object.fromEntries(fields.map(f=>[f.key,customValues['imprest:'+f.key]??'']));
   const amount=Number(requestAmount);
@@ -134,7 +135,7 @@ export function SchoolProImprestExpenses(){
  }
 
  async function submitExpense(){
-  if(!supabase||!user||!ctx.schoolId||!session||!(canManage||myFinancePermissions.includes('submit_expense')))return;
+  if(!supabase||!user||!ctx.schoolId||!session||!(canDefaultFinance||myFinancePermissions.includes('submit_expense')))return;
   const fields=configs.expense?.fields||[];if(fields.some(f=>f.required&&(f.type==='checkbox'?!Boolean(customValues['expense:'+f.key]):!String(customValues['expense:'+f.key]??'').trim()))){setError('Complete all required custom expense fields.');return;}
   const extra=Object.fromEntries(fields.map(f=>[f.key,customValues['expense:'+f.key]??'']));
   const amount=Number(expenseAmount);
@@ -147,7 +148,7 @@ export function SchoolProImprestExpenses(){
  }
 
  async function reviewRequest(row:ImprestRow,decision:'approve'|'reject'){
-  if(!supabase||!canManage)return;
+  if(!supabase||!(canDefaultFinance||myFinancePermissions.includes('approve_imprest')))return;
   setError('');setNotice('');
   const result=await supabase.rpc('schoolpro_review_imprest_request',{p_request:row.id,p_decision:decision,p_approved_amount:decision==='approve'?Number(row.requested_amount):null,p_note:reviewNotes[row.id]||null});
   if(result.error){setError(customerMessage(result.error.message));return;}
@@ -155,7 +156,7 @@ export function SchoolProImprestExpenses(){
  }
 
  async function disburse(row:ImprestRow){
-  if(!supabase||!canManage||!row.approved_amount)return;
+  if(!supabase||!(canDefaultFinance||myFinancePermissions.includes('disburse_imprest'))||!row.approved_amount)return;
   setError('');setNotice('');
   const result=await supabase.rpc('schoolpro_disburse_imprest',{p_request:row.id,p_disbursed_amount:Number(row.approved_amount)});
   if(result.error){setError(customerMessage(result.error.message));return;}
@@ -163,7 +164,7 @@ export function SchoolProImprestExpenses(){
  }
 
  async function reconcile(row:ImprestRow){
-  if(!supabase)return;
+  if(!supabase||!(canDefaultFinance||myFinancePermissions.includes('reconcile_imprest')))return;
   const returned=Number(returnedAmounts[row.id]||0);
   setError('');setNotice('');
   const result=await supabase.rpc('schoolpro_reconcile_imprest',{p_request:row.id,p_returned_amount:returned,p_note:reviewNotes[row.id]||null});
@@ -172,7 +173,7 @@ export function SchoolProImprestExpenses(){
  }
 
  async function reviewExpense(row:ExpenseRow,decision:'approve'|'reject'){
-  if(!supabase||!canManage)return;
+  if(!supabase||!(canDefaultFinance||myFinancePermissions.includes('review_expense')))return;
   setError('');setNotice('');
   const result=await supabase.rpc('schoolpro_review_expense_entry',{p_expense:row.id,p_decision:decision,p_note:reviewNotes[row.id]||null});
   if(result.error){setError(customerMessage(result.error.message));return;}
@@ -225,8 +226,8 @@ export function SchoolProImprestExpenses(){
      <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><h3 className="font-semibold">{row.purpose}</h3><p className="mt-1 text-xs text-muted">{row.category.replaceAll('_',' ')} · Requested {dateLabel(row.required_by)} · Ref {row.id.slice(0,8).toUpperCase()}</p></div>{status(row.status.replaceAll('_',' '),row.status==='rejected'?'rose':row.status==='reconciled'?'emerald':row.status==='pending'?'amber':'gray')}</div>
      <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2 xl:grid-cols-4"><p><b>Requested:</b> {money(row.requested_amount)}</p><p><b>Approved:</b> {money(row.approved_amount)}</p><p><b>Disbursed:</b> {money(row.disbursed_amount)}</p><p><b>Approved expenses:</b> {money(spent)}</p></div>
      {row.review_note&&<p className="mt-2 text-xs text-muted"><b>Finance review:</b> {row.review_note}</p>}
-     {row.status==='disbursed'&&<div className="mt-3 rounded-lg bg-slate-50 p-3"><p className="text-sm"><b>Balance to account for:</b> {money(remaining)} · <b>Returned so far:</b> {money(row.returned_amount)}</p><div className="mt-2 flex flex-wrap items-end gap-2"><label className="text-xs font-semibold">Returned amount (₦)<input type="number" min="0" step="0.01" className="mt-1 block w-44 rounded-lg border p-2 text-sm" value={returnedAmounts[row.id]??String(row.returned_amount||0)} onChange={e=>setReturnedAmounts(x=>({...x,[row.id]:e.target.value}))}/></label><Button size="sm" onClick={()=>void reconcile(row)}>Reconcile</Button></div></div>}
-     {canManage&&<div className="mt-3 flex flex-wrap items-center gap-2">{row.status==='pending'&&<><Button size="sm" onClick={()=>void reviewRequest(row,'approve')}>Approve full request</Button><Button size="sm" variant="danger" onClick={()=>void reviewRequest(row,'reject')}>Reject</Button></>}{row.status==='approved'&&<Button size="sm" onClick={()=>void disburse(row)}>Record disbursement</Button>}{row.status==='pending'&&<input className="min-w-0 flex-1 rounded-lg border p-2 text-xs" placeholder="Optional review note" value={reviewNotes[row.id]||''} onChange={e=>setReviewNotes(x=>({...x,[row.id]:e.target.value}))}/>}</div>}
+     {row.status==='disbursed'&&(canDefaultFinance||myFinancePermissions.includes('reconcile_imprest'))&&<div className="mt-3 rounded-lg bg-slate-50 p-3"><p className="text-sm"><b>Balance to account for:</b> {money(remaining)} · <b>Returned so far:</b> {money(row.returned_amount)}</p><div className="mt-2 flex flex-wrap items-end gap-2"><label className="text-xs font-semibold">Returned amount (₦)<input type="number" min="0" step="0.01" className="mt-1 block w-44 rounded-lg border p-2 text-sm" value={returnedAmounts[row.id]??String(row.returned_amount||0)} onChange={e=>setReturnedAmounts(x=>({...x,[row.id]:e.target.value}))}/></label><Button size="sm" onClick={()=>void reconcile(row)}>Reconcile</Button></div></div>}
+     {(canDefaultFinance||myFinancePermissions.includes('approve_imprest')||canDefaultFinance||myFinancePermissions.includes('disburse_imprest'))&&<div className="mt-3 flex flex-wrap items-center gap-2">{row.status==='pending'&&(canDefaultFinance||myFinancePermissions.includes('approve_imprest'))&&<><Button size="sm" onClick={()=>void reviewRequest(row,'approve')}>Approve full request</Button><Button size="sm" variant="danger" onClick={()=>void reviewRequest(row,'reject')}>Reject</Button><input className="min-w-0 flex-1 rounded-lg border p-2 text-xs" placeholder="Optional review note" value={reviewNotes[row.id]||''} onChange={e=>setReviewNotes(x=>({...x,[row.id]:e.target.value}))}/></>}{row.status==='approved'&&(canDefaultFinance||myFinancePermissions.includes('disburse_imprest'))&&<Button size="sm" onClick={()=>void disburse(row)}>Record disbursement</Button>}</div>}
     </div>;
    })}{!imprests.length&&<p className="py-8 text-center text-sm text-muted">{loading?'Loading imprest requests…':'No imprest requests recorded for this session.'}</p>}</div>
   </Card>
@@ -237,7 +238,7 @@ export function SchoolProImprestExpenses(){
     <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><h3 className="font-semibold">{row.description}</h3><p className="mt-1 text-xs text-muted">{row.category.replaceAll('_',' ')} · {dateLabel(row.expense_date)}{row.payee?' · '+row.payee:''}</p></div><div className="text-right"><p className="font-semibold tabular-nums">{money(row.amount)}</p>{status(row.status,row.status==='approved'?'emerald':row.status==='rejected'?'rose':'amber')}</div></div>
     <div className="mt-2 flex flex-wrap gap-3 text-xs text-muted"><span>{row.imprest?.purpose?'Imprest: '+row.imprest.purpose:'Direct expense'}</span>{row.receipt_reference&&<span>Receipt / voucher: {row.receipt_reference}</span>}</div>
     {row.review_note&&<p className="mt-2 text-xs text-muted"><b>Review note:</b> {row.review_note}</p>}
-    {canManage&&row.status==='submitted'&&<div className="mt-3 flex flex-wrap gap-2"><Button size="sm" onClick={()=>void reviewExpense(row,'approve')}>Approve expense</Button><Button size="sm" variant="danger" onClick={()=>void reviewExpense(row,'reject')}>Reject</Button><input className="min-w-0 flex-1 rounded-lg border p-2 text-xs" placeholder="Optional review note" value={reviewNotes[row.id]||''} onChange={e=>setReviewNotes(x=>({...x,[row.id]:e.target.value}))}/></div>}
+    {(canDefaultFinance||myFinancePermissions.includes('review_expense'))&&row.status==='submitted'&&<div className="mt-3 flex flex-wrap gap-2"><Button size="sm" onClick={()=>void reviewExpense(row,'approve')}>Approve expense</Button><Button size="sm" variant="danger" onClick={()=>void reviewExpense(row,'reject')}>Reject</Button><input className="min-w-0 flex-1 rounded-lg border p-2 text-xs" placeholder="Optional review note" value={reviewNotes[row.id]||''} onChange={e=>setReviewNotes(x=>({...x,[row.id]:e.target.value}))}/></div>}
    </div>)}
    {!expenses.length&&<p className="py-8 text-center text-sm text-muted">{loading?'Loading expenses…':'No expenses recorded for this session.'}</p>}</div>
   </Card>

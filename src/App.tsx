@@ -36,6 +36,7 @@ import { SchoolProReportCard } from "@/pages/schoolpro/SchoolProReportCard";
 import { SchoolProClassResultsPrint } from "@/pages/schoolpro/SchoolProClassResultsPrint";
 import { SchoolProStaff } from "@/pages/schoolpro/SchoolProStaff";
 import { SchoolProStaffDiscipline } from "@/pages/schoolpro/SchoolProStaffDiscipline";
+import { SchoolProStaffAssessment } from "@/pages/schoolpro/SchoolProStaffAssessment";
 import { SchoolProDiscipline } from "@/pages/schoolpro/SchoolProDiscipline";
 import { SchoolProLeave } from "@/pages/schoolpro/SchoolProLeave";
 import { SchoolProGames } from "@/pages/schoolpro/SchoolProGames";
@@ -172,6 +173,7 @@ export default function App(){
   <Route path="/schoolpro/invoices/:invoiceId" element={<Guard permission="finance"><SchoolProInvoice/></Guard>}/>
   <Route path="/schoolpro/staff" element={<Guard permission="staff"><SchoolProStaff/></Guard>}/>
   <Route path="/schoolpro/staff-discipline" element={<Guard permission="dashboard"><SchoolProStaffDiscipline/></Guard>}/>
+  <Route path="/schoolpro/staff-assessment" element={<Guard permission="staff"><SchoolProStaffAssessment/></Guard>}/>
   <Route path="/schoolpro/discipline" element={<Guard permission="discipline"><SchoolProDiscipline/></Guard>}/>
   <Route path="/schoolpro/leave" element={<Guard permission="dashboard"><SchoolProLeave/></Guard>}/>
   <Route path="/schoolpro/games" element={<Guard permission="games"><SchoolProGames/></Guard>}/>

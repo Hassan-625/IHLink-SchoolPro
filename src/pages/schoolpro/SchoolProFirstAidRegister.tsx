@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useMemo,useState} from 'react';
-import {BriefcaseMedical,RefreshCw,ClipboardList,CheckCircle2} from 'lucide-react';
+import {RefreshCw,ClipboardList,CheckCircle2} from 'lucide-react';
 import {ModulePage} from '@/components/ModulePage';
 import {Card} from '@/components/ui/Card';
 import {Button} from '@/components/ui/Button';
@@ -73,7 +73,7 @@ export function SchoolProFirstAidRegister(){
   {error&&<p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
   {message&&<p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">{message}</p>}
   <div className="flex justify-end"><Button size="sm" variant="secondary" disabled={loading} onClick={()=>void load()} leftIcon={<RefreshCw className="h-4 w-4"/>}>Refresh register</Button></div>
-  {canManage&&<Card><div className="flex items-center gap-2"><BriefcaseMedical className="h-5 w-5"/><h2 className="text-lg font-bold">Record first aid incident</h2></div><p className="mt-1 text-xs text-muted">Clinical details are visible only to authorised clinic staff, school leadership, the recording staff member and the assigned first aider.</p>
+  {canManage&&<Card><div className="flex items-center gap-2"><ClipboardList className="h-5 w-5"/><h2 className="text-lg font-bold">Record first aid incident</h2></div><p className="mt-1 text-xs text-muted">Clinical details are visible only to authorised clinic staff, school leadership, the recording staff member and the assigned first aider.</p>
    <div className="mt-4 grid gap-3 sm:grid-cols-2">
     <label className="text-sm font-semibold">Person type<select className={input} value={form.personType} onChange={e=>setForm(x=>({...x,personType:e.target.value as 'student'|'staff',studentId:'',memberId:'',guardianContacted:false,guardianNote:''}))}><option value="student">Student</option><option value="staff">Staff member</option></select></label>
     {form.personType==='student'?<label className="text-sm font-semibold">Student<select className={input} value={form.studentId} onChange={e=>setForm(x=>({...x,studentId:e.target.value}))}><option value="">Select student</option>{students.map(s=><option key={s.id} value={s.id}>{s.first_name} {s.last_name} · {s.class_name||s.admission_number||'Student'}</option>)}</select></label>:<label className="text-sm font-semibold">Staff member<select className={input} value={form.memberId} onChange={e=>setForm(x=>({...x,memberId:e.target.value}))}><option value="">Select staff member</option>{members.map(m=><option key={m.id} value={m.id}>{[m.profile?.first_name,m.profile?.last_name].filter(Boolean).join(' ')||m.profile?.email||m.role}</option>)}</select></label>}

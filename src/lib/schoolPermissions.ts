@@ -3,7 +3,7 @@ const modules:Record<string,string>={
   'student-dashboard':'dashboard','parent-dashboard':'dashboard','students':'students',
   'former-students':'results','transcript':'results','results':'results','result-templates':'results','report-card':'results','broadsheet':'reports','academic-analytics':'reports',
   'class-results-print':'reports','reports':'reports','fees':'finance','payments':'finance',
-  'receipts':'finance','invoices':'finance','invoice-design':'finance','subscription':'finance',
+  'receipts':'finance','invoices':'finance','invoice-design':'finance','subscription':'finance','imprest-expenses':'finance',
   'classes':'classes','subjects':'subjects','attendance':'attendance','timetable':'timetable','exam-timetable':'results',
   'assignments':'assignments','admissions':'admissions','admission-operations':'admissions','question-bank':'cbt','cbt':'cbt',
   'library':'library','staff':'staff','parents':'parents','transport':'transport','hostel':'hostel',

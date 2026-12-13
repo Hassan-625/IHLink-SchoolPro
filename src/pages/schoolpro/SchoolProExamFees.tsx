@@ -6,12 +6,11 @@ import {useAuth} from '@/context/AuthContext';
 import {useSchoolProContext} from '@/hooks/useSchoolProContext';
 import {supabase} from '@/lib/supabase';
 import {schoolSections} from './schoolShared';
-import {AcademicPeriodSelect} from '@/components/AcademicPeriodSelect';
 import {customerMessage} from '@/lib/customerMessage';
 
 type Student={id:string;first_name:string;last_name:string;admission_number:string;class_name:string};
 type Schedule={id:string;exam_type:string;session:string;candidate_class:string;amount:number;due_date:string|null;created_at:string};
-type Candidate={id:string;registration_number:string|null;status:string;invoice_id:string;student_id:string;schedule_id:string};
+type Candidate={id:string;registration_number:string|null;status:string;invoice_id:string;student_id:string;schedule_id:string;invoice_status:string;amount_due:number;amount_paid:number};
 const examTypes=[['common_entrance','Common Entrance'],['jssce','JSSCE'],['waec','WAEC'],['neco','NECO'],['gce','GCE'],['nabteb','NABTEB']];
 const money=(n:number)=>new Intl.NumberFormat('en-NG',{style:'currency',currency:'NGN',maximumFractionDigits:0}).format(n);
 const field='w-full rounded-lg border border-border bg-white p-2.5 text-sm';
@@ -28,7 +27,7 @@ export function SchoolProExamFees(){
    supabase.from('schoolpro_exam_candidates').select('id,registration_number,status,invoice_id,student_id,schedule_id').eq('school_id',schoolId)
   ]);
   const error=s.error||e.error||c.error;if(error)setMessage({error:true,text:customerMessage(error.message)});
-  setStudents((s.data||[]) as Student[]);setSchedules(((e.data||[]) as any[]).map(x=>({...x,amount:Number(x.amount)})));setCandidates((c.data||[]) as Candidate[]);
+  setStudents((s.data||[]) as Student[]);setSchedules(((e.data||[]) as any[]).map(x=>({...x,amount:Number(x.amount)})));const candidateRows=(c.data||[]) as any[];const invoiceIds=candidateRows.map(x=>x.invoice_id);const invoiceResult=invoiceIds.length?await supabase.from('schoolpro_invoices').select('id,status,amount_due,amount_paid').in('id',invoiceIds):{data:[],error:null};if(invoiceResult.error)setMessage({error:true,text:customerMessage(invoiceResult.error.message)});const invoiceMap=new Map((invoiceResult.data||[]).map((x:any)=>[x.id,x]));setCandidates(candidateRows.map(x=>{const i=invoiceMap.get(x.invoice_id) as any;return {...x,invoice_status:i?.status||'unknown',amount_due:Number(i?.amount_due||0),amount_paid:Number(i?.amount_paid||0)}}));
  },[schoolId]);
  useEffect(()=>{void load()},[load]);
  const classes=useMemo(()=>[...new Set(students.map(s=>s.class_name).filter(Boolean))].sort(),[students]);
@@ -44,7 +43,7 @@ export function SchoolProExamFees(){
   setSelected([]);setAmount('');setDueDate('');await load();
  }
  const name=profile?[profile.first_name,profile.last_name].filter(Boolean).join(' '):'School User';
- return <ModulePage product="schoolpro" sections={schoolSections} title="Examination Fees & Candidates" description="Configure external examination charges, register eligible candidates and issue parent-visible invoices." userName={name||'School User'} userRole="School Finance" metrics={[{label:'Schedules',value:String(schedules.length)},{label:'Candidates',value:String(candidates.filter(c=>c.status==='registered').length)},{label:'Open candidate invoices',value:String(candidates.length)}]}>
+ return <ModulePage product="schoolpro" sections={schoolSections} title="Examination Fees & Candidates" description="Configure external examination charges, register eligible candidates and issue parent-visible invoices." userName={name||'School User'} userRole="School Finance" metrics={[{label:'Schedules',value:String(schedules.length)},{label:'Registered candidates',value:String(candidates.filter(c=>c.status==='registered').length)},{label:'Paid invoices',value:String(candidates.filter(c=>c.invoice_status==='paid').length)},{label:'Outstanding invoices',value:String(candidates.filter(c=>['unpaid','part_paid'].includes(c.invoice_status)).length)}]}>
  {message&&<div className={`rounded-xl border p-3 text-sm ${message.error?'border-rose-200 bg-rose-50 text-rose-700':'border-emerald-200 bg-emerald-50 text-emerald-700'}`}>{message.text}</div>}
  {!schoolId?<Card><p className="text-sm text-muted">Select a school workspace to manage examination fees.</p></Card>:<>
  <Card><h3 className="font-bold">Create examination schedule and register candidates</h3><p className="mt-1 text-sm text-muted">Each selected candidate receives an examination invoice in the existing SchoolPro finance ledger. Candidate selection is restricted to active students in the chosen class.</p>
@@ -60,7 +59,7 @@ export function SchoolProExamFees(){
  <div className="mt-4 flex flex-wrap items-center justify-between gap-3"><span className="text-sm">{selected.length} selected · {money(Number(amount||0)*selected.length)} total</span><Button onClick={()=>void create()} disabled={busy||!selected.length}>{busy?'Creating…':'Create schedule & invoices'}</Button></div>
  </Card>
  <Card><div className="flex items-center justify-between gap-3"><div><h3 className="font-bold">Examination schedules</h3><p className="text-sm text-muted">Schedules and candidate counts for this school.</p></div><Button size="sm" variant="secondary" onClick={()=>void load()}>Refresh</Button></div>
- <div className="mt-4 space-y-3">{schedules.map(s=>{const rows=candidates.filter(c=>c.schedule_id===s.id);return <div key={s.id} className="rounded-xl border p-3"><div className="flex flex-wrap items-start justify-between gap-2"><div><b>{examTypes.find(([v])=>v===s.exam_type)?.[1]||s.exam_type}</b><p className="text-sm text-muted">{s.session} · {s.candidate_class} · Due {s.due_date||'Not set'}</p></div><b>{money(s.amount)} per candidate</b></div><p className="mt-2 text-sm">{rows.length} registered candidate(s) · {rows.length} invoice(s) issued</p></div>})}{!schedules.length&&<p className="text-sm text-muted">No examination schedules created yet.</p>}</div>
+ <div className="mt-4 space-y-3">{schedules.map(s=>{const rows=candidates.filter(c=>c.schedule_id===s.id);return <div key={s.id} className="rounded-xl border p-3"><div className="flex flex-wrap items-start justify-between gap-2"><div><b>{examTypes.find(([v])=>v===s.exam_type)?.[1]||s.exam_type}</b><p className="text-sm text-muted">{s.session} · {s.candidate_class} · Due {s.due_date||'Not set'}</p></div><b>{money(s.amount)} per candidate</b></div><p className="mt-2 text-sm">{rows.length} candidate(s) · {rows.filter(c=>c.invoice_status==='paid').length} paid · {rows.filter(c=>['unpaid','part_paid'].includes(c.invoice_status)).length} outstanding</p>{rows.length>0&&<div className="mt-2 space-y-1">{rows.map(c=>{const student=students.find(s=>s.id===c.student_id);return <div key={c.id} className="flex flex-wrap justify-between gap-2 text-xs text-muted"><span>{student?student.last_name+' '+student.first_name:'Candidate'}{c.registration_number?' · '+c.registration_number:''}</span><span>{c.invoice_status.replaceAll('_',' ')} · {money(Math.max(0,c.amount_due-c.amount_paid))} balance</span></div>})}</div>}</div>})}{!schedules.length&&<p className="text-sm text-muted">No examination schedules created yet.</p>}</div>
  </Card>
  </>}
  </ModulePage>;

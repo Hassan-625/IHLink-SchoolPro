@@ -45,6 +45,7 @@ import { SchoolProParentDashboard } from "@/pages/schoolpro/SchoolProParentDashb
 import { SchoolProParentAcademicModules } from "@/pages/schoolpro/SchoolProParentAcademicModules";
 import { SchoolProParentCare } from "@/pages/schoolpro/SchoolProParentCare";
 import { SchoolProCareManagement } from "@/pages/schoolpro/SchoolProCareManagement";
+import { SchoolProSicknessReports } from "@/pages/schoolpro/SchoolProSicknessReports";
 import { SchoolProParentBehaviour } from "@/pages/schoolpro/SchoolProParentBehaviour";
 import { SchoolProFamilyBehaviourManagement } from "@/pages/schoolpro/SchoolProFamilyBehaviourManagement";
 import { SchoolProParentAttendance } from "@/pages/schoolpro/SchoolProParentAttendance";
@@ -112,7 +113,7 @@ const Guard=({children,permission}:{children:ReactNode;permission?:string})=>{
  // The dashboard is the landing page for a verified student/guardian identity.
  // Their school role is resolved from the authenticated user's linked student or
  // active guardian record; staff-only module permission RPCs must not block it.
- const verifiedFamilyDashboard=Boolean(ctx.schoolId&&((pathname==='/schoolpro/student-dashboard'&&ctx.role==='student')||(pathname==='/schoolpro/parent-dashboard'&&ctx.role==='parent')||(pathname==='/schoolpro/parent-attendance'&&ctx.role==='parent')||(['assignments','library','timetable'].some(kind=>pathname==='/schoolpro/parent-'+kind)&&ctx.role==='parent')||(['parent-care','parent-concerns','parent-health'].some(route=>pathname===`/schoolpro/${route}`)&&ctx.role==='parent')||(pathname==='/schoolpro/parent-transport'&&ctx.role==='parent')||(['parent-announcements','parent-calendar','parent-activities','parent-documents','parent-payment-history','parent-behaviour','parent-meetings','parent-absence','parent-consents','parent-hostel'].some(route=>pathname===`/schoolpro/${route}`)&&ctx.role==='parent')));
+ const verifiedFamilyDashboard=Boolean(ctx.schoolId&&((pathname==='/schoolpro/student-dashboard'&&ctx.role==='student')||(pathname==='/schoolpro/parent-dashboard'&&ctx.role==='parent')||(pathname==='/schoolpro/parent-attendance'&&ctx.role==='parent')||(['assignments','library','timetable'].some(kind=>pathname==='/schoolpro/parent-'+kind)&&ctx.role==='parent')||(['parent-care','parent-concerns','parent-health','parent-sickness'].some(route=>pathname===`/schoolpro/${route}`)&&ctx.role==='parent')||(pathname==='/schoolpro/parent-transport'&&ctx.role==='parent')||(['parent-announcements','parent-calendar','parent-activities','parent-documents','parent-payment-history','parent-behaviour','parent-meetings','parent-absence','parent-consents','parent-hostel'].some(route=>pathname===`/schoolpro/${route}`)&&ctx.role==='parent')));
  const permitted=module&&!billingOrProfile&&!verifiedFamilyDashboard?<SchoolProPermissionGate permission={module} portal={portal} portalOnly={portalOnly}>{children}</SchoolProPermissionGate>:children;
  return <ProtectedRoute product="schoolpro" requireServiceAccess={!ctx.schoolId}>{ctx.schoolId&&!billingOrProfile?<SchoolProActivationGate>{permitted}</SchoolProActivationGate>:permitted}</ProtectedRoute>;
 };
@@ -195,6 +196,8 @@ export default function App(){
   <Route path="/schoolpro/parent-timetable" element={<Guard><SchoolProParentAcademicModules kind="timetable"/></Guard>}/>
   <Route path="/schoolpro/parent-concerns" element={<Guard><SchoolProParentCare view="concerns"/></Guard>}/>
   <Route path="/schoolpro/parent-health" element={<Guard><SchoolProParentCare view="health"/></Guard>}/>
+  <Route path="/schoolpro/parent-sickness" element={<Guard><SchoolProSicknessReports/></Guard>}/>
+  <Route path="/schoolpro/sickness-reports" element={<Guard permission="medical"><SchoolProSicknessReports staff/></Guard>}/>
   <Route path="/schoolpro/parent-care" element={<Navigate to="/schoolpro/parent-concerns" replace/>}/>
   <Route path="/schoolpro/care-management" element={<Guard><SchoolProCareManagement/></Guard>}/>
   <Route path="/schoolpro/payments" element={<Guard><SchoolProPayments/></Guard>}/>

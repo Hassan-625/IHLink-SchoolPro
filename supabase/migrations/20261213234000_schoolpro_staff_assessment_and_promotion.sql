@@ -63,17 +63,17 @@ grant select on public.schoolpro_staff_assessment_criteria to authenticated;
 grant select on public.schoolpro_staff_assessments to authenticated;
 grant select on public.schoolpro_staff_assessment_events to authenticated;
 create policy "SchoolPro staff assessment criteria read" on public.schoolpro_staff_assessment_criteria
- for select to authenticated using(private.has_school_access(school_id,array['proprietor','administrator','hr_officer']::public.school_member_role[]));
+ for select to authenticated using(private.schoolpro_module_allowed(school_id,'staff') and private.has_school_access(school_id,array['proprietor','administrator','hr_officer']::public.school_member_role[]));
 create policy "SchoolPro staff assessments own or HR read" on public.schoolpro_staff_assessments
- for select to authenticated using(
+ for select to authenticated using(private.schoolpro_module_allowed(school_id,'staff') and (
   exists(select 1 from public.schoolpro_members m where m.id=public.schoolpro_staff_assessments.member_id and m.school_id=public.schoolpro_staff_assessments.school_id and m.user_id=auth.uid())
   or private.has_school_access(school_id,array['proprietor','administrator','hr_officer']::public.school_member_role[])
- );
+ ));
 create policy "SchoolPro staff assessment events own or HR read" on public.schoolpro_staff_assessment_events
- for select to authenticated using(
-  exists(select 1 from public.schoolpro_staff_assessments a join public.schoolpro_members m on m.id=a.member_id and m.school_id=a.school_id
-   where a.id=public.schoolpro_staff_assessment_events.assessment_id and a.school_id=public.schoolpro_staff_assessment_events.school_id and (m.user_id=auth.uid() or private.has_school_access(a.school_id,array['proprietor','administrator','hr_officer']::public.school_member_role[])))
- );
+ for select to authenticated using(private.schoolpro_module_allowed(school_id,'staff') and exists(
+  select 1 from public.schoolpro_staff_assessments a join public.schoolpro_members m on m.id=a.member_id and m.school_id=a.school_id
+   where a.id=public.schoolpro_staff_assessment_events.assessment_id and a.school_id=public.schoolpro_staff_assessment_events.school_id and (m.user_id=auth.uid() or private.has_school_access(a.school_id,array['proprietor','administrator','hr_officer']::public.school_member_role[]))
+ ));
 create or replace function private.capture_schoolpro_staff_assessment_event()
 returns trigger language plpgsql security definer set search_path=''
 as $function$
@@ -98,7 +98,7 @@ as $function$
 declare v_item jsonb; v_total numeric(7,2); v_count integer;
 begin
  if auth.uid() is null or not private.is_active_account() or not private.schoolpro_operationally_active(p_school)
-  or not private.has_school_access(p_school,array['proprietor','administrator','hr_officer']::public.school_member_role[]) then
+  or not private.schoolpro_module_allowed(p_school,'staff') or not private.has_school_access(p_school,array['proprietor','administrator','hr_officer']::public.school_member_role[]) then
   raise exception 'HR or school leadership access is required to configure assessment criteria.';
  end if;
  if p_criteria is null or jsonb_typeof(p_criteria)<>'array' or jsonb_array_length(p_criteria)<1 or jsonb_array_length(p_criteria)>25 then
@@ -176,7 +176,7 @@ begin
  select * into v_row from public.schoolpro_staff_assessments where id=p_id for update;
  if v_row.id is null or v_row.assessed_by<>auth.uid() or v_row.status not in ('draft','changes_requested')
   or not coalesce(private.is_active_account(),false) or not private.schoolpro_operationally_active(v_row.school_id)
-  or not private.has_school_access(v_row.school_id,array['proprietor','administrator','hr_officer']::public.school_member_role[]) then
+  or not private.schoolpro_module_allowed(v_row.school_id,'staff') or not private.has_school_access(v_row.school_id,array['proprietor','administrator','hr_officer']::public.school_member_role[]) then
   raise exception 'Only your editable staff assessment in an active school can be submitted.';
  end if;
  update public.schoolpro_staff_assessments set status='submitted',submitted_at=now(),reviewed_by=null,reviewed_at=null,review_note=null,updated_at=now() where id=p_id;
@@ -190,7 +190,7 @@ begin
  select * into v_row from public.schoolpro_staff_assessments where id=p_id for update;
  if v_row.id is null then raise exception 'Staff assessment not found.'; end if;
  if auth.uid() is null or not private.is_active_account() or not private.schoolpro_operationally_active(v_row.school_id)
-  or not private.has_school_access(v_row.school_id,array['proprietor','administrator']::public.school_member_role[]) then
+  or not private.schoolpro_module_allowed(v_row.school_id,'staff') or not private.has_school_access(v_row.school_id,array['proprietor','administrator']::public.school_member_role[]) then
   raise exception 'Only the proprietor or administrator can approve staff assessments.';
  end if;
  if exists(select 1 from public.schoolpro_members m where m.id=v_row.member_id and m.school_id=v_row.school_id and m.user_id=auth.uid()) then raise exception 'Another authorised person must review your own staff assessment.'; end if;

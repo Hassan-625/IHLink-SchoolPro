@@ -33,7 +33,6 @@ export function SchoolProExamFees(){
  useEffect(()=>{void load()},[load]);
  const classes=useMemo(()=>[...new Set(students.map(s=>s.class_name).filter(Boolean))].sort(),[students]);
  const eligible=useMemo(()=>students.filter(s=>s.class_name===candidateClass),[students,candidateClass]);
- const selectedSchedule=schedules.find(s=>s.id===schedules[0]?.id);
  async function create(){
   if(!supabase||!schoolId||busy)return;
   if(!session.trim()||!candidateClass||!amount||Number(amount)<=0||!selected.length){setMessage({error:true,text:'Select an examination, session, class, amount and at least one candidate.'});return;}
@@ -58,7 +57,7 @@ export function SchoolProExamFees(){
  </div>
  <div className="mt-4 flex flex-wrap items-center justify-between gap-2"><b className="text-sm">Eligible students ({eligible.length})</b><div className="flex gap-2"><Button size="sm" variant="secondary" onClick={()=>setSelected(eligible.map(s=>s.id))} disabled={!eligible.length}>Select class</Button><Button size="sm" variant="secondary" onClick={()=>setSelected([])} disabled={!selected.length}>Clear</Button></div></div>
  <div className="mt-3 max-h-72 space-y-2 overflow-y-auto rounded-xl border p-3">{eligible.map(s=><label key={s.id} className="flex items-center gap-3 text-sm"><input type="checkbox" checked={selected.includes(s.id)} onChange={e=>setSelected(current=>e.target.checked?[...current,s.id]:current.filter(id=>id!==s.id))}/><span className="min-w-0 flex-1">{s.last_name} {s.first_name}<span className="block text-xs text-muted">{s.admission_number} · {s.class_name}</span></span></label>)}{!eligible.length&&<p className="text-sm text-muted">Choose a class to load eligible students.</p>}</div>
- <div className="mt-4 flex flex-wrap items-center justify-between gap-3"><span className="text-sm">{selected.length} selected · {money(Number(amount||0)*selected.length)} total</span><Button disabled={busy||!selected.length}>{busy?'Creating…':'Create schedule & invoices'}</Button></div>
+ <div className="mt-4 flex flex-wrap items-center justify-between gap-3"><span className="text-sm">{selected.length} selected · {money(Number(amount||0)*selected.length)} total</span><Button onClick={()=>void create()} disabled={busy||!selected.length}>{busy?'Creating…':'Create schedule & invoices'}</Button></div>
  </Card>
  <Card><div className="flex items-center justify-between gap-3"><div><h3 className="font-bold">Examination schedules</h3><p className="text-sm text-muted">Schedules and candidate counts for this school.</p></div><Button size="sm" variant="secondary" onClick={()=>void load()}>Refresh</Button></div>
  <div className="mt-4 space-y-3">{schedules.map(s=>{const rows=candidates.filter(c=>c.schedule_id===s.id);return <div key={s.id} className="rounded-xl border p-3"><div className="flex flex-wrap items-start justify-between gap-2"><div><b>{examTypes.find(([v])=>v===s.exam_type)?.[1]||s.exam_type}</b><p className="text-sm text-muted">{s.session} · {s.candidate_class} · Due {s.due_date||'Not set'}</p></div><b>{money(s.amount)} per candidate</b></div><p className="mt-2 text-sm">{rows.length} registered candidate(s) · {rows.length} invoice(s) issued</p></div>})}{!schedules.length&&<p className="text-sm text-muted">No examination schedules created yet.</p>}</div>

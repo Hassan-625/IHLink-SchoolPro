@@ -22,7 +22,7 @@ export function SchoolProAttendanceEligibility(){
  const role=ctx.role.trim().toLowerCase().replaceAll(' ','_');
  const admin=profile?.role==='super_admin'||['proprietor','administrator','super_administrator','super_admin'].includes(role);
  const [classes,setClasses]=useState<ClassRow[]>([]),[classId,setClassId]=useState(''),[students,setStudents]=useState<Student[]>([]),[records,setRecords]=useState<Attendance[]>([]);
- const [start,setStart]=useState(today.slice(0,4)+'-01-01'),[end,setEnd]=useState(today),[loading,setLoading]=useState(false),[error,setError]=useState(''),[loaded,setLoaded]=useState(false);
+ const [start,setStart]=useState(today.slice(0,4)+'-01-01'),[end,setEnd]=useState(today),[loading,setLoading]=useState(false),[error,setError]=useState('');
  const load=useCallback(async()=>{
   if(!supabase||!ctx.schoolId||!session||!user)return;
   setLoading(true);setError('');
@@ -37,14 +37,15 @@ export function SchoolProAttendanceEligibility(){
   const assigned=member&&['teacher','class_teacher'].includes(member.role)?(cr.data||[]).filter((x:ClassRow)=>x.form_teacher_id===member.id):[];
   const allowed=admin?(cr.data||[]):assigned;
   setClasses(allowed as ClassRow[]);
-  const roster=await schoolSessionStudents(ctx.schoolId,session,(sr.data||[]) as Student[],user.id);
+  let roster:Student[];
+  try{roster=await schoolSessionStudents(ctx.schoolId,session,(sr.data||[]) as Student[],user.id);}catch(issue){setError(customerMessage(issue instanceof Error?issue.message:'The selected session roster could not be loaded.'));setClasses([]);setStudents([]);setRecords([]);setLoading(false);return;}
   const active=roster.filter((s:any)=>s.status==='active') as Student[];
   setStudents(active);
   setClassId(current=>allowed.some((x:any)=>x.id===current)?current:(allowed[0]?.id||''));
-  const attendance=await fetchSchoolRows(supabase.from('schoolpro_attendance').select('student_id,attendance_date,status').eq('school_id',ctx.schoolId).eq('session',session).gte('attendance_date',start).lte('attendance_date',end).order('attendance_date'));
+  const attendance=await fetchSchoolRows(supabase.from('schoolpro_attendance').select('student_id,attendance_date,status').eq('school_id',ctx.schoolId).eq('session',session).eq('class_id',classId).gte('attendance_date',start).lte('attendance_date',end).order('attendance_date'));
   if(attendance.error){setError(customerMessage(attendance.error.message));setRecords([]);}else setRecords((attendance.data||[]) as Attendance[]);
-  setLoaded(true);setLoading(false);
- },[ctx.schoolId,session,user?.id,admin,start,end]);
+  setLoading(false);
+ },[ctx.schoolId,session,user?.id,admin,start,end,classId]);
  useEffect(()=>{if(supabase&&ctx.schoolId&&session)void supabase.from('schoolpro_result_term_settings').select('term_start_date,term_end_date').eq('school_id',ctx.schoolId).eq('session',session).order('term_start_date').then(r=>{const range=(r.data||[]).find((x:any)=>x.term_start_date<=today&&x.term_end_date>=today)||(r.data||[])[0];if(range){setStart(range.term_start_date);setEnd(range.term_end_date);}});},[ctx.schoolId,session]);
  useEffect(()=>{void load();},[load]);
  const report=useMemo(()=>students.filter(s=>s.class_id===classId).map(s=>{

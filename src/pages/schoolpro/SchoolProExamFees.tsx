@@ -30,7 +30,7 @@ export function SchoolProExamFees(){
   setStudents((s.data||[]) as Student[]);setSchedules(((e.data||[]) as any[]).map(x=>({...x,amount:Number(x.amount)})));const candidateRows=(c.data||[]) as any[];const invoiceIds=candidateRows.map(x=>x.invoice_id);const invoiceResult=invoiceIds.length?await db.from('schoolpro_invoices').select('id,status,amount_due,amount_paid').in('id',invoiceIds):{data:[],error:null};if(invoiceResult.error)setMessage({error:true,text:customerMessage(invoiceResult.error.message)});const invoiceMap=new Map((invoiceResult.data||[]).map((x:any)=>[x.id,x]));setCandidates(candidateRows.map(x=>{const i=invoiceMap.get(x.invoice_id) as any;return {...x,invoice_status:i?.status||'unknown',amount_due:Number(i?.amount_due||0),amount_paid:Number(i?.amount_paid||0)}}));
  },[schoolId]);
  useEffect(()=>{void load()},[load]);
- const classes=useMemo(()=>[...new Set(students.map(s=>s.class_name).filter(Boolean))].filter(c=>exam==='common_entrance'?/^primary\\b/i.test(c):exam==='jssce'?/^jss\\s*3\\b/i.test(c):/^sss\\s*3\\b/i.test(c)).sort(),[students,exam]);
+ const classes=useMemo(()=>[...new Set(students.map(s=>s.class_name).filter(Boolean))].filter(c=>exam==='common_entrance'?/^primary\b/i.test(c):exam==='jssce'?/^jss\s*3\b/i.test(c):/^sss\s*3\b/i.test(c)).sort(),[students,exam]);
  const eligible=useMemo(()=>students.filter(s=>s.class_name===candidateClass),[students,candidateClass]);
  async function create(){
   if(!supabase||!schoolId||busy)return;

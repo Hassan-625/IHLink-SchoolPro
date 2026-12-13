@@ -131,7 +131,7 @@ as $function$
 declare v_member public.schoolpro_members; v_assessment uuid; v_score numeric(5,2); v_snapshot jsonb; v_item record; v_count integer;
 begin
  if auth.uid() is null or not private.is_active_account() or not private.schoolpro_operationally_active(p_school)
-  or not private.has_school_access(p_school,array['proprietor','administrator','hr_officer']::public.school_member_role[]) then
+  or not private.schoolpro_module_allowed(p_school,'staff') or not private.has_school_access(p_school,array['proprietor','administrator','hr_officer']::public.school_member_role[]) then
   raise exception 'HR or school leadership access is required to assess staff.';
  end if;
  select * into v_member from public.schoolpro_members where id=p_member and school_id=p_school and status='active' and employment_status='active';
@@ -211,7 +211,7 @@ begin
   raise exception 'Only an approved, unapplied promotion recommendation can be executed.';
  end if;
  if auth.uid() is null or not private.is_active_account() or not private.schoolpro_operationally_active(v_row.school_id)
-  or not private.has_school_access(v_row.school_id,array['proprietor','administrator']::public.school_member_role[]) then
+  or not private.schoolpro_module_allowed(v_row.school_id,'staff') or not private.has_school_access(v_row.school_id,array['proprietor','administrator']::public.school_member_role[]) then
   raise exception 'Only the proprietor or administrator can execute a staff promotion.';
  end if;
  if exists(select 1 from public.schoolpro_members m where m.id=v_row.member_id and m.school_id=v_row.school_id and m.user_id=auth.uid()) then

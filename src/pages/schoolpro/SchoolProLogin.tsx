@@ -56,10 +56,10 @@ export function SchoolProLogin({ role: initialRole }: SchoolProLoginProps) {
         const {data:sessionData,error:sessionError}=await supabase.auth.setSession(data.session);if(sessionError||!sessionData.user){setError('Sign in could not be completed. Please try again.');return;}
         if(joiningCode.trim()){const result=await supabase.functions.invoke('invite-school-staff',{headers:{Authorization:`Bearer ${sessionData.session?.access_token}`},body:{action:'accept',code:joiningCode.trim()}});if(result.error||result.data?.error){let feedback=result.data?.error;if(!feedback&&result.error?.context instanceof Response){const response=await result.error.context.clone().json().catch(()=>null);feedback=response?.error;}setError(feedback||'This joining code could not be accepted. Ask your school for a fresh code.');return;}}
         if(role==='proprietor'||role==='administrator'){
-          const [ownerCheck,administratorCheck]=await Promise.all([
-            supabase.from('schoolpro_schools').select('id').eq('owner_id',sessionData.user.id).limit(1).maybeSingle(),
-            supabase.from('schoolpro_members').select('role').eq('user_id',sessionData.user.id).eq('role','administrator').limit(1).maybeSingle(),
-          ]);
+          let ownerQuery=supabase.from('schoolpro_schools').select('id').eq('owner_id',sessionData.user.id);
+          let administratorQuery=supabase.from('schoolpro_members').select('role').eq('user_id',sessionData.user.id).eq('role','administrator');
+          if(data.schoolId){ownerQuery=ownerQuery.eq('id',data.schoolId);administratorQuery=administratorQuery.eq('school_id',data.schoolId);}
+          const [ownerCheck,administratorCheck]=await Promise.all([ownerQuery.limit(1).maybeSingle(),administratorQuery.limit(1).maybeSingle()]);
           if(ownerCheck.error||administratorCheck.error){await supabase.auth.signOut({scope:'local'});setError('Your school role could not be verified. Please try again.');return;}
           const hasExpectedRole=role==='proprietor'?Boolean(ownerCheck.data):Boolean(administratorCheck.data);
           if(!hasExpectedRole){await supabase.auth.signOut({scope:'local'});setError(role==='proprietor'?'This account is not registered as a school proprietor. Use the Administrator or Staff portal if applicable.':'This account does not have the School Administrator role. Contact your proprietor if you need administrator access.');return;}

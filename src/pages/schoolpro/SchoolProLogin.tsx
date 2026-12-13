@@ -13,11 +13,13 @@ import { Logo } from '@/components/Logo';
 import { Lock, Mail, ArrowRight, GraduationCap, Users, BookOpen, Award } from 'lucide-react';
 
 interface SchoolProLoginProps {
-  role?: 'school' | 'parent' | 'student' | 'teacher';
+  role?: 'school' | 'proprietor' | 'administrator' | 'parent' | 'student' | 'teacher';
 }
 
 const roleConfig = {
-  school: { title: 'School Login', desc: 'Access your school management dashboard', icon: Award, color: 'purple', dashboard: '/schoolpro/proprietor-dashboard' },
+  school: { title: 'School Login', desc: 'Choose the right secure portal for your school account.', icon: Award, color: 'purple', dashboard: '/schoolpro/proprietor-dashboard' },
+  proprietor: { title: 'Proprietor Login', desc: 'Secure access for school owners and proprietors.', icon: Award, color: 'purple', dashboard: '/schoolpro/proprietor-dashboard' },
+  administrator: { title: 'Administrator Login', desc: 'Manage daily school operations, staff and academic administration.', icon: Award, color: 'indigo', dashboard: '/schoolpro/admin-dashboard' },
   parent: { title: 'Parent Login', desc: 'View your child\'s results and submit fee receipts', icon: Users, color: 'indigo', dashboard: '/schoolpro/parent-dashboard' },
   student: { title: 'Student Login', desc: 'Check your results and assignments', icon: GraduationCap, color: 'purple', dashboard: '/schoolpro/student-dashboard' },
   teacher: { title: 'Teacher Login', desc: 'Enter scores and manage your classes', icon: BookOpen, color: 'indigo', dashboard: '/schoolpro/teacher-dashboard' },
@@ -26,6 +28,7 @@ const roleConfig = {
 export function SchoolProLogin({ role: initialRole }: SchoolProLoginProps) {
   const [chosenRole,setChosenRole]=useState<SchoolProLoginProps['role']>(initialRole);
   const role=chosenRole??'school';
+  useEffect(()=>{setChosenRole(initialRole);},[initialRole]);
   const config = roleConfig[role]; const native=isNativeApp();
   const {user,profile,loading:authLoading}=useAuth();
   const navigate = useNavigate();
@@ -52,6 +55,15 @@ export function SchoolProLogin({ role: initialRole }: SchoolProLoginProps) {
         if(data.schoolId&&data.userId)localStorage.setItem(`ihlink_schoolpro_workspace_${data.userId}`,data.schoolId);
         const {data:sessionData,error:sessionError}=await supabase.auth.setSession(data.session);if(sessionError||!sessionData.user){setError('Sign in could not be completed. Please try again.');return;}
         if(joiningCode.trim()){const result=await supabase.functions.invoke('invite-school-staff',{headers:{Authorization:`Bearer ${sessionData.session?.access_token}`},body:{action:'accept',code:joiningCode.trim()}});if(result.error||result.data?.error){let feedback=result.data?.error;if(!feedback&&result.error?.context instanceof Response){const response=await result.error.context.clone().json().catch(()=>null);feedback=response?.error;}setError(feedback||'This joining code could not be accepted. Ask your school for a fresh code.');return;}}
+        if(role==='proprietor'||role==='administrator'){
+          let ownerQuery=supabase.from('schoolpro_schools').select('id').eq('owner_id',sessionData.user.id);
+          let administratorQuery=supabase.from('schoolpro_members').select('role').eq('user_id',sessionData.user.id).eq('role','administrator');
+          if(data.schoolId){ownerQuery=ownerQuery.eq('id',data.schoolId);administratorQuery=administratorQuery.eq('school_id',data.schoolId);}
+          const [ownerCheck,administratorCheck]=await Promise.all([ownerQuery.limit(1).maybeSingle(),administratorQuery.limit(1).maybeSingle()]);
+          if(ownerCheck.error||administratorCheck.error){await supabase.auth.signOut({scope:'local'});setError('Your school role could not be verified. Please try again.');return;}
+          const hasExpectedRole=role==='proprietor'?Boolean(ownerCheck.data):Boolean(administratorCheck.data);
+          if(!hasExpectedRole){await supabase.auth.signOut({scope:'local'});setError(role==='proprietor'?'This account is not registered as a school proprietor. Use the Administrator or Staff portal if applicable.':'This account does not have the School Administrator role. Contact your proprietor if you need administrator access.');return;}
+        }
         destination=role==='parent'?config.dashboard:await schoolSignInDestination(sessionData.user.id,profile?.id===sessionData.user.id&&profile.role==='super_admin',data.schoolId)||'/schoolpro';
       }
       if(remember)localStorage.setItem('ih_remember_device','1');else localStorage.removeItem('ih_remember_device');navigate(destination);
@@ -60,7 +72,9 @@ export function SchoolProLogin({ role: initialRole }: SchoolProLoginProps) {
 
   if(!chosenRole){
     const choices=[
-      {id:'school',label:'School Owner',desc:'Manage your school and workspace',icon:Award},
+      {id:'proprietor',label:'Proprietor',desc:'School ownership, oversight and workspace control',icon:Award},
+      {id:'administrator',label:'Administrator',desc:'Manage daily school operations and administration',icon:Award},
+      {id:'school',label:'All School Portals',desc:'Choose another school account type',icon:Award},
       {id:'teacher',label:'Staff',desc:'Access staff tools, classes and results',icon:BookOpen},
       {id:'parent',label:'Parent',desc:'View your child\'s results and school updates',icon:Users},
       {id:'student',label:'Student',desc:'View your results and assignments',icon:GraduationCap},
@@ -99,15 +113,17 @@ export function SchoolProLogin({ role: initialRole }: SchoolProLoginProps) {
           <div className="w-full max-w-sm">
             <nav aria-label="Choose SchoolPro login portal" className="mb-6 grid grid-cols-2 gap-2">
               {([
-                {id:'school',label:'School Owner',path:'/schoolpro/login'},
+                {id:'proprietor',label:'Proprietor',path:'/schoolpro/proprietor-login'},
+                {id:'administrator',label:'Administrator',path:'/schoolpro/administrator-login'},
                 {id:'student',label:'Student Portal',path:'/schoolpro/student-login'},
+                {id:'school',label:'All portals',path:'/schoolpro/login'}, 
                 {id:'parent',label:'Parent Portal',path:'/schoolpro/parent-login'},
                 {id:'teacher',label:'Staff Portal',path:'/schoolpro/teacher-login'},
               ] as const).map(item=><Link key={item.id} to={item.path} aria-current={role===item.id?'page':undefined} className={`rounded-xl border px-3 py-3 text-center text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-purple-600 ${role===item.id?'border-purple-600 bg-purple-50 text-purple-800':'border-gray-200 bg-white text-gray-700 hover:border-purple-300 hover:bg-purple-50'}`}>{item.label}</Link>)}
             </nav>
             <Badge className="mb-3 bg-purple-50 text-purple-700 border-purple-200">{config.title}</Badge>
             <h1 className="text-2xl font-extrabold text-ink mb-2">{challenge?'Choose your password':'Welcome Back'}</h1>
-            {native&&!challenge&&<label className="mb-4 block text-sm font-semibold">Sign in as<select className="mt-2 w-full rounded-xl border p-3" value={role} onChange={event=>navigate(event.target.value==='school'?'/schoolpro/login':`/schoolpro/${event.target.value}-login`)}><option value="school">School owner</option><option value="teacher">Staff</option><option value="parent">Parent</option><option value="student">Student</option></select></label>}
+            {native&&!challenge&&<label className="mb-4 block text-sm font-semibold">Sign in as<select className="mt-2 w-full rounded-xl border p-3" value={role} onChange={event=>navigate(event.target.value==='school'?'/schoolpro/login':`/schoolpro/${event.target.value}-login`)}><option value="proprietor">Proprietor</option><option value="administrator">Administrator</option><option value="teacher">Staff</option><option value="parent">Parent</option><option value="student">Student</option></select></label>}
             <p className="text-sm text-muted mb-6">{native&&!challenge?(role==='student'?'Use the details from your school.':'Sign in to your school account.'):challenge?'Set your own password before opening your school records.':role==='student'?'Use your school code and admission number. Your surname is the first-time password.':role==='parent'?'Sign in with your IHLink email and password. New guardians must verify their email before using the school code.':'Sign in with your email. New staff use their surname first, then choose a new password.'}</p>
 
             <div className="space-y-4">
@@ -127,7 +143,7 @@ export function SchoolProLogin({ role: initialRole }: SchoolProLoginProps) {
             </div>
 
             <div className="mt-6 text-center text-sm text-muted">
-              {role==='school'?<>Proprietor or director? <Link to="/schoolpro/register" className="font-semibold text-purple-600 hover:underline">Register your school</Link></>:<p>{role==='student'?'Your school creates your student record.':'Ask your school for your account details.'}</p>}
+              {role==='proprietor'?<>Need a new school workspace? <Link to="/schoolpro/register" className="font-semibold text-purple-600 hover:underline">Register your school</Link></>:role==='administrator'?<p>Administrator accounts are created and assigned by the school proprietor.</p>:role==='school'?<>Proprietor or director? <Link to="/schoolpro/register" className="font-semibold text-purple-600 hover:underline">Register your school</Link></>:<p>{role==='student'?'Your school creates your student record.':'Ask your school for your account details.'}</p>}
             </div>
 
             {!native&&<div className="mt-8 pt-6 border-t border-border flex items-center justify-center gap-4 text-xs text-muted">

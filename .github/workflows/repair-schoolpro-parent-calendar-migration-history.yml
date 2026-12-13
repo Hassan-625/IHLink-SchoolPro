@@ -49,9 +49,10 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
           set -euo pipefail
-          supabase migration list
-          if supabase migration list | grep -E '^[[:space:]]*20261208090000[[:space:]]*\\|'; then
-            echo "Migration 20261208090000 is already recorded; refusing to repair twice."
+          migration_status="$(supabase migration list)"
+          printf '%s\\n' "$migration_status"
+          if printf '%s\\n' "$migration_status" | awk -F '│' '$2 ~ /20261208090000/ { found=1 } END { exit !found }'; then
+            echo "Migration 20261208090000 is already recorded remotely; refusing to repair twice."
             exit 1
           fi
 

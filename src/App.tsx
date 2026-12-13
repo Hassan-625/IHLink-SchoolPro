@@ -27,6 +27,7 @@ import {SchoolProTranscript} from "@/pages/schoolpro/SchoolProTranscript";
 import { SchoolProStudents } from "@/pages/schoolpro/SchoolProStudents";
 import { SchoolProResults } from "@/pages/schoolpro/SchoolProResults";
 import { SchoolProFees } from "@/pages/schoolpro/SchoolProFees";
+import { SchoolProExamFees } from "@/pages/schoolpro/SchoolProExamFees";
 import { SchoolProReportCard } from "@/pages/schoolpro/SchoolProReportCard";
 import { SchoolProClassResultsPrint } from "@/pages/schoolpro/SchoolProClassResultsPrint";
 import { SchoolProStaff } from "@/pages/schoolpro/SchoolProStaff";
@@ -153,6 +154,7 @@ export default function App(){
   <Route path="/schoolpro/results" element={<Guard permission="results"><SchoolProResults/></Guard>}/>
   <Route path="/schoolpro/result-templates" element={<Guard><Suspense fallback={<div className="p-6 text-sm">Loading result templates…</div>}><SchoolProResultTemplates/></Suspense></Guard>}/>
   <Route path="/schoolpro/fees" element={<Guard permission="finance"><SchoolProFees/></Guard>}/>
+  <Route path="/schoolpro/examination-fees" element={<Guard permission="finance"><SchoolProExamFees/></Guard>}/>
   <Route path="/schoolpro/invoice-design" element={<Guard permission="finance"><SchoolProInvoiceStudio/></Guard>}/>
   <Route path="/schoolpro/notifications" element={<Guard permission="notifications"><SchoolProNotifications/></Guard>}/>
   <Route path="/schoolpro/profile" element={<Guard><SchoolProProfile/></Guard>}/>

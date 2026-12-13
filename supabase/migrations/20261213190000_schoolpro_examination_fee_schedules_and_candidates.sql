@@ -41,7 +41,7 @@ create policy "School finance reads examination candidates" on public.schoolpro_
  for select to authenticated using (
    (private.has_school_access(school_id,array['proprietor','administrator','accountant','bursar']::public.school_member_role[])
      and private.schoolpro_module_allowed(school_id,'finance'))
-   or exists(select 1 from public.schoolpro_guardian_links g where g.student_id=student_id and g.guardian_user_id=(select auth.uid()) and g.status='active')
+   or exists(select 1 from public.schoolpro_guardian_links g where g.student_id=schoolpro_exam_candidates.student_id and g.guardian_user_id=(select auth.uid()) and g.status='active')
  );
 grant select on public.schoolpro_exam_fee_schedules, public.schoolpro_exam_candidates to authenticated;
 

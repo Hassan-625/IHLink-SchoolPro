@@ -38,6 +38,9 @@ begin
  if not exists(select 1 from public.schoolpro_members m where m.school_id=p_school and m.user_id=auth.uid()) then return false; end if;
  select allowed into v_allowed from public.schoolpro_finance_user_permissions where school_id=p_school and user_id=auth.uid() and permission=p_permission;
  if found then return v_allowed; end if;
+ if p_permission in ('configure_forms','manage_access') then
+  return private.has_school_access(p_school,array['proprietor','administrator']::public.school_member_role[]);
+ end if;
  v_default:=private.has_school_access(p_school,array['proprietor','administrator','accountant','bursar']::public.school_member_role[]);
  return v_default;
 end;$function$;
@@ -85,3 +88,40 @@ drop policy if exists "SchoolPro finance form config manage" on public.schoolpro
 create policy "SchoolPro finance form config manage" on public.schoolpro_finance_form_configs for all to authenticated
  using(private.schoolpro_finance_user_can(school_id,'configure_forms'))
  with check(private.schoolpro_finance_user_can(school_id,'configure_forms') and updated_by=auth.uid());
+
+-- Validate custom answers against the school's active form definition on the database.
+create or replace function private.validate_schoolpro_finance_custom_fields()
+returns trigger language plpgsql security definer set search_path=''
+as $function$
+declare v_kind text:=tg_argv[0]; v_fields jsonb; v_field jsonb; v_key text; v_value jsonb;
+begin
+ if new.custom_fields is null or jsonb_typeof(new.custom_fields)<>'object' then raise exception 'Custom form answers must be a JSON object.'; end if;
+ select fields into v_fields from public.schoolpro_finance_form_configs where school_id=new.school_id and form_kind=v_kind;
+ if v_fields is null then
+  if new.custom_fields<>'{}'::jsonb then raise exception 'No custom fields are configured for this school form.'; end if;
+  return new;
+ end if;
+ for v_field in select value from jsonb_array_elements(v_fields) loop
+  v_key:=v_field->>'key';v_value:=new.custom_fields->v_key;
+  if coalesce((v_field->>'required')::boolean,false) and (v_value is null or v_value='null'::jsonb or v_value='""'::jsonb or (v_field->>'type'='checkbox' and v_value<>'true'::jsonb and v_value<>'false'::jsonb)) then
+   raise exception 'Required custom field "%" is missing.',v_field->>'label';
+  end if;
+  if v_value is null or v_value='null'::jsonb then continue; end if;
+  case v_field->>'type'
+   when 'text','textarea' then if jsonb_typeof(v_value)<>'string' then raise exception 'Custom field "%" must be text.',v_field->>'label'; end if;
+   when 'number' then if jsonb_typeof(v_value) not in ('number','string') or nullif(v_value#>>'{}','') is null or (v_value#>>'{}') !~ '^-?[0-9]+(\.[0-9]+)?$' then raise exception 'Custom field "%" must be a number.',v_field->>'label'; end if;
+   when 'date' then if jsonb_typeof(v_value)<>'string' or (v_value#>>'{}') !~ '^\d{4}-\d{2}-\d{2}$' then raise exception 'Custom field "%" must be a date.',v_field->>'label'; end if;
+   when 'checkbox' then if jsonb_typeof(v_value)<>'boolean' then raise exception 'Custom field "%" must be yes/no.',v_field->>'label'; end if;
+  end case;
+ end loop;
+ for v_key in select jsonb_object_keys(new.custom_fields) loop
+  if not exists(select 1 from jsonb_array_elements(v_fields) f where f->>'key'=v_key) then raise exception 'Unknown custom field "%".',v_key; end if;
+ end loop;
+ return new;
+end;$function$;
+drop trigger if exists schoolpro_validate_imprest_custom_fields on public.schoolpro_imprest_requests;
+create trigger schoolpro_validate_imprest_custom_fields before insert on public.schoolpro_imprest_requests
+ for each row execute function private.validate_schoolpro_finance_custom_fields('imprest');
+drop trigger if exists schoolpro_validate_expense_custom_fields on public.schoolpro_expense_entries;
+create trigger schoolpro_validate_expense_custom_fields before insert on public.schoolpro_expense_entries
+ for each row execute function private.validate_schoolpro_finance_custom_fields('expense');

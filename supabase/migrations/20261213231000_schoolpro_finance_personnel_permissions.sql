@@ -12,35 +12,21 @@ grant select on public.schoolpro_finance_user_permissions to authenticated;
 drop policy if exists "SchoolPro finance user permissions read" on public.schoolpro_finance_user_permissions;
 create policy "SchoolPro finance user permissions read" on public.schoolpro_finance_user_permissions
  for select to authenticated using(private.has_school_access(school_id,array['proprietor','administrator','accountant','bursar']::public.school_member_role[]));
-create or replace function private.schoolpro_finance_user_can(p_school uuid,p_permission text)
-returns boolean language plpgsql stable security definer set search_path=''
-as $function$
-declare v_allowed boolean; v_role_default boolean;
-begin
- if auth.uid() is null or not coalesce(private.is_active_account(),false) or not private.schoolpro_operationally_active(p_school) then return false; end if;
- if not exists(select 1 from public.schoolpro_members m where m.school_id=p_school and m.user_id=auth.uid()) then return false; end if;
- select allowed into v_allowed from public.schoolpro_finance_user_permissions
- where school_id=p_school and user_id=auth.uid() and permission=p_permission;
- if found then return v_allowed; end if;
- v_role_default:=private.has_school_access(p_school,array['proprietor','administrator','accountant','bursar']::public.school_member_role[]);
- if p_permission in ('view_finance','submit_imprest','submit_expense','export_reports') then return v_role_default; end if;
- return v_role_default;
-end;$function$;
-create or replace function public.schoolpro_set_finance_user_permission(p_user uuid,p_permission text,p_allowed boolean)
+create or replace function public.schoolpro_set_finance_user_permission(p_school uuid,p_user uuid,p_permission text,p_allowed boolean)
 returns void language plpgsql security definer set search_path=''
 as $function$
 begin
- if auth.uid() is null or not private.schoolpro_operationally_active((select school_id from public.schoolpro_members where user_id=p_user limit 1)) then
+ if auth.uid() is null or not private.schoolpro_operationally_active(p_school) then
   raise exception 'Invalid school member or inactive school.';
  end if;
  if p_permission not in ('view_finance','submit_imprest','approve_imprest','disburse_imprest','submit_expense','review_expense','reconcile_imprest','configure_forms','export_reports','manage_access') then raise exception 'Invalid finance permission.'; end if;
- if not private.has_school_access((select school_id from public.schoolpro_members where user_id=p_user limit 1),array['proprietor','administrator']::public.school_member_role[]) then raise exception 'Only school proprietors or administrators can assign finance access.'; end if;
+ if not private.has_school_access(p_school,array['proprietor','administrator']::public.school_member_role[]) then raise exception 'Only school proprietors or administrators can assign finance access.'; end if;
  insert into public.schoolpro_finance_user_permissions(school_id,user_id,permission,allowed,granted_by,updated_at)
- select m.school_id,p_user,p_permission,p_allowed,auth.uid(),now() from public.schoolpro_members m where m.user_id=p_user
+ select m.school_id,p_user,p_permission,p_allowed,auth.uid(),now() from public.schoolpro_members m where m.user_id=p_user and m.school_id=p_school
  on conflict(school_id,user_id,permission) do update set allowed=excluded.allowed,granted_by=excluded.granted_by,updated_at=now();
  if not found then raise exception 'Target user is not a member of this school.'; end if;
 end;$function$;
-revoke all on function public.schoolpro_set_finance_user_permission(uuid,text,boolean) from public,anon;
+revoke all on function public.schoolpro_set_finance_user_permission(uuid,uuid,text,boolean) from public,anon;
 grant execute on function public.schoolpro_set_finance_user_permission(uuid,text,boolean) to authenticated;
 -- Explicit personnel grants are additive for roles without a default grant and can be explicitly denied for default finance roles.
 create or replace function private.schoolpro_finance_user_can(p_school uuid,p_permission text)
@@ -72,3 +58,30 @@ begin
  v_def:=replace(v_def,'not private.has_school_access(v_expense.school_id,array[''proprietor'',''administrator'',''accountant'',''bursar'']::public.school_member_role[])','not private.schoolpro_finance_user_can(v_expense.school_id,''review_expense'')');
  execute v_def;
 end;$block$;
+
+-- Ensure all finance read, submit and form-management paths honor personnel grants.
+drop policy if exists "SchoolPro imprest own or finance read" on public.schoolpro_imprest_requests;
+create policy "SchoolPro imprest own or finance read" on public.schoolpro_imprest_requests for select to authenticated
+ using(requested_by=auth.uid() or private.schoolpro_finance_user_can(school_id,'view_finance'));
+drop policy if exists "SchoolPro finance admins create imprest" on public.schoolpro_imprest_requests;
+create policy "SchoolPro finance admins create imprest" on public.schoolpro_imprest_requests for insert to authenticated
+ with check(private.schoolpro_operationally_active(school_id) and requested_by=auth.uid() and status='pending'
+ and approved_amount is null and disbursed_amount is null and returned_amount=0 and reviewed_by is null
+ and disbursed_by is null and reconciled_by is null and private.schoolpro_finance_user_can(school_id,'submit_imprest'));
+drop policy if exists "SchoolPro expense own or finance read" on public.schoolpro_expense_entries;
+create policy "SchoolPro expense own or finance read" on public.schoolpro_expense_entries for select to authenticated
+ using(submitted_by=auth.uid() or private.schoolpro_finance_user_can(school_id,'view_finance'));
+drop policy if exists "SchoolPro finance admins submit expenses" on public.schoolpro_expense_entries;
+create policy "SchoolPro finance admins submit expenses" on public.schoolpro_expense_entries for insert to authenticated
+ with check(private.schoolpro_operationally_active(school_id) and submitted_by=auth.uid() and status='submitted'
+ and reviewed_by is null and private.schoolpro_finance_user_can(school_id,'submit_expense'));
+drop policy if exists "SchoolPro finance operation audit read" on public.schoolpro_finance_operation_audit;
+create policy "SchoolPro finance operation audit read" on public.schoolpro_finance_operation_audit for select to authenticated
+ using(private.schoolpro_finance_user_can(school_id,'view_finance'));
+drop policy if exists "SchoolPro finance form config read" on public.schoolpro_finance_form_configs;
+create policy "SchoolPro finance form config read" on public.schoolpro_finance_form_configs for select to authenticated
+ using(private.schoolpro_finance_user_can(school_id,'view_finance'));
+drop policy if exists "SchoolPro finance form config manage" on public.schoolpro_finance_form_configs;
+create policy "SchoolPro finance form config manage" on public.schoolpro_finance_form_configs for all to authenticated
+ using(private.schoolpro_finance_user_can(school_id,'configure_forms'))
+ with check(private.schoolpro_finance_user_can(school_id,'configure_forms') and updated_by=auth.uid());

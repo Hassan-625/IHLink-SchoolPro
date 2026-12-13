@@ -27,7 +27,7 @@ begin
  if not found then raise exception 'Target user is not a member of this school.'; end if;
 end;$function$;
 revoke all on function public.schoolpro_set_finance_user_permission(uuid,uuid,text,boolean) from public,anon;
-grant execute on function public.schoolpro_set_finance_user_permission(uuid,text,boolean) to authenticated;
+grant execute on function public.schoolpro_set_finance_user_permission(uuid,uuid,text,boolean) to authenticated;
 -- Explicit personnel grants are additive for roles without a default grant and can be explicitly denied for default finance roles.
 create or replace function private.schoolpro_finance_user_can(p_school uuid,p_permission text)
 returns boolean language plpgsql stable security definer set search_path=''

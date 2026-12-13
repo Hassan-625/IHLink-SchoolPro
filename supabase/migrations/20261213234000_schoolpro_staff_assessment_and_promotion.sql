@@ -56,6 +56,9 @@ create index if not exists schoolpro_staff_assessment_member_idx
 alter table public.schoolpro_staff_assessment_criteria enable row level security;
 alter table public.schoolpro_staff_assessments enable row level security;
 alter table public.schoolpro_staff_assessment_events enable row level security;
+revoke all on public.schoolpro_staff_assessment_criteria from anon,authenticated;
+revoke all on public.schoolpro_staff_assessments from anon,authenticated;
+revoke all on public.schoolpro_staff_assessment_events from anon,authenticated;
 grant select on public.schoolpro_staff_assessment_criteria to authenticated;
 grant select on public.schoolpro_staff_assessments to authenticated;
 grant select on public.schoolpro_staff_assessment_events to authenticated;
@@ -63,13 +66,13 @@ create policy "SchoolPro staff assessment criteria read" on public.schoolpro_sta
  for select to authenticated using(private.has_school_access(school_id,array['proprietor','administrator','hr_officer']::public.school_member_role[]));
 create policy "SchoolPro staff assessments own or HR read" on public.schoolpro_staff_assessments
  for select to authenticated using(
-  exists(select 1 from public.schoolpro_members m where m.id=member_id and m.school_id=school_id and m.user_id=auth.uid())
+  exists(select 1 from public.schoolpro_members m where m.id=public.schoolpro_staff_assessments.member_id and m.school_id=public.schoolpro_staff_assessments.school_id and m.user_id=auth.uid())
   or private.has_school_access(school_id,array['proprietor','administrator','hr_officer']::public.school_member_role[])
  );
 create policy "SchoolPro staff assessment events own or HR read" on public.schoolpro_staff_assessment_events
  for select to authenticated using(
   exists(select 1 from public.schoolpro_staff_assessments a join public.schoolpro_members m on m.id=a.member_id and m.school_id=a.school_id
-   where a.id=assessment_id and a.school_id=school_id and (m.user_id=auth.uid() or private.has_school_access(a.school_id,array['proprietor','administrator','hr_officer']::public.school_member_role[])))
+   where a.id=public.schoolpro_staff_assessment_events.assessment_id and a.school_id=public.schoolpro_staff_assessment_events.school_id and (m.user_id=auth.uid() or private.has_school_access(a.school_id,array['proprietor','administrator','hr_officer']::public.school_member_role[])))
  );
 create or replace function private.capture_schoolpro_staff_assessment_event()
 returns trigger language plpgsql security definer set search_path=''
@@ -98,7 +101,7 @@ begin
   or not private.has_school_access(p_school,array['proprietor','administrator','hr_officer']::public.school_member_role[]) then
   raise exception 'HR or school leadership access is required to configure assessment criteria.';
  end if;
- if jsonb_typeof(p_criteria)<>'array' or jsonb_array_length(p_criteria)<1 or jsonb_array_length(p_criteria)>25 then
+ if p_criteria is null or jsonb_typeof(p_criteria)<>'array' or jsonb_array_length(p_criteria)<1 or jsonb_array_length(p_criteria)>25 then
   raise exception 'Configure between 1 and 25 assessment criteria.';
  end if;
  select count(distinct x->>'key'),sum((x->>'weight')::numeric) into v_count,v_total from jsonb_array_elements(p_criteria) x;
@@ -137,7 +140,7 @@ begin
  end if;
  if p_recommendation not in ('retain','promote','training','performance_improvement','no_promotion') then raise exception 'Choose a valid assessment recommendation.'; end if;
  if p_recommendation='promote' and length(trim(coalesce(p_proposed_position,''))) not between 2 and 120 then raise exception 'Enter the proposed position for a promotion recommendation.'; end if;
- if jsonb_typeof(p_scores)<>'object' then raise exception 'Provide a score for each active assessment criterion.'; end if;
+ if p_scores is null or jsonb_typeof(p_scores)<>'object' then raise exception 'Provide a score for each active assessment criterion.'; end if;
  select count(*) into v_count from public.schoolpro_staff_assessment_criteria where school_id=p_school and is_active;
  if v_count<1 then raise exception 'The school must configure assessment criteria before assessing staff.'; end if;
  if (select count(*) from jsonb_object_keys(p_scores))<>v_count then raise exception 'Scores must match all active assessment criteria.';
@@ -190,6 +193,7 @@ begin
   or not private.has_school_access(v_row.school_id,array['proprietor','administrator']::public.school_member_role[]) then
   raise exception 'Only the proprietor or administrator can approve staff assessments.';
  end if;
+ if exists(select 1 from public.schoolpro_members m where m.id=v_row.member_id and m.school_id=v_row.school_id and m.user_id=auth.uid()) then raise exception 'Another authorised person must review your own staff assessment.'; end if;
  if v_row.status<>'submitted' or p_decision not in ('approved','changes_requested','rejected') then raise exception 'Choose a submitted assessment and a valid review decision.'; end if;
  if p_decision in ('changes_requested','rejected') and length(trim(coalesce(p_note,'')))<5 then raise exception 'Explain the decision in at least five characters.';
  end if;
@@ -209,6 +213,9 @@ begin
  if auth.uid() is null or not private.is_active_account() or not private.schoolpro_operationally_active(v_row.school_id)
   or not private.has_school_access(v_row.school_id,array['proprietor','administrator']::public.school_member_role[]) then
   raise exception 'Only the proprietor or administrator can execute a staff promotion.';
+ end if;
+ if exists(select 1 from public.schoolpro_members m where m.id=v_row.member_id and m.school_id=v_row.school_id and m.user_id=auth.uid()) then
+  raise exception 'A proprietor or administrator cannot execute their own staff promotion.';
  end if;
  update public.schoolpro_members set position_title=trim(v_row.proposed_position)
  where id=v_row.member_id and school_id=v_row.school_id and status='active' and employment_status='active';

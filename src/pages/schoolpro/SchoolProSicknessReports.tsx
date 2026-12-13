@@ -12,7 +12,7 @@ import {parentSections,schoolSections,status} from './schoolShared';
 
 type Child={id:string;first_name:string;middle_name?:string|null;last_name:string;class_name:string};
 type Report={id:string;student_id:string;parent_user_id:string;reference_code:string;symptoms:string;started_on:string;severity:string;parent_notes:string|null;status:string;school_response:string|null;created_at:string};
-type Profile={id:string;student_id:string;allergies:string|null;disabilities_or_support_needs:string|null;recurrent_illnesses:string|null;blood_group:string|null;emergency_notes:string|null};
+type Profile={id:string;student_id:string;allergies:string|null;disabilities_or_support_needs:string|null;recurrent_illnesses:string|null;blood_group:string|null;emergency_notes:string|null;updated_at?:string};
 const name=(s?:Child)=>s?[s.first_name,s.middle_name,s.last_name].filter(Boolean).join(' '):'Student';
 const date=(v:string)=>new Date(v).toLocaleString('en-NG',{dateStyle:'medium',timeStyle:'short'});
 const staffRoles=['proprietor','administrator','vice_principal','head_teacher','nurse'];

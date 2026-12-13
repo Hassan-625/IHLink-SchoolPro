@@ -25,6 +25,11 @@ begin
  select m.school_id,p_user,p_permission,p_allowed,auth.uid(),now() from public.schoolpro_members m where m.user_id=p_user and m.school_id=p_school
  on conflict(school_id,user_id,permission) do update set allowed=excluded.allowed,granted_by=excluded.granted_by,updated_at=now();
  if not found then raise exception 'Target user is not a member of this school.'; end if;
+ if p_allowed and p_permission<>'view_finance' then
+  insert into public.schoolpro_finance_user_permissions(school_id,user_id,permission,allowed,granted_by,updated_at)
+  values(p_school,p_user,'view_finance',true,auth.uid(),now())
+  on conflict(school_id,user_id,permission) do update set allowed=true,granted_by=auth.uid(),updated_at=now();
+ end if;
 end;$function$;
 revoke all on function public.schoolpro_set_finance_user_permission(uuid,uuid,text,boolean) from public,anon;
 grant execute on function public.schoolpro_set_finance_user_permission(uuid,uuid,text,boolean) to authenticated;

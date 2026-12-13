@@ -67,6 +67,7 @@ begin
   raise exception 'The selected class or subject does not belong to this school or is unavailable.';
  end if;
  if v_role not in ('proprietor','administrator','super_administrator','head_teacher','headmistress','principal','vice_principal') then
+  if v_role not in ('teacher','class_teacher') then raise exception 'Only assigned teachers and academic reviewers can prepare schemes of work.'; end if;
   if not exists(select 1 from public.schoolpro_subject_assignments a where a.school_id=p_school and a.session=p_session
     and a.class_id=p_class and a.subject_id=p_subject and a.teacher_member_id=v_member.id)
    and not exists(select 1 from public.schoolpro_classes c where c.id=p_class and c.school_id=p_school and c.form_teacher_id=v_member.id) then
@@ -97,8 +98,10 @@ as $function$
 declare v_row public.schoolpro_schemes_of_work;
 begin
  select * into v_row from public.schoolpro_schemes_of_work where id=p_id for update;
- if v_row.id is null or v_row.created_by<>auth.uid() or v_row.status not in ('draft','changes_requested') then
-  raise exception 'Only your editable Scheme of Work can be submitted.';
+ if v_row.id is null or v_row.created_by<>auth.uid() or v_row.status not in ('draft','changes_requested')
+  or auth.uid() is null or not coalesce(private.is_active_account(),false) or not private.schoolpro_operationally_active(v_row.school_id)
+  or not exists(select 1 from public.schoolpro_members m where m.school_id=v_row.school_id and m.user_id=auth.uid()) then
+  raise exception 'Only your editable Scheme of Work in an active school membership can be submitted.';
  end if;
  if length(trim(v_row.objectives))<3 or length(trim(v_row.teaching_activities))<3 then
   raise exception 'Add learning objectives and teaching activities before submitting.';
@@ -113,7 +116,8 @@ declare v_row public.schoolpro_schemes_of_work;
 begin
  select * into v_row from public.schoolpro_schemes_of_work where id=p_id for update;
  if v_row.id is null then raise exception 'Scheme of Work not found.'; end if;
- if not exists(select 1 from public.schoolpro_members m where m.school_id=v_row.school_id and m.user_id=auth.uid()
+ if auth.uid() is null or not coalesce(private.is_active_account(),false) or not private.schoolpro_operationally_active(v_row.school_id)
+  or not exists(select 1 from public.schoolpro_members m where m.school_id=v_row.school_id and m.user_id=auth.uid()
   and m.role::text in ('proprietor','administrator','super_administrator','head_teacher','headmistress','principal','vice_principal')) then
   raise exception 'You are not authorised to review this Scheme of Work.';
  end if;

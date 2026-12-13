@@ -1,0 +1,73 @@
+name: Repair verified SchoolPro migration history
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: schoolpro-production-migration-history-repair
+  cancel-in-progress: false
+
+jobs:
+  repair-parent-calendar-responses:
+    name: Mark verified parent calendar migration as applied
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v3
+        with:
+          version: v3.stable
+
+      - name: Verify credentials are configured
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$SUPABASE_ACCESS_TOKEN" || { echo "Missing production environment secret SUPABASE_ACCESS_TOKEN"; exit 1; }
+          test -n "$SUPABASE_DB_PASSWORD" || { echo "Missing production environment secret SUPABASE_DB_PASSWORD"; exit 1; }
+
+      - name: Link the intended production project
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          set -euo pipefail
+          supabase link --project-ref lnqsroyiybutkfngbyge --password "$SUPABASE_DB_PASSWORD"
+
+      - name: Confirm migration is currently missing from remote history
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -euo pipefail
+          migration_status="$(supabase migration list)"
+          printf '%s\n' "$migration_status"
+          if printf '%s\n' "$migration_status" | awk -F '│' '$2 ~ /20261208090000/ { found=1 } END { exit !found }'; then
+            echo "Migration 20261208090000 is already recorded remotely; refusing to repair twice."
+            exit 1
+          fi
+
+      - name: Repair only the verified migration history entry
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -euo pipefail
+          supabase migration repair --status applied 20261208090000
+
+      - name: Verify repaired migration history
+        shell: bash
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -euo pipefail
+          supabase migration list

@@ -50,8 +50,8 @@ jobs:
         run: |
           set -euo pipefail
           migration_status="$(supabase migration list)"
-          printf '%s\\n' "$migration_status"
-          if printf '%s\\n' "$migration_status" | awk -F '│' '$2 ~ /20261208090000/ { found=1 } END { exit !found }'; then
+          printf '%s\n' "$migration_status"
+          if printf '%s\n' "$migration_status" | awk -F '│' '$2 ~ /20261208090000/ { found=1 } END { exit !found }'; then
             echo "Migration 20261208090000 is already recorded remotely; refusing to repair twice."
             exit 1
           fi

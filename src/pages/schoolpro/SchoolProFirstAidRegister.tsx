@@ -20,7 +20,8 @@ function localDateTime(){const d=new Date();return new Date(d.getTime()-d.getTim
 const blank=()=>({personType:'student' as 'student'|'staff',studentId:'',memberId:'',incidentAt:localDateTime(),incidentType:'injury',severity:'moderate',location:'',symptoms:'',treatment:'',supplies:'',outcome:'returned_to_class',referral:'',attendedBy:'',guardianContacted:false,guardianNote:'',followUpRequired:false,followUpAt:'',followUpNote:''});
 export function SchoolProFirstAidRegister(){
  const ctx=useSchoolProContext(),{user}=useAuth();const role=roleKey(ctx.role);
- const canManage=['proprietor','administrator','vice_principal','head_teacher','nurse'].includes(role);\n const canReport=canManage||['teacher','class_teacher'].includes(role);
+ const canManage=['proprietor','administrator','vice_principal','head_teacher','nurse'].includes(role);
+ const canReport=canManage||['teacher','class_teacher'].includes(role);
  const [members,setMembers]=useState<Member[]>([]),[students,setStudents]=useState<Student[]>([]),[records,setRecords]=useState<FirstAid[]>([]),[events,setEvents]=useState<Event[]>([]);
  const [form,setForm]=useState(blank()),[followups,setFollowups]=useState<Record<string,{note:string;date:string;status:string}>>({}),[closures,setClosures]=useState<Record<string,string>>({});
  const [statusFilter,setStatusFilter]=useState('all'),[personFilter,setPersonFilter]=useState('all'),[severityFilter,setSeverityFilter]=useState('all'),[search,setSearch]=useState('');

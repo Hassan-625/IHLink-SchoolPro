@@ -135,6 +135,7 @@ export function SchoolProExamTimetable(){
     </div>
     {canManage&&<div className="flex flex-wrap items-start gap-2">{row.status!=='cancelled'&&<Button size="sm" variant="secondary" onClick={()=>edit(row)}>Edit</Button>}{row.status==='draft'?<><Button size="sm" onClick={()=>void changeStatus(row,'published')} leftIcon={<Send className="h-3.5 w-3.5"/>}>Publish</Button><Button size="sm" variant="danger" onClick={()=>void removeDraft(row)} leftIcon={<Trash2 className="h-3.5 w-3.5"/>}>Delete</Button></>:row.status==='published'?<Button size="sm" variant="secondary" onClick={()=>void changeStatus(row,'draft')}>Unpublish</Button>:null}{row.status==='published'&&<Button size="sm" variant="danger" onClick={()=>void changeStatus(row,'cancelled')}>Cancel exam</Button>}</div>}
    </div>)}
+   </div>
    {!rows.length&&<div className="p-10 text-center text-sm text-muted">{loading?'Loading examination timetable…':'No examination entries have been scheduled for this session.'}</div>}
   </Card>
   <Card><h2 className="font-bold">Publishing and visibility</h2><p className="mt-2 text-sm text-muted">Only authorised school administrators and Exam Officers can create, edit, publish or cancel entries. Teachers can view published entries. Parents and students see published entries only for the class recorded in their selected academic session.</p></Card>

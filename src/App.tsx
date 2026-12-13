@@ -28,6 +28,7 @@ import { SchoolProStudents } from "@/pages/schoolpro/SchoolProStudents";
 import { SchoolProResults } from "@/pages/schoolpro/SchoolProResults";
 import { SchoolProFees } from "@/pages/schoolpro/SchoolProFees";
 import { SchoolProImprestExpenses } from "@/pages/schoolpro/SchoolProImprestExpenses";
+import { SchoolProSchemeOfWork } from "@/pages/schoolpro/SchoolProSchemeOfWork";
 import { SchoolProExamFees } from "@/pages/schoolpro/SchoolProExamFees";
 import { SchoolProLevies } from "@/pages/schoolpro/SchoolProLevies";
 import { SchoolProRemedialLearning } from "@/pages/schoolpro/SchoolProRemedialLearning";
@@ -235,6 +236,7 @@ export default function App(){
   <Route path="/schoolpro/workspace-deletion" element={<Guard permission="dashboard"><SchoolProWorkspaceDeletion/></Guard>} />
 
   {["timetable","assignments","announcements"].map(module=><Route key={module} path={"/schoolpro/"+module} element={<Guard><SchoolProModulePage module={module as "timetable"|"assignments"|"announcements"}/></Guard>}/>)}
+  <Route path="/schoolpro/scheme-of-work" element={<Guard permission="lesson-notes"><SchoolProSchemeOfWork/></Guard>}/>
   {["library","transport","hostel","inventory","payroll","calendar","lesson-notes","promotions","medical"].map(kind=><Route key={kind} path={"/schoolpro/"+kind} element={<Guard><SchoolProOperationalModule kind={kind as any}/></Guard>}/>)}
   {studentViews.map(kind=><Route key={kind} path={"/schoolpro/student-"+kind} element={<Guard><SchoolProStudentPortalView kind={kind}/></Guard>}/>)}
 

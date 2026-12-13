@@ -215,6 +215,7 @@ export default function App(){
   <Route path="/schoolpro/parent-health" element={<Guard><SchoolProParentCare view="health"/></Guard>}/>
   <Route path="/schoolpro/parent-sickness" element={<Guard><SchoolProSicknessReports/></Guard>}/>
   <Route path="/schoolpro/sickness-reports" element={<Guard permission="medical"><SchoolProSicknessReports staff/></Guard>}/>
+  <Route path="/schoolpro/first-aid-register" element={<Guard permission="medical"><SchoolProFirstAidRegister/></Guard>}/>
   <Route path="/schoolpro/parent-care" element={<Navigate to="/schoolpro/parent-concerns" replace/>}/>
   <Route path="/schoolpro/care-management" element={<Guard><SchoolProCareManagement/></Guard>}/>
   <Route path="/schoolpro/payments" element={<Guard><SchoolProPayments/></Guard>}/>

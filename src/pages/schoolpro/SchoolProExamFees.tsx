@@ -30,7 +30,7 @@ export function SchoolProExamFees(){
   setStudents((s.data||[]) as Student[]);setSchedules(((e.data||[]) as any[]).map(x=>({...x,amount:Number(x.amount)})));const candidateRows=(c.data||[]) as any[];const invoiceIds=candidateRows.map(x=>x.invoice_id);const invoiceResult=invoiceIds.length?await db.from('schoolpro_invoices').select('id,status,amount_due,amount_paid').in('id',invoiceIds):{data:[],error:null};if(invoiceResult.error)setMessage({error:true,text:customerMessage(invoiceResult.error.message)});const invoiceMap=new Map((invoiceResult.data||[]).map((x:any)=>[x.id,x]));setCandidates(candidateRows.map(x=>{const i=invoiceMap.get(x.invoice_id) as any;return {...x,invoice_status:i?.status||'unknown',amount_due:Number(i?.amount_due||0),amount_paid:Number(i?.amount_paid||0)}}));
  },[schoolId]);
  useEffect(()=>{void load()},[load]);
- const classes=useMemo(()=>[...new Set(students.map(s=>s.class_name).filter(Boolean))].sort(),[students]);
+ const classes=useMemo(()=>[...new Set(students.map(s=>s.class_name).filter(Boolean))].filter(c=>exam==='common_entrance'?/^primary\\b/i.test(c):exam==='jssce'?/^jss\\s*3\\b/i.test(c):/^sss\\s*3\\b/i.test(c)).sort(),[students,exam]);
  const eligible=useMemo(()=>students.filter(s=>s.class_name===candidateClass),[students,candidateClass]);
  async function create(){
   if(!supabase||!schoolId||busy)return;
@@ -48,7 +48,7 @@ export function SchoolProExamFees(){
  {!schoolId?<Card><p className="text-sm text-muted">Select a school workspace to manage examination fees.</p></Card>:<>
  <Card><h3 className="font-bold">Create examination schedule and register candidates</h3><p className="mt-1 text-sm text-muted">Each selected candidate receives an examination invoice in the existing SchoolPro finance ledger. Candidate selection is restricted to active students in the chosen class.</p>
  <div className="mt-4 grid gap-3 md:grid-cols-2">
- <label className="text-sm">Examination<select className={field} value={exam} onChange={e=>setExam(e.target.value)}>{examTypes.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
+ <label className="text-sm">Examination<select className={field} value={exam} onChange={e=>{setExam(e.target.value);setCandidateClass('');setSelected([])}}>{examTypes.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
  <label className="text-sm">Academic session<input className={field} placeholder="e.g. 2026/2027" value={session} onChange={e=>setSession(e.target.value)}/></label>
  <label className="text-sm">Candidate class<select className={field} value={candidateClass} onChange={e=>{setCandidateClass(e.target.value);setSelected([])}}><option value="">Select class</option>{classes.map(c=><option key={c} value={c}>{c}</option>)}</select></label>
  <label className="text-sm">Examination charge (₦)<input className={field} type="number" min="1" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)} placeholder="Enter amount"/></label>

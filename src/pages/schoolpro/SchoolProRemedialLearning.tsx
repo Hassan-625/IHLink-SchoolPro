@@ -26,11 +26,11 @@ export function SchoolProRemedialLearning(){
   const [s,e,t]=await Promise.all([
    supabase.from('schoolpro_students').select('id,first_name,middle_name,last_name,class_name').eq('school_id',ctx.schoolId).eq('status','active').order('first_name'),
    supabase.from('schoolpro_remedial_enrolments').select('*').eq('school_id',ctx.schoolId).order('updated_at',{ascending:false}),
-   supabase.from('schoolpro_members').select('id,profile:profiles!schoolpro_members_user_id_fkey(first_name,last_name)').eq('school_id',ctx.schoolId).in('role',['teacher','class_teacher']).order('created_at')
+   supabase.from('schoolpro_members').select('id,user_id,profile:profiles!schoolpro_members_user_id_fkey(first_name,last_name)').eq('school_id',ctx.schoolId).in('role',['teacher','class_teacher']).order('created_at')
   ]);
   if(s.error||e.error||t.error)setNotice(customerMessage(s.error?.message||e.error?.message||t.error?.message||'Unable to load remedial records.'));
   const roster=(s.data||[]) as Student[],enrolments=(e.data||[]) as Enrolment[];
-  setStudents(roster);setRows(enrolments);setStaff((t.data||[]).map((x:any)=>({id:x.id,name:[x.profile?.first_name,x.profile?.last_name].filter(Boolean).join(' ')||'Teacher'})));
+  setStudents(roster);setRows(enrolments);setStaff((t.data||[]).map((x:any)=>({id:x.user_id,name:[x.profile?.first_name,x.profile?.last_name].filter(Boolean).join(' ')||'Teacher'})));
   setSelected(v=>enrolments.some(x=>x.id===v)?v:enrolments[0]?.id||'');setStudentId(v=>roster.some(x=>x.id===v)?v:roster[0]?.id||'');setLoading(false);
  },[ctx.schoolId]);
  useEffect(()=>{void load();},[load]);

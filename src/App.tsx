@@ -43,6 +43,7 @@ import { SchoolProJudgePortal } from "@/pages/schoolpro/SchoolProJudgePortal";
 import { SchoolProClasses } from "@/pages/schoolpro/SchoolProClasses";
 import { SchoolProSubjects } from "@/pages/schoolpro/SchoolProSubjects";
 import { SchoolProAttendance } from "@/pages/schoolpro/SchoolProAttendance";
+import { SchoolProAttendanceEligibility } from "@/pages/schoolpro/SchoolProAttendanceEligibility";
 import { SchoolProTeacherDashboard } from "@/pages/schoolpro/SchoolProTeacherDashboard";
 import { SchoolProParentDashboard } from "@/pages/schoolpro/SchoolProParentDashboard";
 import { SchoolProParentAcademicModules } from "@/pages/schoolpro/SchoolProParentAcademicModules";
@@ -176,6 +177,7 @@ export default function App(){
   <Route path="/schoolpro/classes" element={<Guard permission="classes"><SchoolProClasses/></Guard>}/>
   <Route path="/schoolpro/subjects" element={<Guard permission="subjects"><SchoolProSubjects/></Guard>}/>
   <Route path="/schoolpro/attendance" element={<Guard permission="attendance"><SchoolProAttendance/></Guard>}/>
+  <Route path="/schoolpro/attendance-eligibility" element={<Guard permission="attendance"><SchoolProAttendanceEligibility/></Guard>}/>
   <Route path="/schoolpro/parents" element={<Guard permission="parents"><SchoolProParents/></Guard>}/>
   <Route path="/schoolpro/report-card" element={<Guard><SchoolProReportCard/></Guard>}/>
   <Route path="/schoolpro/class-results-print" element={<Guard permission="reports"><SchoolProClassResultsPrint/></Guard>}/>

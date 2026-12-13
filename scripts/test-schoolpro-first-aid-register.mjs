@@ -13,7 +13,7 @@ assert.match(migration,/p_guardian_contacted and p_guardian_contacted_at is null
 assert.match(migration,/p_referral_required and length\(trim\(coalesce\(p_referral_destination,''\)\)\)<2/,'hospital referrals require a destination');
 assert.match(migration,/p_follow_up_required and p_follow_up_at is null/,'required follow-up must have a date');
 assert.match(migration,/p_status='closed' and length\(trim\(coalesce\(p_outcome,''\)\)\)<3/,'incident closure requires an outcome');
-assert.match(page,/Record a student incident/);
+assert.match(page,/Report a student incident/);
 assert.match(page,/Clinic treatment and follow-up/);
 assert.match(app,/path="\/schoolpro\/first-aid"/);
 assert.match(nav,/First Aid Register/);

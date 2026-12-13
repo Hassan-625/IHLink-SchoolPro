@@ -47,11 +47,11 @@ on public.schoolpro_admission_requirement_checks for all to authenticated
 using (private.has_school_access(school_id, array['proprietor'::public.school_member_role,'administrator'::public.school_member_role,'registrar'::public.school_member_role,'admissions_officer'::public.school_member_role]))
 with check (
   private.has_school_access(school_id, array['proprietor'::public.school_member_role,'administrator'::public.school_member_role,'registrar'::public.school_member_role,'admissions_officer'::public.school_member_role])
-  and exists (select 1 from public.schoolpro_admissions a where a.id=application_id and a.school_id=school_id)
+  and exists (select 1 from public.schoolpro_admissions a where a.id=application_id and a.school_id=schoolpro_admission_requirement_checks.school_id)
 );
 
 grant select, insert, update, delete on public.schoolpro_admission_requirement_templates to authenticated;
-grant select, insert, update, delete on public.schoolpro_admission_requirement_checks to authenticated;
+grant select, insert, update, delete on public.schoolpro_admission_requirement_checks to authenticated;\n\ncreate or replace function private.schoolpro_validate_admission_requirement_check()\nreturns trigger language plpgsql security definer set search_path = ''\nas $function$\nbegin\n  if not exists (select 1 from public.schoolpro_admissions a where a.id=new.application_id and a.school_id=new.school_id) then\n    raise exception 'Admission requirement must belong to an application in the same school';\n  end if;\n  if new.template_id is not null and not exists (select 1 from public.schoolpro_admission_requirement_templates t where t.id=new.template_id and t.school_id=new.school_id) then\n    raise exception 'Admission requirement template belongs to another school';\n  end if;\n  return new;\nend;\n$function$;\nrevoke all on function private.schoolpro_validate_admission_requirement_check() from public, anon, authenticated;\ndrop trigger if exists schoolpro_validate_admission_requirement_check on public.schoolpro_admission_requirement_checks;\ncreate trigger schoolpro_validate_admission_requirement_check before insert or update on public.schoolpro_admission_requirement_checks for each row execute function private.schoolpro_validate_admission_requirement_check();
 
 create or replace function private.schoolpro_snapshot_admission_requirements()
 returns trigger language plpgsql security definer set search_path = ''

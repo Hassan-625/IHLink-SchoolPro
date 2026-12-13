@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const migration=readFileSync('supabase/migrations/20261213250000_schoolpro_configurable_admission_requirements.sql','utf8');
+const page=readFileSync('src/pages/schoolpro/SchoolProAdmissionsWorkspace.tsx','utf8');
+assert.match(migration,/schoolpro_admission_requirement_templates/);
+assert.match(migration,/schoolpro_admission_requirement_checks/);
+assert.match(migration,/private\.has_school_access\(school_id, array\['proprietor'::public\.school_member_role,'administrator'::public\.school_member_role,'registrar'::public\.school_member_role,'admissions_officer'::public\.school_member_role\]\)/);
+assert.match(migration,/schoolpro_snapshot_admission_requirements/);
+assert.match(migration,/schoolpro_validate_admission_requirement_check/);
+assert.match(migration,/schoolpro_guard_admission_requirement_completion/);
+assert.match(migration,/c\.is_required=true and c\.status not in \('verified','waived'\)/);
+assert.match(migration,/A review note is required when waiving an admission requirement/);
+assert.match(page,/Admission requirements/);
+assert.match(page,/Applicant requirement checklist/);
+assert.match(page,/Waive with reason/);
+assert.match(page,/verify_schoolpro_admission_document/);
+assert.match(page,/finalize_schoolpro_enrollment/);
+console.log('Configurable admission requirements, applicant snapshots, tenant isolation and enrolment guard checks passed.');

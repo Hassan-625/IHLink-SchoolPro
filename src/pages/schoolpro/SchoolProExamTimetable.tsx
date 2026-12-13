@@ -79,7 +79,7 @@ export function SchoolProExamTimetable(){
   if(!examTitle.trim()||!classId||!subjectId||!examDate||!startTime||!endTime){setError('Complete the exam title, class, subject, date and time.');return;}
   if(endTime<=startTime){setError('The end time must be later than the start time.');return;}
   setSaving(true);setError('');setNotice('');
-  const payload={school_id:ctx.schoolId,session,exam_title:examTitle.trim(),exam_type:examType,exam_date:examDate,start_time:startTime,end_time:endTime,class_id:classId,subject_id:subjectId,venue:venue.trim()||null,instructions:instructions.trim()||null,updated_by:user.id};
+  const payload={school_id:ctx.schoolId,session,exam_title:examTitle.trim(),exam_type:examType,exam_date:examDate,start_time:startTime,end_time:endTime,class_id:classId,subject_id:subjectId,venue:venue.trim()||null,instructions:instructions.trim()||null,updated_by:user.id,updated_at:new Date().toISOString()};
   const result=editingId
    ? await supabase.from('schoolpro_exam_timetable_entries').update(payload).eq('id',editingId).eq('school_id',ctx.schoolId)
    : await supabase.from('schoolpro_exam_timetable_entries').insert({...payload,created_by:user.id,status:'draft'});

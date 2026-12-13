@@ -158,7 +158,7 @@ begin
   values(p_school,p_member,trim(p_session),trim(p_term),coalesce(trim(p_current_position),''),nullif(trim(coalesce(p_proposed_position,'')),''),p_recommendation,p_scores,v_snapshot,v_score,coalesce(p_assessor_note,''),auth.uid())
   returning id into v_assessment;
  else
-  update public.schoolpro_staff_assessments set current_position=coalesce(trim(p_current_position),''),proposed_position=nullif(trim(coalesce(p_proposed_position,'')),''),
+  update public.schoolpro_staff_assessments set session=trim(p_session),term=trim(p_term),current_position=coalesce(trim(p_current_position),''),proposed_position=nullif(trim(coalesce(p_proposed_position,'')),''),
    recommendation=p_recommendation,scores=p_scores,criteria_snapshot=v_snapshot,overall_score=v_score,assessor_note=coalesce(p_assessor_note,''),
    updated_at=now()
   where id=p_id and school_id=p_school and member_id=p_member and assessed_by=auth.uid() and status in ('draft','changes_requested')

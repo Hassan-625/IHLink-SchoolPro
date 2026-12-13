@@ -27,7 +27,6 @@ export function SchoolProImprestExpenses(){
  const ctx=useSchoolProContext();
  const {session}=useSchoolSession();
  const role=roleKey(ctx.role);
- const canManage=profile?.role==='super_admin'||['proprietor','administrator','accountant','bursar','super_administrator','super_admin'].includes(role);
  const canManageAccess=profile?.role==='super_admin'||['proprietor','administrator','super_administrator','super_admin'].includes(role);
  const [imprests,setImprests]=useState<ImprestRow[]>([]);
  const [expenses,setExpenses]=useState<ExpenseRow[]>([]);
@@ -57,23 +56,28 @@ export function SchoolProImprestExpenses(){
  const [financeGrants,setFinanceGrants]=useState<Record<string,boolean>>({});
  const [accessMember,setAccessMember]=useState('');
  const [accessBusy,setAccessBusy]=useState(false);
+ const [myFinancePermissions,setMyFinancePermissions]=useState<string[]>([]);
+ const canManage=profile?.role==='super_admin'||['proprietor','administrator','accountant','bursar','super_administrator','super_admin'].includes(role)||myFinancePermissions.some(p=>financeAccessOptions.some(([key])=>key===p));
+ const canConfigureForms=canManageAccess||myFinancePermissions.includes('configure_forms');
+ const canExport=canManage||myFinancePermissions.includes('export_reports');
 
  const load=useCallback(async()=>{
   if(!supabase||!ctx.schoolId||!session){setImprests([]);setExpenses([]);setLoading(false);return;}
   setLoading(true);setError('');
-  const [requestResult,expenseResult,configResult,membersResult,grantsResult]=await Promise.all([
+  const [requestResult,expenseResult,configResult,membersResult,grantsResult,myGrantsResult]=await Promise.all([
    fetchSchoolRows(supabase.from('schoolpro_imprest_requests').select('*').eq('school_id',ctx.schoolId).eq('session',session).order('created_at',{ascending:false})),
    fetchSchoolRows(supabase.from('schoolpro_expense_entries').select('*,imprest:schoolpro_imprest_requests(id,purpose,status)').eq('school_id',ctx.schoolId).eq('session',session).order('expense_date',{ascending:false})),
    supabase.from('schoolpro_finance_form_configs').select('*').eq('school_id',ctx.schoolId),
    canManageAccess?supabase.from('schoolpro_members').select('id,user_id,role,profiles:user_id(first_name,last_name,email)').eq('school_id',ctx.schoolId):Promise.resolve({data:[],error:null} as any),
-   canManageAccess?supabase.from('schoolpro_finance_user_permissions').select('user_id,permission,allowed').eq('school_id',ctx.schoolId):Promise.resolve({data:[],error:null} as any)
+   canManageAccess?supabase.from('schoolpro_finance_user_permissions').select('user_id,permission,allowed').eq('school_id',ctx.schoolId):Promise.resolve({data:[],error:null} as any),
+   user?.id?supabase.from('schoolpro_finance_user_permissions').select('permission,allowed').eq('school_id',ctx.schoolId).eq('user_id',user.id):Promise.resolve({data:[],error:null} as any)
   ]);
-  const issue=requestResult.error||expenseResult.error||configResult.error||membersResult.error||grantsResult.error;
+  const issue=requestResult.error||expenseResult.error||configResult.error||membersResult.error||grantsResult.error||myGrantsResult.error;
   if(issue){setError(customerMessage(issue.message));setImprests([]);setExpenses([]);setLoading(false);return;}
   setImprests((requestResult.data||[]) as ImprestRow[]);
   setExpenses((expenseResult.data||[]) as ExpenseRow[]);
   setConfigs(Object.fromEntries((configResult.data||[]).map((row:any)=>[row.form_kind,{form_kind:row.form_kind,title:row.title,instructions:row.instructions,fields:Array.isArray(row.fields)?row.fields:[]}])));
-  setFinanceMembers((membersResult.data||[]) as any[]);setFinanceGrants(Object.fromEntries((grantsResult.data||[]).map((g:any)=>[`${g.user_id}:${g.permission}`,g.allowed])));
+  setFinanceMembers((membersResult.data||[]) as any[]);setFinanceGrants(Object.fromEntries((grantsResult.data||[]).map((g:any)=>[`${g.user_id}:${g.permission}`,g.allowed])));setMyFinancePermissions((myGrantsResult.data||[]).filter((g:any)=>g.allowed).map((g:any)=>g.permission));
   setLoading(false);
  },[ctx.schoolId,session]);
 
@@ -86,7 +90,7 @@ export function SchoolProImprestExpenses(){
  function clearExpense(){setExpenseImprest('');setExpenseCategory('other');setExpenseDescription('');setExpensePayee('');setExpenseDate(new Date().toISOString().slice(0,10));setExpenseAmount('');setReceiptReference('');}
 
  async function saveFormConfig(kind:'imprest'|'expense'){
-  if(!supabase||!ctx.schoolId||!user||!canManage)return;
+  if(!supabase||!ctx.schoolId||!user||!canConfigureForms)return;
   const current=configs[kind]||{form_kind:kind,title:kind==='imprest'?'Imprest Request':'Expense Entry',instructions:'',fields:[]};
   const result=await supabase.from('schoolpro_finance_form_configs').upsert({school_id:ctx.schoolId,form_kind:kind,title:current.title.trim()|| (kind==='imprest'?'Imprest Request':'Expense Entry'),instructions:formInstructions[kind]??current.instructions,fields:current.fields,updated_by:user.id,updated_at:new Date().toISOString()},{onConflict:'school_id,form_kind'});
   if(result.error){setError(customerMessage(result.error.message));return;}
@@ -106,7 +110,7 @@ export function SchoolProImprestExpenses(){
   setFinanceGrants(x=>({...x,[`${accessMember}:${permission}`]:allowed}));setNotice('Personnel finance permission updated.');
  }
  async function exportWorkbook(){
-  if(!canManage)return;setExporting(true);setError('');
+  if(!canExport)return;setExporting(true);setError('');
   try{
    const workbook=new ExcelJS.Workbook();workbook.creator='SchoolPro';workbook.created=new Date();
    const addSheet=(name:string,rows:Record<string,unknown>[])=>{const sheet=workbook.addWorksheet(name);sheet.columns=rows.length?Object.keys(rows[0]).map(key=>({header:key.replaceAll('_',' ').toUpperCase(),key,width:Math.min(34,Math.max(14,key.length+5))})): [{header:'No records',key:'empty',width:24}];if(rows.length)sheet.addRows(rows);sheet.getRow(1).font={bold:true};sheet.views=[{state:'frozen',ySplit:1}];sheet.autoFilter=rows.length?{from:'A1',to:{row:1,column:sheet.columns.length}}:undefined;};
@@ -117,7 +121,7 @@ export function SchoolProImprestExpenses(){
   }catch(e){setError(customerMessage(e instanceof Error?e.message:'Could not create Excel workbook.'));}finally{setExporting(false);}
  }
  async function submitRequest(){
-  if(!supabase||!user||!ctx.schoolId||!session||!canManage)return;
+  if(!supabase||!user||!ctx.schoolId||!session||!(canManage||myFinancePermissions.includes('submit_imprest')))return;
   const fields=configs.imprest?.fields||[];if(fields.some(f=>f.required&&(f.type==='checkbox'?!Boolean(customValues['imprest:'+f.key]):!String(customValues['imprest:'+f.key]??'').trim()))){setError('Complete all required custom imprest fields.');return;}
   const extra=Object.fromEntries(fields.map(f=>[f.key,customValues['imprest:'+f.key]??'']));
   const amount=Number(requestAmount);
@@ -130,7 +134,7 @@ export function SchoolProImprestExpenses(){
  }
 
  async function submitExpense(){
-  if(!supabase||!user||!ctx.schoolId||!session||!canManage)return;
+  if(!supabase||!user||!ctx.schoolId||!session||!(canManage||myFinancePermissions.includes('submit_expense')))return;
   const fields=configs.expense?.fields||[];if(fields.some(f=>f.required&&(f.type==='checkbox'?!Boolean(customValues['expense:'+f.key]):!String(customValues['expense:'+f.key]??'').trim()))){setError('Complete all required custom expense fields.');return;}
   const extra=Object.fromEntries(fields.map(f=>[f.key,customValues['expense:'+f.key]??'']));
   const amount=Number(expenseAmount);
@@ -181,8 +185,8 @@ export function SchoolProImprestExpenses(){
   {notice&&<p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">{notice}</p>}
   <div className="flex justify-end"><Button size="sm" variant="secondary" disabled={loading} onClick={()=>void load()} leftIcon={<RefreshCw className="h-4 w-4"/>}>Refresh</Button></div>
 
-  {canManage&&<div className="flex flex-wrap justify-end gap-2"><Button size="sm" variant="secondary" disabled={exporting||loading} onClick={()=>void exportWorkbook()} leftIcon={<FileSpreadsheet className="h-4 w-4"/>}>{exporting?'Preparing Excel…':'Download Excel workbook'}</Button></div>}
-  {canManage&&<Card><h2 className="flex items-center gap-2 font-bold"><Settings2 className="h-5 w-5"/>Configure school forms</h2><p className="mt-1 text-xs text-muted">Add school-specific fields to imprest and expense submissions. Core financial fields and approval controls remain protected.</p><div className="mt-4 grid gap-4 lg:grid-cols-2">{(['imprest','expense'] as const).map(kind=>{const config=configs[kind]||{form_kind:kind,title:kind==='imprest'?'Imprest Request':'Expense Entry',instructions:'',fields:[]};return <section key={kind} className="rounded-xl border p-3"><h3 className="font-semibold">{kind==='imprest'?'Imprest request form':'Expense entry form'}</h3><label className="mt-2 block text-sm">Form title<input className="mt-1 w-full rounded-lg border p-2" value={config.title} onChange={e=>setConfigs(x=>({...x,[kind]:{...config,title:e.target.value}}))}/></label><label className="mt-3 block text-sm">Form instructions<textarea className="mt-1 w-full rounded-lg border p-2" rows={2} value={formInstructions[kind]??config.instructions??''} onChange={e=>setFormInstructions(x=>({...x,[kind]:e.target.value}))}/></label><div className="mt-3 space-y-2">{config.fields.map(field=><div key={field.key} className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 p-2 text-sm"><span>{field.label} · {field.type}{field.required?' · required':''}</span><Button size="sm" variant="danger" onClick={()=>setConfigs(x=>({...x,[kind]:{...config,fields:config.fields.filter(f=>f.key!==field.key)}}))}><Trash2 className="h-4 w-4"/></Button></div>)}</div><div className="mt-3 grid gap-2 sm:grid-cols-2"><input className="rounded-lg border p-2 text-sm" placeholder="New field label" value={draftField.kind===kind?draftField.label:''} onChange={e=>setDraftField(x=>({...x,kind,label:e.target.value}))}/><select className="rounded-lg border p-2 text-sm" value={draftField.kind===kind?draftField.type:'text'} onChange={e=>setDraftField(x=>({...x,kind,type:e.target.value as FinanceField['type']}))}><option value="text">Short text</option><option value="number">Number</option><option value="date">Date</option><option value="textarea">Long text</option><option value="checkbox">Yes / No</option></select></div><label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={draftField.kind===kind?draftField.required:false} onChange={e=>setDraftField(x=>({...x,kind,required:e.target.checked}))}/>Required field</label><div className="mt-3 flex flex-wrap gap-2"><Button size="sm" variant="secondary" onClick={addCustomField} leftIcon={<Plus className="h-4 w-4"/>}>Add field</Button><Button size="sm" onClick={()=>void saveFormConfig(kind)}>Save {kind} form</Button></div></section>})}</div></Card>}
+  {canManage&&<div className="flex flex-wrap justify-end gap-2"><Button size="sm" variant="secondary" disabled={!canExport||exporting||loading} onClick={()=>void exportWorkbook()} leftIcon={<FileSpreadsheet className="h-4 w-4"/>}>{exporting?'Preparing Excel…':'Download Excel workbook'}</Button></div>}
+  {canConfigureForms&&<Card><h2 className="flex items-center gap-2 font-bold"><Settings2 className="h-5 w-5"/>Configure school forms</h2><p className="mt-1 text-xs text-muted">Add school-specific fields to imprest and expense submissions. Core financial fields and approval controls remain protected.</p><div className="mt-4 grid gap-4 lg:grid-cols-2">{(['imprest','expense'] as const).map(kind=>{const config=configs[kind]||{form_kind:kind,title:kind==='imprest'?'Imprest Request':'Expense Entry',instructions:'',fields:[]};return <section key={kind} className="rounded-xl border p-3"><h3 className="font-semibold">{kind==='imprest'?'Imprest request form':'Expense entry form'}</h3><label className="mt-2 block text-sm">Form title<input className="mt-1 w-full rounded-lg border p-2" value={config.title} onChange={e=>setConfigs(x=>({...x,[kind]:{...config,title:e.target.value}}))}/></label><label className="mt-3 block text-sm">Form instructions<textarea className="mt-1 w-full rounded-lg border p-2" rows={2} value={formInstructions[kind]??config.instructions??''} onChange={e=>setFormInstructions(x=>({...x,[kind]:e.target.value}))}/></label><div className="mt-3 space-y-2">{config.fields.map(field=><div key={field.key} className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 p-2 text-sm"><span>{field.label} · {field.type}{field.required?' · required':''}</span><Button size="sm" variant="danger" onClick={()=>setConfigs(x=>({...x,[kind]:{...config,fields:config.fields.filter(f=>f.key!==field.key)}}))}><Trash2 className="h-4 w-4"/></Button></div>)}</div><div className="mt-3 grid gap-2 sm:grid-cols-2"><input className="rounded-lg border p-2 text-sm" placeholder="New field label" value={draftField.kind===kind?draftField.label:''} onChange={e=>setDraftField(x=>({...x,kind,label:e.target.value}))}/><select className="rounded-lg border p-2 text-sm" value={draftField.kind===kind?draftField.type:'text'} onChange={e=>setDraftField(x=>({...x,kind,type:e.target.value as FinanceField['type']}))}><option value="text">Short text</option><option value="number">Number</option><option value="date">Date</option><option value="textarea">Long text</option><option value="checkbox">Yes / No</option></select></div><label className="mt-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={draftField.kind===kind?draftField.required:false} onChange={e=>setDraftField(x=>({...x,kind,required:e.target.checked}))}/>Required field</label><div className="mt-3 flex flex-wrap gap-2"><Button size="sm" variant="secondary" onClick={addCustomField} leftIcon={<Plus className="h-4 w-4"/>}>Add field</Button><Button size="sm" onClick={()=>void saveFormConfig(kind)}>Save {kind} form</Button></div></section>})}</div></Card>}
 
   {canManageAccess&&<Card><h2 className="font-bold">Personnel finance access</h2><p className="mt-1 text-xs text-muted">Assign finance responsibilities to individual members of this school. Permissions are checked by database policies and finance approval functions.</p><select className="mt-3 w-full rounded-lg border p-3" value={accessMember} onChange={e=>setAccessMember(e.target.value)}><option value="">Select school personnel</option>{financeMembers.map(m=><option key={m.id} value={m.user_id}>{[m.profiles?.first_name,m.profiles?.last_name].filter(Boolean).join(' ')||m.profiles?.email||m.user_id} · {m.role}</option>)}</select>{accessMember&&<div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{financeAccessOptions.map(([permission,label])=><label key={permission} className="flex items-center gap-2 rounded-lg border p-3 text-sm"><input type="checkbox" disabled={accessBusy} checked={financeGrants[`${accessMember}:${permission}`]===true} onChange={e=>void updateFinanceAccess(permission,e.target.checked)}/><span>{label}</span></label>)}</div>}</Card>}
   {canManage&&<div className="grid gap-4 xl:grid-cols-2">

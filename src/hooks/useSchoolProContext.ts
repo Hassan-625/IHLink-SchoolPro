@@ -10,8 +10,8 @@ export function useSchoolProContext():SchoolContext{
  const {user,profile,loading:authLoading}=useAuth();const {search,pathname}=useLocation();
  const rememberedPortal=user?localStorage.getItem('ihlink_schoolpro_portal_'+user.id):null;
  const sharedPortal=/^\/schoolpro\/(profile|report-card|transcript|receipts|invoices|payments|notifications)(\/|$)/.test(pathname);
- const studentPortal=/^\/schoolpro\/student-(dashboard|results|attendance|fees|timetable|assignments|cbt|library|announcements)(\/|$)/.test(pathname)||(sharedPortal&&rememberedPortal==='student');
- const parentPortal=/^\/schoolpro\/parent-(dashboard|results|attendance|fees|notifications)(\/|$)/.test(pathname)||(sharedPortal&&rememberedPortal==='parent');
+ const studentPortal=/^\/schoolpro\/student-(dashboard|results|attendance|fees|timetable|exam-timetable|assignments|cbt|library|announcements)(\/|$)/.test(pathname)||(sharedPortal&&rememberedPortal==='student');
+ const parentPortal=/^\/schoolpro\/parent-(dashboard|results|attendance|fees|exam-timetable|notifications)(\/|$)/.test(pathname)||(sharedPortal&&rememberedPortal==='parent');
  const staffPortal=pathname==='/schoolpro/teacher-dashboard'||(!studentPortal&&!parentPortal&&!/^\/schoolpro\/(proprietor|admin)-dashboard$/.test(pathname)&&rememberedPortal==='staff');
  const ownerPortal=pathname==='/schoolpro/proprietor-dashboard'||pathname==='/schoolpro/admin-dashboard';
  const portalScope=studentPortal?'student':parentPortal?'parent':staffPortal?'staff':ownerPortal?'owner':rememberedPortal==='owner'?'owner':'general';const requested=new URLSearchParams(search).get('school_id');

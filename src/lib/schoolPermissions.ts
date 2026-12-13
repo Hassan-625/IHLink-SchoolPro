@@ -4,7 +4,7 @@ const modules:Record<string,string>={
   'former-students':'results','transcript':'results','results':'results','result-templates':'results','report-card':'results','broadsheet':'reports','academic-analytics':'reports',
   'class-results-print':'reports','reports':'reports','fees':'finance','payments':'finance',
   'receipts':'finance','invoices':'finance','invoice-design':'finance','subscription':'finance',
-  'classes':'classes','subjects':'subjects','attendance':'attendance','timetable':'timetable',
+  'classes':'classes','subjects':'subjects','attendance':'attendance','timetable':'timetable','exam-timetable':'results',
   'assignments':'assignments','admissions':'admissions','admission-operations':'admissions','question-bank':'cbt','cbt':'cbt',
   'library':'library','staff':'staff','parents':'parents','transport':'transport','hostel':'hostel',
   'inventory':'inventory','discipline':'discipline','medical':'medical','documents':'documents',

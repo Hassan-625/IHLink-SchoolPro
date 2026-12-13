@@ -143,6 +143,8 @@ export default function App(){
   <Route path="/schoolpro/contact" element={<Navigate to="/schoolpro/get-in-touch" replace/>}/>
   <Route path="/schoolpro/get-in-touch" element={<SchoolProSupport/>}/>
   <Route path="/schoolpro/login" element={<SchoolProLogin/>}/>
+  <Route path="/schoolpro/proprietor-login" element={<SchoolProLogin role="proprietor"/>}/>
+  <Route path="/schoolpro/administrator-login" element={<SchoolProLogin role="administrator"/>}/>
   <Route path="/schoolpro/parent-login" element={<SchoolProLogin/>}/>
   <Route path="/schoolpro/student-login" element={<SchoolProLogin/>}/>
   <Route path="/schoolpro/teacher-login" element={<SchoolProLogin/>}/>

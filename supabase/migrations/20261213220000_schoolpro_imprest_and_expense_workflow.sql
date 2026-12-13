@@ -286,7 +286,7 @@ begin
   raise exception 'You are not authorised to review expenses.';
  end if;
  if v_expense.status<>'submitted' then raise exception 'Only submitted expenses can be reviewed.'; end if;
- if p_decision not in ('approve','reject') then raise exception 'Choose approve or reject.'; end if;
+ if p_decision is null or p_decision not in ('approve','reject') then raise exception 'Choose approve or reject.'; end if;
  if p_decision='approve' and v_expense.imprest_id is not null then
   select * into v_request from public.schoolpro_imprest_requests where id=v_expense.imprest_id for update;
   if v_request.id is null or v_request.status<>'disbursed' then raise exception 'The linked imprest is not open for expenses.'; end if;

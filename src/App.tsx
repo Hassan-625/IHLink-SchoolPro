@@ -37,6 +37,7 @@ import { SchoolProClassResultsPrint } from "@/pages/schoolpro/SchoolProClassResu
 import { SchoolProStaff } from "@/pages/schoolpro/SchoolProStaff";
 import { SchoolProStaffDiscipline } from "@/pages/schoolpro/SchoolProStaffDiscipline";
 import { SchoolProStaffAssessment } from "@/pages/schoolpro/SchoolProStaffAssessment";
+import { SchoolProFirstAidRegister } from "@/pages/schoolpro/SchoolProFirstAidRegister";
 import { SchoolProDiscipline } from "@/pages/schoolpro/SchoolProDiscipline";
 import { SchoolProLeave } from "@/pages/schoolpro/SchoolProLeave";
 import { SchoolProGames } from "@/pages/schoolpro/SchoolProGames";

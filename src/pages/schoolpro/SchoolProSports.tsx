@@ -6,10 +6,11 @@ import {ModulePage} from '@/components/ModulePage';
 import {Card} from '@/components/ui/Card';
 import {Button} from '@/components/ui/Button';
 import {schoolSections,teacherSections} from './schoolShared';
+import {SchoolStudentSelect} from '@/components/SchoolStudentSelect';
 
 type Team={id:string;name:string;sport:string;age_group:string|null;section_key:string|null;house_id:string|null;exclusive_membership:boolean;is_active:boolean};
 type Staff={id:string;role:string;status:string;employment_status:string;profile:{first_name:string|null;last_name:string|null;email:string}|null};
-type Student={id:string;first_name:string;middle_name:string|null;last_name:string;admission_number:string|null;class_name:string|null;status:string};
+type Student={id:string;first_name:string;middle_name:string|null;last_name:string;admission_number:string|null;class_name:string|null;class_id?:string|null;status:string};
 type Session={id:string;team_id:string;title:string;starts_at:string;ends_at:string|null;venue:string|null;status:string};
 type Fixture={id:string;event_id:string|null;home_entry_id:string|null;away_entry_id:string|null;home_team_id:string;away_team_id:string;scheduled_at:string;venue:string|null;status:string;home_score:number|null;away_score:number|null;result_version:number;result_notes:string|null};
 type Coach={id:string;team_id:string;member_id:string;ended_at:string|null};
@@ -71,7 +72,7 @@ export function SchoolProSports(){
   if(canManage){
    const [h,s,m,e,ce]=await Promise.all([
     supabase.from('schoolpro_houses').select('id,name').eq('school_id',ctx.schoolId).eq('is_active',true).order('sort_order'),
-    supabase.from('schoolpro_students').select('id,first_name,middle_name,last_name,admission_number,class_name,status').eq('school_id',ctx.schoolId).order('last_name').limit(3000),
+    supabase.from('schoolpro_students').select('id,first_name,middle_name,last_name,admission_number,class_name,class_id,status').eq('school_id',ctx.schoolId).order('last_name').limit(3000),
     supabase.from('schoolpro_members').select('id,role,status,employment_status,profile:profiles!schoolpro_members_user_id_fkey(first_name,last_name,email)').eq('school_id',ctx.schoolId).in('role',['teacher','class_teacher']).order('created_at'),
     supabase.from('schoolpro_competition_events').select('id,title,event_type,status').eq('school_id',ctx.schoolId).in('event_type',['sports','athletics']).order('created_at',{ascending:false}),
     supabase.from('schoolpro_competition_entries').select('id,event_id,entry_name,house_id').eq('school_id',ctx.schoolId).order('created_at',{ascending:false})
@@ -167,7 +168,7 @@ export function SchoolProSports(){
    <Card><h3 className="font-bold">Coach appointments & student enrollment</h3>
     {canManage&&<div className="mt-3 space-y-3">
      <div className="grid gap-2 sm:grid-cols-2"><select className={field} value={coachForm.team_id} onChange={e=>setCoachForm(p=>({...p,team_id:e.target.value}))}><option value="">Choose team</option>{activeTeams.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select><select className={field} value={coachForm.member_id} onChange={e=>setCoachForm(p=>({...p,member_id:e.target.value}))}><option value="">Choose active teaching staff</option>{staff.filter(s=>s.status==='active'&&s.employment_status==='active').map(s=><option key={s.id} value={s.id}>{staffName(s.id)} · {s.role.replaceAll('_',' ')}</option>)}</select></div><Button disabled={busy||!coachForm.team_id||!coachForm.member_id} onClick={()=>void appointCoach()}>Appoint coach</Button>
-     <div className="grid gap-2 sm:grid-cols-2"><select className={field} value={memberForm.team_id} onChange={e=>setMemberForm(p=>({...p,team_id:e.target.value}))}><option value="">Choose team</option>{activeTeams.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select><select className={field} value={memberForm.student_id} onChange={e=>setMemberForm(p=>({...p,student_id:e.target.value}))}><option value="">Choose active student</option>{students.filter(s=>s.status==='active').map(s=><option key={s.id} value={s.id}>{[s.first_name,s.middle_name,s.last_name].filter(Boolean).join(' ')} · {s.admission_number||s.class_name||'Student'}</option>)}</select></div><Button disabled={busy||!memberForm.team_id||!memberForm.student_id} onClick={()=>void enrollStudent()}>Enroll student</Button>
+     <div className="grid gap-2 sm:grid-cols-2"><select className={field} value={memberForm.team_id} onChange={e=>setMemberForm(p=>({...p,team_id:e.target.value}))}><option value="">Choose team</option>{activeTeams.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select><div><p className="text-sm font-semibold">Student</p><SchoolStudentSelect schoolId={ctx.schoolId} students={students.filter(s=>s.status==='active')} value={memberForm.student_id} onChange={id=>setMemberForm(p=>({...p,student_id:id}))} required/></div></div><Button disabled={busy||!memberForm.team_id||!memberForm.student_id} onClick={()=>void enrollStudent()}>Enroll student</Button>
     </div>}
     <div className="mt-4 space-y-2">{teams.map(t=><div key={t.id} className="rounded-lg border p-2"><b className="text-sm">{t.name}</b><div className="mt-1 space-y-1 text-xs text-muted">{coaches.filter(c=>c.team_id===t.id).map(c=><p key={c.id} className="flex flex-wrap items-center justify-between gap-2">{c.ended_at?'Former coach':'Coach'}: {staffName(c.member_id)}{c.ended_at&&<span className="text-xs text-muted">Ended {new Date(c.ended_at).toLocaleDateString()}</span>}{canManage&&!c.ended_at&&<Button size="sm" variant="secondary" disabled={busy} onClick={()=>void endCoach(c.id)}>End appointment</Button>}</p>)}{roster.filter(r=>r.team_id===t.id).map(r=><p key={r.id} className="flex flex-wrap items-center justify-between gap-2">{r.ended_at?'Former squad member':'Student'}: {studentName(r.student_id)}{r.ended_at&&<span className="text-xs text-muted">Ended {new Date(r.ended_at).toLocaleDateString()}</span>}{canManage&&!r.ended_at&&<Button size="sm" variant="secondary" disabled={busy} onClick={()=>void removeMember(r.id)}>Remove from squad</Button>}</p>)}</div></div>)}</div>
    </Card>

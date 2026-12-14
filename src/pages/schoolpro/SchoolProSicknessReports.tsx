@@ -9,8 +9,9 @@ import {useParentPortalSelection} from '@/hooks/useParentPortalSelection';
 import {supabase} from '@/lib/supabase';
 import {customerMessage} from '@/lib/customerMessage';
 import {parentSections,schoolSections,status} from './schoolShared';
+import {SchoolStudentSelect} from '@/components/SchoolStudentSelect';
 
-type Child={id:string;first_name:string;middle_name?:string|null;last_name:string;class_name:string};
+type Child={id:string;first_name:string;middle_name?:string|null;last_name:string;class_name:string;class_id?:string|null};
 type Report={id:string;student_id:string;parent_user_id:string;reference_code:string;symptoms:string;started_on:string;severity:string;parent_notes:string|null;status:string;school_response:string|null;created_at:string};
 type Profile={id:string;student_id:string;allergies:string|null;disabilities_or_support_needs:string|null;recurrent_illnesses:string|null;blood_group:string|null;emergency_notes:string|null;updated_at?:string};
 const name=(s?:Child)=>s?[s.first_name,s.middle_name,s.last_name].filter(Boolean).join(' '):'Student';
@@ -32,7 +33,7 @@ export function SchoolProSicknessReports({staff=false}:{staff?:boolean}){
   setLoading(true);setMessage('');
   if(staff){
    const [s,r,p]=await Promise.all([
-    supabase.from('schoolpro_students').select('id,first_name,middle_name,last_name,class_name').eq('school_id',ctx.schoolId).order('first_name'),
+    supabase.from('schoolpro_students').select('id,first_name,middle_name,last_name,class_name,class_id').eq('school_id',ctx.schoolId).order('first_name'),
     supabase.from('schoolpro_parent_sickness_reports').select('id,student_id,parent_user_id,reference_code,symptoms,started_on,severity,parent_notes,status,school_response,created_at').eq('school_id',ctx.schoolId).order('created_at',{ascending:false}).limit(300),
     supabase.from('schoolpro_student_medical_profiles').select('id,student_id,allergies,disabilities_or_support_needs,recurrent_illnesses,blood_group,emergency_notes').eq('school_id',ctx.schoolId)
    ]);
@@ -85,7 +86,7 @@ export function SchoolProSicknessReports({staff=false}:{staff?:boolean}){
   {loading?<Card><p className="text-sm text-muted">Loading health records…</p></Card>:!children.length?<Card><div className="py-8 text-center"><Users className="mx-auto h-9 w-9 text-muted"/><h2 className="mt-3 font-bold">No linked children found</h2><p className="mt-2 text-sm text-muted">Ask the school administrator to confirm your guardian link.</p></div></Card>:staff?<div className="space-y-4">
    {urgent>0&&<Card><div className="flex items-center gap-2 text-rose-700"><AlertTriangle className="h-5 w-5"/><b>{urgent} urgent sickness report(s) require attention</b></div><p className="mt-1 text-sm">These alerts are highlighted in the review queue below. Contact the parent or school clinic promptly.</p></Card>}
    <Card><div className="flex items-center gap-2"><HeartPulse className="h-5 w-5"/><h2 className="font-bold">Private student medical profile</h2></div><p className="mt-1 text-sm text-muted">Staff-only information for allergies, disabilities/support needs and recurrent illness. Do not publish this clinical profile to the parent portal.</p>
-    <label className="mt-3 block text-sm font-semibold">Student<select className="mt-1 w-full rounded-xl border p-3" value={childId} onChange={e=>setChildId(e.target.value)}>{children.map(c=><option key={c.id} value={c.id}>{name(c)} · {c.class_name}</option>)}</select></label>
+    <div className="mt-3"><p className="text-sm font-semibold">Student</p><SchoolStudentSelect schoolId={ctx.schoolId} students={children} value={childId} onChange={setChildId} required/></div>
     <div className="mt-3 grid gap-3 md:grid-cols-2">{[['allergies',allergies,setAllergies],['disability/support needs',disability,setDisability],['recurrent illnesses',recurrent,setRecurrent],['blood group',bloodGroup,setBloodGroup]].map(([label,value,setter]:any)=><label key={label} className="text-sm font-semibold">{label}<textarea className="mt-1 w-full rounded-xl border p-3" rows={2} value={value} onChange={e=>setter(e.target.value)} maxLength={2000}/></label>)}<label className="text-sm font-semibold md:col-span-2">Emergency notes<textarea className="mt-1 w-full rounded-xl border p-3" rows={2} value={emergency} onChange={e=>setEmergency(e.target.value)} maxLength={2000}/></label></div>
     <Button className="mt-3" disabled={busy||!childId} onClick={()=>void saveProfile()}>Save private medical profile</Button>
    </Card>

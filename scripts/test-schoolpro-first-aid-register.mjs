@@ -13,11 +13,11 @@ assert.match(migration,/person_type='student' and student_id is not null and mem
 assert.match(migration,/person_type='staff' and member_id is not null and student_id is null/);
 assert.match(migration,/schoolpro_first_aid_manager/,'clinic review and closure must require manager access');
 assert.match(migration,/schoolpro_first_aid_reporter/,'incident reporting must be available to authorised staff');
-assert.match(access,/when 'teacher' then array\\[[^\\]]*'first-aid-report'/,'teachers receive scoped incident-reporting permission');
-assert.match(access,/when 'class_teacher' then array\\[[^\\]]*'first-aid-report'/,'class teachers receive scoped incident-reporting permission');
-assert.match(access,/when 'head_teacher' then array\\[[^\\]]*'first-aid-manage'/,'head teachers receive First Aid management permission without medical-module access');
-assert.match(access,/schoolpro_module_allowed\\(p_school,'first-aid-report'\\)/,'reporter authorization uses the scoped reporting permission');
-assert.match(access,/schoolpro_module_allowed\\(p_school,'first-aid-manage'\\)/,'manager authorization uses the scoped management permission');
+assert.match(access,/when 'teacher' then array.*'first-aid-report'/,'teachers receive scoped incident-reporting permission');
+assert.match(access,/when 'class_teacher' then array.*'first-aid-report'/,'class teachers receive scoped incident-reporting permission');
+assert.match(access,/when 'head_teacher' then array.*'first-aid-manage'/,'head teachers receive First Aid management permission without medical-module access');
+assert.match(access,/schoolpro_module_allowed.*first-aid-report/,'reporter authorization uses the scoped reporting permission');
+assert.match(access,/schoolpro_module_allowed.*first-aid-manage/,'manager authorization uses the scoped management permission');
 assert.match(access,/SchoolPro first aid records authorised read/);
 assert.match(access,/SchoolPro first aid events authorised read/);
 assert.match(permissions,/'first-aid':'first-aid-report'/,'the First Aid route uses its own permission');

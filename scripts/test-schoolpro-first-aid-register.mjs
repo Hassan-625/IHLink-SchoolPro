@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const migration=readFileSync('supabase/migrations/20261213241000_schoolpro_unified_first_aid_register.sql','utf8');
+const migration=readFileSync('supabase/migrations/20261214051345_schoolpro_unified_first_aid_register.sql','utf8');
 const page=readFileSync('src/pages/schoolpro/SchoolProFirstAidRegister.tsx','utf8');
 const app=readFileSync('src/App.tsx','utf8');
 const nav=readFileSync('src/pages/schoolpro/schoolShared.tsx','utf8');

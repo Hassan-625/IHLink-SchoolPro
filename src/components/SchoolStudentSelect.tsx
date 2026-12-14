@@ -1,6 +1,6 @@
 import {useEffect,useState} from 'react';
 import {SchoolStudentFilters,type FilterStudent} from './SchoolStudentFilters';
-type Student=FilterStudent&{first_name?:string;last_name?:string;admission_number?:string};
+type Student=FilterStudent&{first_name?:string;last_name?:string;admission_number?:string|null};
 export function SchoolStudentSelect({schoolId,students,session,value,onChange,required=false}:{schoolId:string|null;students:Student[];session?:string;value:string;onChange:(id:string)=>void;required?:boolean}){
  const [ids,setIds]=useState<string[]>([]);
  useEffect(()=>{if(value&&!ids.includes(value))onChange('')},[value,ids,onChange]);

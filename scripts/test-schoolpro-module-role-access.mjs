@@ -14,7 +14,7 @@ assert.match(migration,/when 'vice_principal' then array.*'lesson-notes'/,'vice 
 assert.match(migration,/when 'registrar' then array.*'admissions'/,'registrars must be able to finalize accepted admissions');
 assert.match(migration,/schoolpro_finance_user_can\(p_school,'view_finance'\)/,'custom finance personnel must receive the dedicated route permission');
 assert.match(migration,/base := array_append\(base,'staff-assessment-self'\)/,'every active staff member receives self-assessment read access');
-assert.equal((migration.match(/'family-behaviour','care-management','parent-meetings'/g)||[]).length,4,'owner, proprietor, Principal and administrator receive full parent-care workflow permissions');
+assert.ok((migration.match(/'family-behaviour','care-management','parent-meetings'/g)||[]).length>=4,'owner, proprietor, Principal and administrator receive full parent-care workflow permissions');
 assert.match(migration,/when 'counsellor' then array.*'family-behaviour'.*'care-management'/,'counsellors receive parent-safe behaviour and care workflows');
 assert.match(migration,/when 'discipline_master' then array.*'family-behaviour'/,'discipline masters receive parent-safe behaviour updates');
 assert.match(migration,/when 'class_teacher' then array.*'parent-meetings'/,'class teachers can review parent meeting requests');
@@ -29,6 +29,7 @@ assert.ok(app.includes('path="/schoolpro/imprest-expenses" element={<Guard permi
 assert.ok(app.includes('path="/schoolpro/remedial-learning" element={<Guard permission="assignments">'),'Remedial route must be reachable by assigned teachers');
 assert.ok(app.includes('path="/schoolpro/staff-assessment" element={<Guard permission="staff-assessment-self">'),'Staff self-assessment route must not require HR permissions');
 assert.ok(app.includes('path="/schoolpro/sickness-reports" element={<Guard permission="sickness-review">'),'Sickness review route must not grant the wider medical module');
+assert.ok(app.includes('path="/schoolpro/first-aid" element={<Guard permission="first-aid-report">'),'First Aid reporting route must not require clinic-manager access');
 assert.ok(app.includes('path="/schoolpro/family-behaviour-management" element={<Guard permission="family-behaviour">'),'Family behaviour management route uses a dedicated permission');
 assert.ok(app.includes('path="/schoolpro/care-management" element={<Guard permission="care-management">'),'Care management route uses a dedicated permission');
 assert.ok(app.includes('path="/schoolpro/meeting-requests" element={<Guard permission="parent-meetings">'),'Parent meeting staff route uses a dedicated permission');

@@ -9,8 +9,9 @@ import {useParentPortalSelection} from '@/hooks/useParentPortalSelection';
 import {supabase} from '@/lib/supabase';
 import {customerMessage} from '@/lib/customerMessage';
 import {parentSections,schoolSections,status} from './schoolShared';
+import {SchoolStudentSelect} from '@/components/SchoolStudentSelect';
 
-type Student={id:string;first_name:string;middle_name?:string|null;last_name:string;class_name:string};
+type Student={id:string;first_name:string;middle_name?:string|null;last_name:string;class_name:string;class_id?:string|null};
 type Request={id:string;school_id:string;student_id:string;title:string;category:string;description:string;response_due_at:string|null;status:'open'|'closed';created_at:string};
 type Response={id:string;request_id:string;student_id:string;guardian_user_id:string;decision:'consented'|'declined';note:string|null;responded_at:string};
 const fullName=(s?:Student)=>s?[s.first_name,s.middle_name,s.last_name].filter(Boolean).join(' '):'Student';
@@ -30,7 +31,7 @@ export function SchoolProParentConsents({staff=false}:{staff?:boolean}){
   setLoading(true);setMessage('');
   if(staff){
    const [s,r,p]=await Promise.all([
-    supabase.from('schoolpro_students').select('id,first_name,middle_name,last_name,class_name').eq('school_id',ctx.schoolId).order('first_name'),
+    supabase.from('schoolpro_students').select('id,first_name,middle_name,last_name,class_name,class_id').eq('school_id',ctx.schoolId).order('first_name'),
     supabase.from('schoolpro_parent_consent_requests').select('id,school_id,student_id,title,category,description,response_due_at,status,created_at').eq('school_id',ctx.schoolId).order('created_at',{ascending:false}).limit(300),
     supabase.from('schoolpro_parent_consent_responses').select('id,request_id,student_id,guardian_user_id,decision,note,responded_at').eq('school_id',ctx.schoolId).order('responded_at',{ascending:false}).limit(1000)
    ]);
@@ -92,7 +93,7 @@ export function SchoolProParentConsents({staff=false}:{staff?:boolean}){
   {!staff&&students.length>0&&<div className="flex justify-end"><label className="text-sm font-semibold">Filter by child<select aria-label="Filter consent requests by child" className="ml-2 rounded-xl border p-2" value={selectedChildId} onChange={e=>setSelectedChildId(e.target.value)}><option value="">All linked children</option>{students.map(s=><option key={s.id} value={s.id}>{fullName(s)}</option>)}</select></label></div>}
   {loading?<Card><p className="text-sm text-muted">Loading consent forms…</p></Card>:!staff&&!students.length?<Card><div className="py-8 text-center"><Users className="mx-auto h-9 w-9 text-muted"/><h2 className="mt-3 font-bold">No linked children found</h2><p className="mt-2 text-sm text-muted">Ask the school administrator to confirm your guardian link.</p></div></Card>:<>
    {staff&&<Card><div className="flex items-center gap-2"><ClipboardCheck className="h-5 w-5"/><h2 className="font-bold">Issue a consent / permission request</h2></div><div className="mt-3 grid gap-3 md:grid-cols-2">
-    <label className="text-sm font-semibold">Student<select className="mt-1 w-full rounded-xl border p-3" value={studentId} onChange={e=>setStudentId(e.target.value)}>{students.map(s=><option key={s.id} value={s.id}>{fullName(s)} · {s.class_name}</option>)}</select></label>
+    <div><p className="text-sm font-semibold">Student</p><SchoolStudentSelect schoolId={ctx.schoolId} students={students} value={studentId} onChange={setStudentId} required/></div>
     <label className="text-sm font-semibold">Request type<select className="mt-1 w-full rounded-xl border p-3" value={category} onChange={e=>setCategory(e.target.value)}>{categories.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
     <label className="text-sm font-semibold md:col-span-2">Title<input className="mt-1 w-full rounded-xl border p-3" maxLength={160} value={title} onChange={e=>setTitle(e.target.value)} placeholder="e.g. Permission for educational excursion"/></label>
     <label className="text-sm font-semibold md:col-span-2">Information for parent<textarea className="mt-1 w-full rounded-xl border p-3" rows={4} maxLength={4000} value={description} onChange={e=>setDescription(e.target.value)} placeholder="Explain the activity, arrangements, relevant risks and what permission is being requested."/></label>

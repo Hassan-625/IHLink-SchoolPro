@@ -4,7 +4,7 @@ const migration=readFileSync('supabase/migrations/20261214051345_schoolpro_unifi
 const page=readFileSync('src/pages/schoolpro/SchoolProFirstAidRegister.tsx','utf8');
 const app=readFileSync('src/App.tsx','utf8');
 const nav=readFileSync('src/pages/schoolpro/schoolShared.tsx','utf8');
-const access=readFileSync('supabase/migrations/20261214100000_schoolpro_first_aid_reporting_permissions.sql','utf8');
+const access=readFileSync('supabase/migrations/20261214053222_schoolpro_first_aid_reporting_permissions.sql','utf8');
 const permissions=readFileSync('src/lib/schoolPermissions.ts','utf8');
 const permissionPage=readFileSync('src/pages/schoolpro/SchoolProPermissions.tsx','utf8');
 assert.match(migration,/schoolpro_first_aid_records/);

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const migration=readFileSync('supabase/migrations/20261213250000_schoolpro_configurable_admission_requirements.sql','utf8');
+const migration=readFileSync('supabase/migrations/20261214051348_schoolpro_configurable_admission_requirements.sql','utf8');
 const page=readFileSync('src/pages/schoolpro/SchoolProAdmissionsWorkspace.tsx','utf8');
 assert.match(migration,/schoolpro_admission_requirement_templates/);
 assert.match(migration,/schoolpro_admission_requirement_checks/);

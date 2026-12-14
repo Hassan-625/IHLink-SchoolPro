@@ -21,7 +21,7 @@ const label=(v:string)=>v.replaceAll('_',' ').replace(/^./,x=>x.toUpperCase());
 
 export function SchoolProCareManagement(){
  const ctx=useSchoolProContext(),{user}=useAuth();
- const allowed=roles.includes(ctx.role.toLowerCase().replaceAll(' ','_'));
+ const role=ctx.role.toLowerCase().replaceAll(' ','_');const allowed=roles.includes(role);const canManageHealth=['proprietor','administrator','nurse','counsellor'].includes(role);
  const [students,setStudents]=useState<Student[]>([]),[members,setMembers]=useState<Member[]>([]);
  const [concerns,setConcerns]=useState<Concern[]>([]),[threads,setThreads]=useState<Thread[]>([]),[health,setHealth]=useState<Health[]>([]);
  const [selected,setSelected]=useState(''),[reply,setReply]=useState(''),[parentVisible,setParentVisible]=useState(true);
@@ -72,7 +72,7 @@ export function SchoolProCareManagement(){
   setBusy(false);if(error){setMessage(customerMessage(error.message));return;}setMessage(publish?'Health update published.':'Health update withdrawn from parent view.');await load();
  }
  if(!allowed)return <ModulePage product="schoolpro" sections={schoolSections} title="Student Care & Health" description="Access is restricted to authorised school leadership, counselling, discipline and clinic staff." userName={ctx.schoolName} userRole={ctx.role}><Card><p className="text-sm">Your school role is not authorised to manage parent care reports or family health updates.</p></Card></ModulePage>;
- return <ModulePage product="schoolpro" sections={schoolSections} title="Student Care & Health Management" description="Review parent concerns, coordinate responses and publish carefully prepared health updates. Private clinical records remain in the clinic module." userName={ctx.schoolName} userRole={ctx.role} metrics={[{label:'Open parent concerns',value:String(concerns.filter(c=>!['resolved','closed'].includes(c.status)).length)},{label:'Published health updates',value:String(health.filter(h=>h.published).length)},{label:'Health drafts',value:String(health.filter(h=>!h.published).length)}]}>
+ return <ModulePage product="schoolpro" sections={schoolSections} title="Student Care & Health Management" description="Review parent concerns, coordinate responses and publish carefully prepared health updates. Private clinical records remain in the clinic module." userName={ctx.schoolName} userRole={ctx.role} metrics={[{label:'Open parent concerns',value:String(concerns.filter(c=>!['resolved','closed'].includes(c.status)).length)},...(canManageHealth?[{label:'Published health updates',value:String(health.filter(h=>h.published).length)},{label:'Health drafts',value:String(health.filter(h=>!h.published).length)}]:[])]}>
   <div className="flex justify-end"><Button size="sm" variant="secondary" leftIcon={<RefreshCw className="h-4 w-4"/>} onClick={()=>void load()}>Refresh</Button></div>
   {message&&<p role="status" className="rounded-xl border p-3 text-sm">{message}</p>}
   {loading?<Card><p className="text-sm text-muted">Loading care records…</p></Card>:<>
@@ -87,11 +87,14 @@ export function SchoolProCareManagement(){
       </div></>:<p className="py-8 text-sm text-muted">Select a concern to review.</p>}</div>
     </div>
    </Card>
+   {canManageHealth&&<>
    <Card><div className="flex items-center gap-2"><HeartPulse className="h-5 w-5"/><h2 className="font-bold">Publish family health update</h2></div><p className="mt-1 text-sm text-muted">Enter only information suitable for a parent-facing notice. Do not copy private diagnoses, clinical notes or confidential staff observations into this update.</p>
     <div className="mt-3 grid gap-3 md:grid-cols-2"><label className="text-sm font-semibold">Student<select className="mt-1 w-full rounded-xl border p-3" value={childId} onChange={e=>setChildId(e.target.value)}>{students.map(s=><option key={s.id} value={s.id}>{fullName(s)} · {s.class_name}</option>)}</select></label><label className="text-sm font-semibold">Update title<input className="mt-1 w-full rounded-xl border p-3" maxLength={160} value={title} onChange={e=>setTitle(e.target.value)} placeholder="e.g. Health follow-up required"/></label><label className="text-sm font-semibold md:col-span-2">Parent-safe summary<textarea className="mt-1 w-full rounded-xl border p-3" rows={3} maxLength={4000} value={healthSummary} onChange={e=>setHealthSummary(e.target.value)} placeholder="Describe what the parent needs to know in clear, appropriate language."/></label><label className="text-sm font-semibold">Action required<input className="mt-1 w-full rounded-xl border p-3" value={action} onChange={e=>setAction(e.target.value)} placeholder="e.g. Please contact the school clinic"/></label><label className="text-sm font-semibold">Follow-up date<input type="date" className="mt-1 w-full rounded-xl border p-3" value={followUp} onChange={e=>setFollowUp(e.target.value)}/></label></div>
     <div className="mt-3 flex flex-wrap gap-2"><Button disabled={busy||!childId||title.trim().length<3||healthSummary.trim().length<5} variant="secondary" onClick={()=>void createHealth(false)}>Save draft</Button><Button disabled={busy||!childId||title.trim().length<3||healthSummary.trim().length<5} onClick={()=>void createHealth(true)} leftIcon={<ShieldCheck className="h-4 w-4"/>}>Publish to parent</Button></div>
    </Card>
    <Card><h2 className="font-bold">Health update register</h2><div className="mt-3 space-y-2">{health.map(h=><div key={h.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3"><div className="min-w-0"><b className="text-sm">{h.title}</b><p className="text-xs text-muted">{fullName(studentMap.get(h.student_id))} · {h.published?'Published':'Draft'} · {stamp(h.created_at)}</p><p className="mt-1 line-clamp-2 text-sm">{h.parent_safe_summary}</p></div><Button size="sm" variant="secondary" disabled={busy} onClick={()=>void togglePublish(h,!h.published)}>{h.published?'Withdraw':'Publish'}</Button></div>)}{!health.length&&<p className="py-4 text-sm text-muted">No family health updates created yet.</p>}</div></Card>
+   </>}
+
   </>}
  </ModulePage>;
 }

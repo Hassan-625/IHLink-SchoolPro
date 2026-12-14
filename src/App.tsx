@@ -206,9 +206,9 @@ export default function App(){
   <Route path="/schoolpro/parent-consents" element={<Guard><SchoolProParentConsents/></Guard>}/>
   <Route path="/schoolpro/consent-management" element={<Guard permission="parents"><SchoolProParentConsents staff/></Guard>}/>
   <Route path="/schoolpro/absence-requests" element={<Guard permission="attendance"><SchoolProParentAbsence staff/></Guard>}/>
-  <Route path="/schoolpro/meeting-requests" element={<Guard permission="parents"><SchoolProParentMeetings staff/></Guard>}/>
+  <Route path="/schoolpro/meeting-requests" element={<Guard permission="parent-meetings"><SchoolProParentMeetings staff/></Guard>}/>
   <Route path="/schoolpro/parent-behaviour" element={<Guard><SchoolProParentBehaviour/></Guard>}/>
-  <Route path="/schoolpro/family-behaviour-management" element={<Guard><SchoolProFamilyBehaviourManagement/></Guard>}/>
+  <Route path="/schoolpro/family-behaviour-management" element={<Guard permission="family-behaviour"><SchoolProFamilyBehaviourManagement/></Guard>}/>
   <Route path="/schoolpro/parent-assignments" element={<Guard><SchoolProParentAcademicModules kind="assignments"/></Guard>}/>
   <Route path="/schoolpro/parent-library" element={<Guard><SchoolProParentAcademicModules kind="library"/></Guard>}/>
   <Route path="/schoolpro/parent-timetable" element={<Guard><SchoolProParentAcademicModules kind="timetable"/></Guard>}/>
@@ -219,7 +219,7 @@ export default function App(){
   <Route path="/schoolpro/first-aid" element={<Guard permission="medical"><SchoolProFirstAidRegister/></Guard>}/>
   <Route path="/schoolpro/sickness-reports" element={<Guard permission="sickness-review"><SchoolProSicknessReports staff/></Guard>}/>
   <Route path="/schoolpro/parent-care" element={<Navigate to="/schoolpro/parent-concerns" replace/>}/>
-  <Route path="/schoolpro/care-management" element={<Guard><SchoolProCareManagement/></Guard>}/>
+  <Route path="/schoolpro/care-management" element={<Guard permission="care-management"><SchoolProCareManagement/></Guard>}/>
   <Route path="/schoolpro/payments" element={<Guard><SchoolProPayments/></Guard>}/>
   <Route path="/schoolpro/subscription" element={<Guard><SchoolProSubscription/></Guard>}/>
   <Route path="/schoolpro/student-dashboard" element={<Guard><SchoolProStudentDashboard/></Guard>}/>

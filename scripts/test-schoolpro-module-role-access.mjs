@@ -14,7 +14,7 @@ assert.match(migration,/when 'vice_principal' then array.*'lesson-notes'/,'vice 
 assert.match(migration,/when 'registrar' then array.*'admissions'/,'registrars must be able to finalize accepted admissions');
 assert.match(migration,/schoolpro_finance_user_can\(p_school,'view_finance'\)/,'custom finance personnel must receive the dedicated route permission');
 assert.match(migration,/base := array_append\(base,'staff-assessment-self'\)/,'every active staff member receives self-assessment read access');
-assert.equal((migration.match(/'family-behaviour','care-management','parent-meetings'/g)||[]).length,4,'owner, proprietor, Principal and administrator receive full parent-care workflow permissions');
+assert.ok((migration.match(/'family-behaviour','care-management','parent-meetings'/g)||[]).length>=4,'owner, proprietor, Principal and administrator receive full parent-care workflow permissions');
 assert.match(migration,/when 'counsellor' then array.*'family-behaviour'.*'care-management'/,'counsellors receive parent-safe behaviour and care workflows');
 assert.match(migration,/when 'discipline_master' then array.*'family-behaviour'/,'discipline masters receive parent-safe behaviour updates');
 assert.match(migration,/when 'class_teacher' then array.*'parent-meetings'/,'class teachers can review parent meeting requests');

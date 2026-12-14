@@ -1,4 +1,6 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
+import ExcelJS from "exceljs";
+import {saveSchoolFile,schoolFileName,XLSX_MIME} from "@/lib/schoolDownloads";
 import {AcademicPeriodSelect} from '@/components/AcademicPeriodSelect';
 import {ModulePage} from '@/components/ModulePage';
 import {Card} from '@/components/ui/Card';
@@ -47,6 +49,41 @@ export function SchoolProAcademicAnalytics(){
 
  const coverage=useMemo(()=>data?.summary.rosterStudents?data.summary.assessedStudents/data.summary.rosterStudents*100:0,[data]);
  const gradeTotal=useMemo(()=>data?.gradeDistribution.reduce((sum,grade)=>sum+number(grade.studentCount),0)||0,[data]);
+
+ async function downloadWorkbook(){
+  if(!data)return;
+  try{
+   const book=new ExcelJS.Workbook();
+   book.creator='SchoolPro';
+   const summary=book.addWorksheet('Overview');
+   summary.addRows([
+    [ctx.schoolName||'School','Academic Analytics'],
+    ['Academic session',session],['Term',term],
+    ['Roster students',data.summary.rosterStudents],
+    ['Students assessed',data.summary.assessedStudents],
+    ['Roster coverage (%)',Number(coverage.toFixed(1))],
+    ['School average',data.summary.schoolAverage??''],
+    ['Passed students',data.gradeScaleConfigured?data.summary.passedStudents:''],
+    ['Pass rate (%)',data.gradeScaleConfigured?data.summary.passRate??'':''],
+    ['Published subject records',data.summary.publishedSubjectRecords],
+    ['Classes in scope',data.summary.classCount],
+    ['Grade scale configured',data.gradeScaleConfigured?'Yes':'No'],
+    ['Pass threshold',data.passThreshold??'']
+   ]);
+   const classes=book.addWorksheet('Class Comparison');
+   classes.addRow(['Class','Section','Roster','Assessed','Published records','Average','Passed','Pass rate']);
+   for(const row of data.classes)classes.addRow([row.className,row.level||'',row.rosterCount,row.assessedCount,row.publishedSubjectRecords,row.averageScore??'',row.passedCount,row.passRate??'']);
+   const subjects=book.addWorksheet('Subject Comparison');
+   subjects.addRow(['Subject','Students assessed','Published records','Average','Highest','Lowest','Classes']);
+   for(const row of data.subjects)subjects.addRow([row.subjectName,row.assessedStudents,row.publishedRecords,row.averageScore??'',row.highestScore??'',row.lowestScore??'',row.classCount]);
+   const grades=book.addWorksheet('Grade Distribution');
+   grades.addRow(['Grade','Remark','Minimum score','Maximum score','Students']);
+   for(const row of data.gradeDistribution)grades.addRow([row.label,row.remark||'',row.minScore,row.maxScore,row.studentCount]);
+   for(const sheet of book.worksheets){sheet.getRow(1).font={bold:true};sheet.views=[{state:'frozen',ySplit:1}];sheet.columns.forEach((column:any,index:number)=>column.width=index===0?30:20);}
+   const saved=await saveSchoolFile(new Blob([await book.xlsx.writeBuffer()],{type:XLSX_MIME}),schoolFileName([ctx.schoolName,term,session,'Academic Analytics'],'xlsx'));
+   if(!saved)setNotice('Workbook download was cancelled.');
+  }catch{setNotice('The academic analytics workbook could not be generated. Please try again.')}
+ }
  const topSubjects=useMemo(()=>[...(data?.subjects||[])].sort((a,b)=>number(b.averageScore)-number(a.averageScore)),[data]);
 
  return <ModulePage product="schoolpro" sections={schoolSections} title="Academic Analytics" description="Review aggregated school, class, section and subject performance for an explicitly selected academic session and term. Only published and locked results are included." userName={ctx.schoolName||'SchoolPro'} userRole={ctx.role} metrics={[
@@ -66,7 +103,7 @@ export function SchoolProAcademicAnalytics(){
   </Card>
 
   {data&&<div className="space-y-5">
-   <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-bold">{term} · {session}</h2><p className="text-xs text-muted">Generated {loadedAt}. Only published, locked result rows are counted.</p></div><span className="rounded-full border px-3 py-1 text-xs">{data.summary.classCount} classes in scope</span></div>
+   <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-bold">{term} · {session}</h2><p className="text-xs text-muted">Generated {loadedAt}. Only published, locked result rows are counted.</p></div><div className="flex flex-wrap items-center gap-2"><span className="rounded-full border px-3 py-1 text-xs">{data.summary.classCount} classes in scope</span><Button variant="secondary" onClick={()=>void downloadWorkbook()}>Download Excel workbook</Button></div></div>
    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
     <Card><p className="text-xs text-muted">Roster coverage</p><p className="mt-1 text-2xl font-bold tabular-nums">{coverage.toFixed(1)}%</p><p className="mt-1 text-xs text-muted">{data.summary.assessedStudents} of {data.summary.rosterStudents} rostered students</p></Card>
     <Card><p className="text-xs text-muted">Passed students</p><p className="mt-1 text-2xl font-bold tabular-nums">{data.gradeScaleConfigured?data.summary.passedStudents:'—'}</p><p className="mt-1 text-xs text-muted">{data.passThreshold===null?'Pass threshold unavailable':`Pass threshold: ${data.passThreshold}%`}</p></Card>

@@ -9,8 +9,9 @@ import {useSchoolProContext} from '@/hooks/useSchoolProContext';
 import {supabase} from '@/lib/supabase';
 import {customerMessage} from '@/lib/customerMessage';
 import {schoolSections,status} from './schoolShared';
+import {SchoolStudentSelect} from '@/components/SchoolStudentSelect';
 
-type Student={id:string;first_name:string;last_name:string;middle_name:string|null;class_name:string};
+type Student={id:string;first_name:string;last_name:string;middle_name:string|null;class_name:string;class_id?:string|null};
 type Enrolment={id:string;student_id:string;academic_session:string;learning_areas:string[];identified_gaps:string;baseline_notes:string|null;target_outcomes:string|null;assigned_staff_id:string|null;status:string;review_notes:string|null};
 type Session={id:string;session_date:string;learning_area:string;activity:string;observation:string|null;progress_rating:string;next_steps:string|null};
 const areas=['Letter recognition','Phonics & sounds','Reading','Writing','Spelling','Basic numeracy'];
@@ -24,7 +25,7 @@ export function SchoolProRemedialLearning(){
  const authorised=['proprietor','administrator','vice_principal','head_teacher','teacher','class_teacher'].includes(ctx.role.toLowerCase().replaceAll(' ','_'));
  const load=useCallback(async()=>{if(!supabase||!ctx.schoolId){setLoading(false);return;}setLoading(true);
   const [s,e,t]=await Promise.all([
-   supabase.from('schoolpro_students').select('id,first_name,middle_name,last_name,class_name').eq('school_id',ctx.schoolId).eq('status','active').order('first_name'),
+   supabase.from('schoolpro_students').select('id,first_name,middle_name,last_name,class_name,class_id').eq('school_id',ctx.schoolId).eq('status','active').order('first_name'),
    supabase.from('schoolpro_remedial_enrolments').select('*').eq('school_id',ctx.schoolId).order('updated_at',{ascending:false}),
    supabase.from('schoolpro_members').select('id,user_id,profile:profiles!schoolpro_members_user_id_fkey(first_name,last_name)').eq('school_id',ctx.schoolId).in('role',['teacher','class_teacher']).order('created_at')
   ]);
@@ -48,7 +49,7 @@ export function SchoolProRemedialLearning(){
   {notice&&<p role="status" className="rounded-xl border p-3 text-sm">{notice}</p>}
   <div className="grid gap-4 xl:grid-cols-2">
    <Card><h2 className="flex items-center gap-2 font-bold"><Plus className="h-4 w-4"/> Enrol a pupil</h2><p className="mt-1 text-xs text-muted">Available for Nursery and Primary classes only. Remedial support does not change the pupil's regular class or promotion status.</p>
-    <label className="mt-3 block text-sm font-semibold">Nursery / Primary pupil<select className="mt-1 w-full rounded-lg border p-2.5" value={studentId} onChange={e=>setStudentId(e.target.value)}><option value="">Select pupil</option>{students.filter(s=>/nursery|pre.?nursery|primary/i.test(s.class_name||'')).map(s=><option key={s.id} value={s.id}>{fullName(s)} · {s.class_name}</option>)}</select></label>
+    <div className="mt-3"><p className="mb-1 text-sm font-semibold">Nursery / Primary pupil</p><SchoolStudentSelect schoolId={ctx.schoolId} students={students.filter(s=>/nursery|pre.?nursery|primary/i.test(s.class_name||''))} session={session} value={studentId} onChange={setStudentId} required/></div>
     <div className="mt-3"><p className="text-sm font-semibold">Learning areas</p><div className="mt-2 grid grid-cols-2 gap-2">{areas.map(a=><label key={a} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={focus.includes(a)} onChange={e=>setFocus(v=>e.target.checked?[...v,a]:v.filter(x=>x!==a))}/>{a}</label>)}</div></div>
     <label className="mt-3 block text-sm font-semibold">Identified learning gaps *<textarea className="mt-1 w-full rounded-lg border p-2.5" rows={3} maxLength={3000} value={gaps} onChange={e=>setGaps(e.target.value)} placeholder="Describe the skills the pupil is struggling with…"/></label>
     <label className="mt-3 block text-sm font-semibold">Baseline assessment<textarea className="mt-1 w-full rounded-lg border p-2.5" rows={2} value={baseline} onChange={e=>setBaseline(e.target.value)} placeholder="What can the pupil currently do?"/></label>

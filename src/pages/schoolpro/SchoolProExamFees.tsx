@@ -28,7 +28,7 @@ export function SchoolProExamFees(){
    db.from('schoolpro_exam_candidates').select('id,registration_number,status,invoice_id,student_id,schedule_id').eq('school_id',schoolId),
    db.from('schoolpro_classes').select('id,name,arm,level').eq('school_id',schoolId).is('archived_at',null).order('name').order('arm')
   ]);
-  const error=s.error||e.error||c.error;if(error)setMessage({error:true,text:customerMessage(error.message)});
+  const error=s.error||e.error||c.error||cl.error;if(error)setMessage({error:true,text:customerMessage(error.message)});
   setStudents((s.data||[]) as Student[]);setClasses((cl.data||[]) as {id:string;name:string;arm:string;level:string}[]);setSchedules(((e.data||[]) as any[]).map(x=>({...x,amount:Number(x.amount)})));const candidateRows=(c.data||[]) as any[];const invoiceIds=candidateRows.map(x=>x.invoice_id);const invoiceResult=invoiceIds.length?await db.from('schoolpro_invoices').select('id,status,amount_due,amount_paid').in('id',invoiceIds):{data:[],error:null};if(invoiceResult.error)setMessage({error:true,text:customerMessage(invoiceResult.error.message)});const invoiceMap=new Map((invoiceResult.data||[]).map((x:any)=>[x.id,x]));setCandidates(candidateRows.map(x=>{const i=invoiceMap.get(x.invoice_id) as any;return {...x,invoice_status:i?.status||'unknown',amount_due:Number(i?.amount_due||0),amount_paid:Number(i?.amount_paid||0)}}));
  },[schoolId]);
  useEffect(()=>{void load()},[load]);

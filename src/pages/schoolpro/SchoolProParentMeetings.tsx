@@ -9,8 +9,9 @@ import {useParentPortalSelection} from '@/hooks/useParentPortalSelection';
 import {supabase} from '@/lib/supabase';
 import {customerMessage} from '@/lib/customerMessage';
 import {parentSections,schoolSections,status} from './schoolShared';
+import {SchoolStudentFilters} from '@/components/SchoolStudentFilters';
 
-type Student={id:string;first_name:string;middle_name?:string|null;last_name:string;class_name:string};
+type Student={id:string;first_name:string;middle_name?:string|null;last_name:string;class_name:string;class_id?:string|null};
 type Meeting={id:string;student_id:string;parent_user_id:string;requested_with:string;topic:string;message:string;preferred_at:string|null;alternative_at:string|null;status:string;scheduled_at:string|null;staff_response:string|null;created_at:string};
 const name=(s?:Student)=>s?[s.first_name,s.middle_name,s.last_name].filter(Boolean).join(' '):'Student';
 const stamp=(v?:string|null)=>v?new Date(v).toLocaleString('en-NG',{dateStyle:'medium',timeStyle:'short'}):'Not scheduled';
@@ -20,7 +21,7 @@ const staffRoles=['proprietor','administrator','principal','vice_principal','hea
 export function SchoolProParentMeetings({staff=false}:{staff?:boolean}){
  const {user}=useAuth(),ctx=useSchoolProContext();
  const allowed=staffRoles.includes(ctx.role.toLowerCase().replaceAll(' ','_'));
- const [children,setChildren]=useState<Student[]>([]),[rows,setRows]=useState<Meeting[]>([]);
+ const [children,setChildren]=useState<Student[]>([]),[rows,setRows]=useState<Meeting[]>([]),[staffStudentIds,setStaffStudentIds]=useState<string[]>([]);
  const [childId,setChildId]=useParentPortalSelection(ctx.schoolId,user?.id);
  const [requestedWith,setRequestedWith]=useState('class_teacher'),[topic,setTopic]=useState(''),[messageText,setMessageText]=useState(''),[preferred,setPreferred]=useState(''),[alternative,setAlternative]=useState('');
  const [selected,setSelected]=useState(''),[nextStatus,setNextStatus]=useState('under_review'),[scheduled,setScheduled]=useState(''),[response,setResponse]=useState('');
@@ -31,7 +32,7 @@ export function SchoolProParentMeetings({staff=false}:{staff?:boolean}){
   if(staff&&!allowed){setRows([]);setChildren([]);setLoading(false);return;}
   if(staff){
    const [s,m]=await Promise.all([
-    supabase.from('schoolpro_students').select('id,first_name,middle_name,last_name,class_name').eq('school_id',ctx.schoolId).order('first_name'),
+    supabase.from('schoolpro_students').select('id,first_name,middle_name,last_name,class_name,class_id').eq('school_id',ctx.schoolId).order('first_name'),
     supabase.from('schoolpro_parent_meeting_requests').select('id,student_id,parent_user_id,requested_with,topic,message,preferred_at,alternative_at,status,scheduled_at,staff_response,created_at').eq('school_id',ctx.schoolId).order('created_at',{ascending:false}).limit(300)
    ]);
    if(s.error||m.error)setNotice(customerMessage(s.error?.message||m.error?.message||'Could not load requests.'));
@@ -53,7 +54,7 @@ export function SchoolProParentMeetings({staff=false}:{staff?:boolean}){
  },[user?.id,ctx.schoolId,staff,allowed]);
  useEffect(()=>{void load();},[load]);
  const childMap=useMemo(()=>new Map(children.map(x=>[x.id,x])),[children]);
- const visibleRows=staff?rows:rows.filter(x=>!childId||x.student_id===childId);
+ const visibleRows=staff?rows.filter(x=>staffStudentIds.length===0||staffStudentIds.includes(x.student_id)):rows.filter(x=>!childId||x.student_id===childId);
  const current=visibleRows.find(x=>x.id===selected);
  async function submit(){
   if(!supabase||!user||!ctx.schoolId||!childId||topic.trim().length<4||messageText.trim().length<10||busy)return;
@@ -71,7 +72,7 @@ export function SchoolProParentMeetings({staff=false}:{staff?:boolean}){
  useEffect(()=>{if(current){setNextStatus(current.status);setScheduled(current.scheduled_at?new Date(current.scheduled_at).toISOString().slice(0,16):'');setResponse(current.staff_response||'');}},[selected,current?.status,current?.scheduled_at]);
  return <ModulePage product="schoolpro" sections={staff?schoolSections:parentSections} title={staff?'Parent Meeting Requests':'Parent–Teacher Meetings'} description={staff?'Review family meeting requests, confirm a suitable time and send a response.':'Request a meeting with your child’s class teacher, subject teacher or school leadership and track the school’s response.'} userName={ctx.schoolName} userRole={staff?ctx.role:'Parent / Guardian'} metrics={[{label:staff?'Requests to review':'Requests sent',value:String(visibleRows.filter(x=>['requested','under_review','reschedule_requested'].includes(x.status)).length)},{label:'Confirmed',value:String(visibleRows.filter(x=>x.status==='confirmed').length)}]}>
   <div className="flex justify-end"><Button size="sm" variant="secondary" disabled={loading} leftIcon={<RefreshCw className="h-4 w-4"/>} onClick={()=>void load()}>Refresh</Button></div>
-  {notice&&<p role="status" className="rounded-xl border p-3 text-sm">{notice}</p>}
+  {notice&&<p role="status" className="rounded-xl border p-3 text-sm">{notice}</p>}{staff&&<Card><h2 className="font-bold">Filter by class</h2><p className="mb-3 mt-1 text-xs text-muted">Choose a section, class and arm to narrow the parent requests and linked student list.</p><SchoolStudentFilters schoolId={ctx.schoolId||''} students={children} onChange={setStaffStudentIds}/></Card>}
   {loading?<Card><p className="text-sm text-muted">Loading meeting requests…</p></Card>:staff&&!allowed?<Card><p className="text-sm">Your role is not authorised to review parent meeting requests.</p></Card>:!staff&&!children.length?<Card><div className="py-8 text-center"><Users className="mx-auto h-9 w-9 text-muted"/><h2 className="mt-3 font-bold">No linked children found</h2><p className="mt-2 text-sm text-muted">Ask the school administrator to confirm your guardian link.</p></div></Card>:<>
    {!staff&&<Card><div className="flex items-center gap-2"><CalendarClock className="h-5 w-5"/><h2 className="font-bold">Request a meeting</h2></div><div className="mt-3 grid gap-3 md:grid-cols-2">
     <label className="text-sm font-semibold">Child<select className="mt-1 w-full rounded-xl border p-3" value={childId} onChange={e=>setChildId(e.target.value)}>{children.map(c=><option key={c.id} value={c.id}>{name(c)} · {c.class_name}</option>)}</select></label>

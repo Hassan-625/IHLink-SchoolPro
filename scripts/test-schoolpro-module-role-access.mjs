@@ -29,6 +29,7 @@ assert.ok(app.includes('path="/schoolpro/imprest-expenses" element={<Guard permi
 assert.ok(app.includes('path="/schoolpro/remedial-learning" element={<Guard permission="assignments">'),'Remedial route must be reachable by assigned teachers');
 assert.ok(app.includes('path="/schoolpro/staff-assessment" element={<Guard permission="staff-assessment-self">'),'Staff self-assessment route must not require HR permissions');
 assert.ok(app.includes('path="/schoolpro/sickness-reports" element={<Guard permission="sickness-review">'),'Sickness review route must not grant the wider medical module');
+assert.ok(app.includes('path="/schoolpro/first-aid" element={<Guard permission="first-aid-report">'),'First Aid reporting route must not require clinic-manager access');
 assert.ok(app.includes('path="/schoolpro/family-behaviour-management" element={<Guard permission="family-behaviour">'),'Family behaviour management route uses a dedicated permission');
 assert.ok(app.includes('path="/schoolpro/care-management" element={<Guard permission="care-management">'),'Care management route uses a dedicated permission');
 assert.ok(app.includes('path="/schoolpro/meeting-requests" element={<Guard permission="parent-meetings">'),'Parent meeting staff route uses a dedicated permission');

@@ -43,7 +43,7 @@ begin
       'attendance','timetable','assignments','admissions','cbt','library','staff',
       'parents','transport','hostel','inventory','discipline','games','medical','documents',
       'announcements','operations','roles','branding','payroll','calendar',
-      'lesson-notes','leave','promotions','games','first-aid-report','first-aid-manage','notifications'
+      'lesson-notes','leave','promotions','games','first-aid-report','first-aid-manage','sickness-review','staff-assessment-self','finance-personnel','notifications'
     ]::text[];
   end if;
 
@@ -53,7 +53,7 @@ begin
       'attendance','timetable','assignments','admissions','cbt','library','staff',
       'parents','transport','hostel','inventory','discipline','games','medical','documents',
       'announcements','operations','roles','branding','payroll','calendar',
-      'lesson-notes','leave','promotions','games','first-aid-report','first-aid-manage','notifications'
+      'lesson-notes','leave','promotions','games','first-aid-report','first-aid-manage','sickness-review','staff-assessment-self','finance-personnel','notifications'
     ]::text[];
   end if;
 

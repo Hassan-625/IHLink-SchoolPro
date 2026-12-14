@@ -59,7 +59,8 @@
     "test:schoolpro-result-workbook-snapshot-guards": "node scripts/test-schoolpro-result-workbook-snapshot-guards.mjs",
     "test:schoolpro-initial-login-expiry": "node scripts/test-schoolpro-initial-login-expiry.mjs",
     "test:schoolpro-parent-academic-scope": "node scripts/test-schoolpro-parent-academic-scope.mjs",
-    "test:schoolpro-parent-dashboard-scope": "node scripts/test-schoolpro-parent-dashboard-scope.mjs"
+    "test:schoolpro-parent-dashboard-scope": "node scripts/test-schoolpro-parent-dashboard-scope.mjs",
+    "test:schoolpro-parent-absence-error-recovery": "node scripts/test-schoolpro-parent-absence-error-recovery.mjs"
   },
   "dependencies": {
     "@capacitor/app": "8.1.2",

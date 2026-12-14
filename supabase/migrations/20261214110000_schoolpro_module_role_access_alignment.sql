@@ -58,8 +58,8 @@ begin
   end if;
 
   base := case m.role
-    when 'vice_principal' then array['dashboard','students','results','reports','classes','subjects','attendance','timetable','assignments','lesson-notes','cbt','discipline','documents','announcements','calendar','first-aid-report','first-aid-manage','sickness-review','staff-assessment-self','family-behaviour','care-management','parent-meetings','notifications']
-    when 'head_teacher' then array['dashboard','students','results','reports','classes','subjects','attendance','timetable','assignments','lesson-notes','documents','announcements','calendar','first-aid-report','first-aid-manage','sickness-review','staff-assessment-self','family-behaviour','care-management','parent-meetings','notifications']
+    when 'vice_principal' then array['dashboard','students','results','reports','classes','subjects','attendance','timetable','assignments','lesson-notes','cbt','discipline','documents','announcements','calendar','first-aid-report','first-aid-manage','sickness-review','staff-assessment-self','notifications']
+    when 'head_teacher' then array['dashboard','students','results','reports','classes','subjects','attendance','timetable','assignments','lesson-notes','documents','announcements','calendar','first-aid-report','first-aid-manage','sickness-review','staff-assessment-self','notifications']
     when 'counsellor' then array['dashboard','students','discipline','parents','family-behaviour','care-management','parent-meetings','announcements','notifications']
     when 'discipline_master' then array['dashboard','students','discipline','family-behaviour','care-management','notifications']
     when 'game_master' then array['dashboard','students','games','notifications']
@@ -135,17 +135,4 @@ create policy "SchoolPro staff assessment events own or HR read" on public.schoo
     and (m.user_id=auth.uid()
      or private.has_school_access(a.school_id,array['proprietor','administrator','hr_officer']::public.school_member_role[]))
   )
- );
-
-
-drop policy if exists "school staff manage parent meetings" on public.schoolpro_parent_meeting_requests;
-create policy "school staff manage parent meetings" on public.schoolpro_parent_meeting_requests
- for all to authenticated using(
-  coalesce(private.is_active_account(),false)
-  and (private.schoolpro_module_allowed(school_id,'parents')
-       or private.schoolpro_module_allowed(school_id,'parent-meetings'))
- ) with check(
-  coalesce(private.is_active_account(),false)
-  and (private.schoolpro_module_allowed(school_id,'parents')
-       or private.schoolpro_module_allowed(school_id,'parent-meetings'))
  );

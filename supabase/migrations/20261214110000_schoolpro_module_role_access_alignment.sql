@@ -29,7 +29,7 @@ begin
       'attendance','timetable','assignments','admissions','cbt','library','staff',
       'parents','transport','hostel','inventory','discipline','games','medical','documents',
       'announcements','operations','roles','branding','payroll','calendar',
-      'lesson-notes','leave','promotions','games','first-aid-report','first-aid-manage','sickness-review','staff-assessment-self','finance-personnel','notifications'
+      'lesson-notes','leave','promotions','games','first-aid-report','first-aid-manage','sickness-review','staff-assessment-self','finance-personnel','family-behaviour','care-management','parent-meetings','notifications'
     ]::text[];
   end if;
 
@@ -43,7 +43,7 @@ begin
       'attendance','timetable','assignments','admissions','cbt','library','staff',
       'parents','transport','hostel','inventory','discipline','games','medical','documents',
       'announcements','operations','roles','branding','payroll','calendar',
-      'lesson-notes','leave','promotions','games','first-aid-report','first-aid-manage','sickness-review','staff-assessment-self','finance-personnel','notifications'
+      'lesson-notes','leave','promotions','games','first-aid-report','first-aid-manage','sickness-review','staff-assessment-self','finance-personnel','family-behaviour','care-management','parent-meetings','notifications'
     ]::text[];
   end if;
 
@@ -53,27 +53,27 @@ begin
       'attendance','timetable','assignments','admissions','cbt','library','staff',
       'parents','transport','hostel','inventory','discipline','games','medical','documents',
       'announcements','operations','roles','branding','payroll','calendar',
-      'lesson-notes','leave','promotions','games','first-aid-report','first-aid-manage','sickness-review','staff-assessment-self','finance-personnel','notifications'
+      'lesson-notes','leave','promotions','games','first-aid-report','first-aid-manage','sickness-review','staff-assessment-self','finance-personnel','family-behaviour','care-management','parent-meetings','notifications'
     ]::text[];
   end if;
 
   base := case m.role
     when 'vice_principal' then array['dashboard','students','results','reports','classes','subjects','attendance','timetable','assignments','lesson-notes','cbt','discipline','documents','announcements','calendar','first-aid-report','first-aid-manage','sickness-review','staff-assessment-self','notifications']
     when 'head_teacher' then array['dashboard','students','results','reports','classes','subjects','attendance','timetable','assignments','lesson-notes','documents','announcements','calendar','first-aid-report','first-aid-manage','sickness-review','staff-assessment-self','notifications']
-    when 'counsellor' then array['dashboard','students','discipline','parents','announcements','notifications']
-    when 'discipline_master' then array['dashboard','students','discipline','notifications']
+    when 'counsellor' then array['dashboard','students','discipline','parents','family-behaviour','care-management','parent-meetings','announcements','notifications']
+    when 'discipline_master' then array['dashboard','students','discipline','family-behaviour','care-management','notifications']
     when 'game_master' then array['dashboard','students','games','notifications']
     when 'receptionist' then array['dashboard','admissions','parents','announcements','calendar','notifications']
-    when 'administrator' then array['dashboard','students','results','reports','finance','classes','subjects','attendance','timetable','assignments','admissions','cbt','library','staff','parents','transport','hostel','inventory','discipline','games','medical','documents','announcements','operations','roles','branding','payroll','calendar','lesson-notes','leave','promotions','games','first-aid-report','first-aid-manage','sickness-review','staff-assessment-self','notifications']
+    when 'administrator' then array['dashboard','students','results','reports','finance','classes','subjects','attendance','timetable','assignments','admissions','cbt','library','staff','parents','transport','hostel','inventory','discipline','games','medical','documents','announcements','operations','roles','branding','payroll','calendar','lesson-notes','leave','promotions','games','first-aid-report','first-aid-manage','sickness-review','staff-assessment-self','family-behaviour','care-management','parent-meetings','notifications']
     when 'bursar' then array['dashboard','finance','students','notifications']
     when 'accountant' then array['dashboard','finance','students','reports','notifications']
     when 'teacher' then array['reports','discipline','dashboard','results','attendance','assignments','subjects','timetable','lesson-notes','announcements','cbt','first-aid-report','notifications']
-    when 'class_teacher' then array['reports','discipline','dashboard','students','results','attendance','assignments','subjects','timetable','lesson-notes','announcements','first-aid-report','notifications']
+    when 'class_teacher' then array['reports','discipline','dashboard','students','results','attendance','assignments','subjects','timetable','lesson-notes','announcements','first-aid-report','parent-meetings','notifications']
     when 'exam_officer' then array['dashboard','results','reports','cbt','students','classes','subjects','documents','notifications']
     when 'registrar' then array['dashboard','students','classes','parents','admissions','documents','notifications']
     when 'admissions_officer' then array['dashboard','admissions','students','documents','notifications']
     when 'librarian' then array['dashboard','library','students','notifications']
-    when 'nurse' then array['dashboard','medical','students','first-aid-report','first-aid-manage','sickness-review','notifications']
+    when 'nurse' then array['dashboard','medical','students','first-aid-report','first-aid-manage','sickness-review','care-management','notifications']
     when 'hostel_manager' then array['dashboard','hostel','students','notifications']
     when 'transport_manager' then array['dashboard','transport','students','notifications']
     when 'inventory_officer' then array['dashboard','inventory','notifications']

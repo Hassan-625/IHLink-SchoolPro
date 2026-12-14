@@ -8,8 +8,9 @@ import {useSchoolProContext} from '@/hooks/useSchoolProContext';
 import {supabase} from '@/lib/supabase';
 import {customerMessage} from '@/lib/customerMessage';
 import {schoolSections} from './schoolShared';
+import {SchoolStudentSelect} from '@/components/SchoolStudentSelect';
 
-type Student={id:string;first_name:string;middle_name:string|null;last_name:string;class_name:string};
+type Student={id:string;first_name:string;middle_name:string|null;last_name:string;class_name:string;class_id?:string|null};
 type Incident={id:string;student_id:string;created_by:string;incident_at:string;location:string;incident_type:string;severity:string;description:string;symptoms:string;first_aid_administered:string;guardian_contacted:boolean;guardian_contacted_at:string|null;guardian_contact_notes:string;referral_required:boolean;referral_destination:string;referred_at:string|null;follow_up_required:boolean;follow_up_at:string|null;outcome:string;status:string;created_at:string;updated_at:string};
 const field='mt-1 w-full min-w-0 rounded-xl border bg-white p-3 text-sm';
 const roles=(v:string)=>v.trim().toLowerCase().replaceAll(' ','_');
@@ -32,7 +33,7 @@ export function SchoolProFirstAid(){
   if(!supabase||!ctx.schoolId||!canReport){setLoading(false);return;}
   setLoading(true);setError('');
   const [s,r]=await Promise.all([
-   supabase.from('schoolpro_students').select('id,first_name,middle_name,last_name,class_name').eq('school_id',ctx.schoolId).order('first_name'),
+   supabase.from('schoolpro_students').select('id,first_name,middle_name,last_name,class_name,class_id').eq('school_id',ctx.schoolId).order('first_name'),
    supabase.from('schoolpro_first_aid_incidents').select('*').eq('school_id',ctx.schoolId).order('incident_at',{ascending:false}).limit(300)
   ]);
   if(s.error||r.error){setError(customerMessage(s.error?.message||r.error?.message||'Could not load First Aid records.'));setStudents([]);setRows([]);}
@@ -70,7 +71,7 @@ export function SchoolProFirstAid(){
   {canReport&&<div className="grid min-w-0 gap-5 xl:grid-cols-2">
    <Card><div className="flex items-center gap-2"><ClipboardPlus className="h-5 w-5"/><h2 className="text-lg font-bold">Report a student incident</h2></div><p className="mt-1 text-sm text-muted">Record the incident promptly. The school clinic completes the treatment and follow-up section.</p>
     <div className="mt-4 grid min-w-0 gap-3 sm:grid-cols-2">
-     <label className="text-sm font-semibold sm:col-span-2">Student<select className={field} value={studentId} onChange={e=>setStudentId(e.target.value)}><option value="">Select student</option>{students.map(s=><option key={s.id} value={s.id}>{name(s)} · {s.class_name}</option>)}</select></label>
+     <div className="sm:col-span-2"><SchoolStudentSelect schoolId={ctx.schoolId} students={students} value={studentId} onChange={setStudentId} required/></div>
      <label className="text-sm font-semibold">Date and time<input type="datetime-local" className={field} value={incidentAt} onChange={e=>setIncidentAt(e.target.value)}/></label>
      <label className="text-sm font-semibold">Location<input className={field} maxLength={150} value={location} onChange={e=>setLocation(e.target.value)} placeholder="Classroom, playground, field…"/></label>
      <label className="text-sm font-semibold">Incident type<select className={field} value={incidentType} onChange={e=>setIncidentType(e.target.value)}>{['Injury','Fall','Burn','Cut or wound','Fainting','Breathing difficulty','Allergic reaction','Seizure','Fever or illness','Other'].map(x=><option key={x}>{x}</option>)}</select></label>

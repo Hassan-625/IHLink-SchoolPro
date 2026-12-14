@@ -14,6 +14,7 @@ assert.match(migration,/when 'vice_principal' then array.*'lesson-notes'/,'vice 
 assert.match(migration,/when 'registrar' then array.*'admissions'/,'registrars must be able to finalize accepted admissions');
 assert.match(migration,/schoolpro_finance_user_can\(p_school,'view_finance'\)/,'custom finance personnel must receive the dedicated route permission');
 assert.match(migration,/base := array_append\(base,'staff-assessment-self'\)/,'every active staff member receives self-assessment read access');
+assert.equal((migration.match(/'sickness-review','staff-assessment-self','finance-personnel'/g)||[]).length,3,'owners, proprietors and Principal administrators receive the new full-access permissions');
 assert.match(migration,/when 'head_teacher' then array.*'sickness-review'/,'head teachers receive sickness review access');
 assert.match(migration,/when 'vice_principal' then array.*'sickness-review'/,'vice principals receive sickness review access');
 assert.match(migration,/SchoolPro staff assessments own or HR read/);

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const migration=readFileSync('supabase/migrations/20261213233000_schoolpro_staff_discipline_query_expulsion.sql','utf8');
+const migration=readFileSync('supabase/migrations/20261214051332_schoolpro_staff_discipline_query_expulsion.sql','utf8');
 const page=readFileSync('src/pages/schoolpro/SchoolProStaffDiscipline.tsx','utf8');
 assert.match(migration,/action_type in \([^;]*'query'[^;]*'expulsion'/s,'database action constraint must include query and expulsion');
 assert.match(migration,/p_action not in \([^;]*'query'[^;]*'expulsion'/s,'creation RPC must validate query and expulsion');

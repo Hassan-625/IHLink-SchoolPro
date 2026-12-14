@@ -8,9 +8,10 @@ import {useAuth} from '@/context/AuthContext';
 import {supabase} from '@/lib/supabase';
 import {customerMessage} from '@/lib/customerMessage';
 import {schoolSections} from './schoolShared';
+import {SchoolStudentSelect} from '@/components/SchoolStudentSelect';
 
 type Member={id:string;user_id:string;role:string;status:string;employment_status:string;profile:{first_name:string|null;last_name:string|null;email:string}|null};
-type Student={id:string;first_name:string;last_name:string;admission_number:string|null;class_name:string|null;status:string};
+type Student={id:string;first_name:string;last_name:string;admission_number:string|null;class_name:string|null;class_id?:string|null;status:string};
 type FirstAid={id:string;school_id:string;person_type:'student'|'staff';student_id:string|null;member_id:string|null;incident_at:string;incident_type:string;severity:string;location:string|null;symptoms_or_injury:string;first_aid_given:string;supplies_used:string|null;outcome:string;referral_details:string|null;attended_by:string|null;guardian_contacted:boolean;guardian_contact_note:string|null;follow_up_required:boolean;follow_up_at:string|null;follow_up_note:string|null;status:string;recorded_by:string;closure_note:string|null;created_at:string};
 type Event={id:string;first_aid_record_id:string;event_type:string;actor_id:string|null;created_at:string};
 const input='mt-1 w-full min-w-0 rounded-xl border bg-white p-3 text-sm';
@@ -33,7 +34,7 @@ export function SchoolProFirstAidRegister(){
   setLoading(true);setError('');
   const [memberResult,studentResult,recordResult,eventResult]=await Promise.all([
    supabase.from('schoolpro_members').select('id,user_id,role,status,employment_status,profile:profiles!schoolpro_members_user_id_fkey(first_name,last_name,email)').eq('school_id',ctx.schoolId).eq('status','active').eq('employment_status','active').order('created_at'),
-   supabase.from('schoolpro_students').select('id,first_name,last_name,admission_number,class_name,status').eq('school_id',ctx.schoolId).order('first_name'),
+   supabase.from('schoolpro_students').select('id,first_name,last_name,admission_number,class_name,class_id,status').eq('school_id',ctx.schoolId).order('first_name'),
    supabase.from('schoolpro_first_aid_records').select('*').eq('school_id',ctx.schoolId).order('incident_at',{ascending:false}).limit(500),
    supabase.from('schoolpro_first_aid_record_events').select('id,first_aid_record_id,event_type,actor_id,created_at').eq('school_id',ctx.schoolId).order('created_at',{ascending:false}).limit(1000)
   ]);
@@ -77,7 +78,7 @@ export function SchoolProFirstAidRegister(){
   {canReport&&<Card><div className="flex items-center gap-2"><ClipboardList className="h-5 w-5"/><h2 className="text-lg font-bold">Record first aid incident</h2></div><p className="mt-1 text-xs text-muted">Clinical details are visible only to authorised clinic staff, school leadership, the recording staff member and the assigned first aider.</p>
    <div className="mt-4 grid gap-3 sm:grid-cols-2">
     <label className="text-sm font-semibold">Person type<select className={input} value={form.personType} onChange={e=>setForm(x=>({...x,personType:e.target.value as 'student'|'staff',studentId:'',memberId:'',guardianContacted:false,guardianNote:''}))}><option value="student">Student</option><option value="staff">Staff member</option></select></label>
-    {form.personType==='student'?<label className="text-sm font-semibold">Student<select className={input} value={form.studentId} onChange={e=>setForm(x=>({...x,studentId:e.target.value}))}><option value="">Select student</option>{students.map(s=><option key={s.id} value={s.id}>{s.first_name} {s.last_name} · {s.class_name||s.admission_number||'Student'}</option>)}</select></label>:<label className="text-sm font-semibold">Staff member<select className={input} value={form.memberId} onChange={e=>setForm(x=>({...x,memberId:e.target.value}))}><option value="">Select staff member</option>{members.map(m=><option key={m.id} value={m.id}>{[m.profile?.first_name,m.profile?.last_name].filter(Boolean).join(' ')||m.profile?.email||m.role}</option>)}</select></label>}
+    {form.personType==='student'?<div><p className="text-sm font-semibold">Student</p><SchoolStudentSelect schoolId={ctx.schoolId} students={students} value={form.studentId} onChange={id=>setForm(x=>({...x,studentId:id}))} required/></div>:<label className="text-sm font-semibold">Staff member<select className={input} value={form.memberId} onChange={e=>setForm(x=>({...x,memberId:e.target.value}))}><option value="">Select staff member</option>{members.map(m=><option key={m.id} value={m.id}>{[m.profile?.first_name,m.profile?.last_name].filter(Boolean).join(' ')||m.profile?.email||m.role}</option>)}</select></label>}
     <label className="text-sm font-semibold">Incident date and time<input type="datetime-local" className={input} value={form.incidentAt} onChange={e=>setForm(x=>({...x,incidentAt:e.target.value}))}/></label>
     <label className="text-sm font-semibold">Incident type<select className={input} value={form.incidentType} onChange={e=>setForm(x=>({...x,incidentType:e.target.value}))}>{['injury','illness','allergic_reaction','burn','cut','fall','breathing_difficulty','other'].map(v=><option key={v} value={v}>{pretty(v)}</option>)}</select></label>
     <label className="text-sm font-semibold">Severity<select className={input} value={form.severity} onChange={e=>setForm(x=>({...x,severity:e.target.value}))}>{['mild','moderate','urgent','emergency'].map(v=><option key={v} value={v}>{pretty(v)}</option>)}</select></label>

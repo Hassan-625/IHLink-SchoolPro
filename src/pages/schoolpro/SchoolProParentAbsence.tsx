@@ -27,27 +27,32 @@ export function SchoolProParentAbsence({staff=false}:{staff?:boolean}){
  const load=useCallback(async()=>{
   if(!supabase||!user||!ctx.schoolId){setLoading(false);return;}
   setLoading(true);setNotice('');
-  if(staff){
-   const [s,q]=await Promise.all([
-    supabase.from('schoolpro_students').select('id,first_name,middle_name,last_name,class_name').eq('school_id',ctx.schoolId).order('first_name'),
-    supabase.from('schoolpro_parent_absence_requests').select('id,student_id,parent_user_id,request_type,start_date,end_date,reason,status,staff_response,created_at').eq('school_id',ctx.schoolId).order('created_at',{ascending:false}).limit(300)
-   ]);
-   if(s.error||q.error)setNotice(customerMessage(s.error?.message||q.error?.message||'Could not load requests.'));
-   setChildren((s.data||[]) as Child[]);const list=(q.data||[]) as Request[];setRows(list);setSelected(current=>list.some(x=>x.id===current)?current:list[0]?.id||'');
-  }else{
-   const links=await supabase.from('schoolpro_guardian_links').select('student_id').eq('school_id',ctx.schoolId).eq('guardian_user_id',user.id).eq('status','active');
-   if(links.error){setNotice(customerMessage(links.error.message));setLoading(false);return;}
-   const ids=(links.data||[]).map(x=>x.student_id);
-   if(!ids.length){setChildren([]);setRows([]);setChildId('');setLoading(false);return;}
-   const [s,q]=await Promise.all([
-    supabase.from('schoolpro_students').select('id,first_name,middle_name,last_name,class_name').eq('school_id',ctx.schoolId).in('id',ids).order('first_name'),
-    supabase.from('schoolpro_parent_absence_requests').select('id,student_id,parent_user_id,request_type,start_date,end_date,reason,status,staff_response,created_at').eq('school_id',ctx.schoolId).eq('parent_user_id',user.id).order('created_at',{ascending:false})
-   ]);
-   if(s.error||q.error)setNotice(customerMessage(s.error?.message||q.error?.message||'Could not load requests.'));
-   const linked=(s.data||[]) as Child[],list=(q.data||[]) as Request[];
-   setChildren(linked);setRows(list);setChildId(current=>ids.includes(current)?current:ids[0]||'');setSelected(current=>list.some(x=>x.id===current)?current:list[0]?.id||'');
+  try{
+   if(staff){
+    const [s,q]=await Promise.all([
+     supabase.from('schoolpro_students').select('id,first_name,middle_name,last_name,class_name').eq('school_id',ctx.schoolId).order('first_name'),
+     supabase.from('schoolpro_parent_absence_requests').select('id,student_id,parent_user_id,request_type,start_date,end_date,reason,status,staff_response,created_at').eq('school_id',ctx.schoolId).order('created_at',{ascending:false}).limit(300)
+    ]);
+    if(s.error||q.error){setNotice(customerMessage(s.error?.message||q.error?.message||'Could not load requests.'));return;}
+    setChildren((s.data||[]) as Child[]);const list=(q.data||[]) as Request[];setRows(list);setSelected(current=>list.some(x=>x.id===current)?current:list[0]?.id||'');
+   }else{
+    const links=await supabase.from('schoolpro_guardian_links').select('student_id').eq('school_id',ctx.schoolId).eq('guardian_user_id',user.id).eq('status','active');
+    if(links.error){setNotice(customerMessage(links.error.message));return;}
+    const ids=(links.data||[]).map(x=>x.student_id);
+    if(!ids.length){setChildren([]);setRows([]);setChildId('');return;}
+    const [s,q]=await Promise.all([
+     supabase.from('schoolpro_students').select('id,first_name,middle_name,last_name,class_name').eq('school_id',ctx.schoolId).in('id',ids).order('first_name'),
+     supabase.from('schoolpro_parent_absence_requests').select('id,student_id,parent_user_id,request_type,start_date,end_date,reason,status,staff_response,created_at').eq('school_id',ctx.schoolId).eq('parent_user_id',user.id).order('created_at',{ascending:false})
+    ]);
+    if(s.error||q.error){setNotice(customerMessage(s.error?.message||q.error?.message||'Could not load requests.'));return;}
+    const linked=(s.data||[]) as Child[],list=(q.data||[]) as Request[];
+    setChildren(linked);setRows(list);setChildId(current=>ids.includes(current)?current:ids[0]||'');setSelected(current=>list.some(x=>x.id===current)?current:list[0]?.id||'');
+   }
+  }catch(error){
+   setNotice(customerMessage(error instanceof Error?error.message:'Could not load absence requests. Please try again.'));
+  }finally{
+   setLoading(false);
   }
-  setLoading(false);
  },[user?.id,ctx.schoolId,staff]);
  useEffect(()=>{void load();},[load]);
  const childById=useMemo(()=>new Map(children.map(c=>[c.id,c])),[children]);
@@ -55,16 +60,30 @@ export function SchoolProParentAbsence({staff=false}:{staff?:boolean}){
  const current=visibleRows.find(r=>r.id===selected);
  async function submit(){
   if(!supabase||!user||!ctx.schoolId||!childId||!start||!end||end<start||reason.trim().length<8||busy)return;
-  setBusy(true);
-  const {error}=await supabase.from('schoolpro_parent_absence_requests').insert({school_id:ctx.schoolId,student_id:childId,parent_user_id:user.id,request_type:kind,start_date:start,end_date:end,reason:reason.trim()});
-  setBusy(false);if(error){setNotice(customerMessage(error.message));return;}
-  setReason('');setStart('');setEnd('');setNotice('Your absence notice has been sent to the school.');await load();
+  setBusy(true);setNotice('');
+  try{
+   const {error}=await supabase.from('schoolpro_parent_absence_requests').insert({school_id:ctx.schoolId,student_id:childId,parent_user_id:user.id,request_type:kind,start_date:start,end_date:end,reason:reason.trim()});
+   if(error){setNotice(customerMessage(error.message));return;}
+   setReason('');setStart('');setEnd('');setNotice('Your absence notice has been sent to the school.');await load();
+  }catch(error){
+   setNotice(customerMessage(error instanceof Error?error.message:'Could not send the absence notice. Please try again.'));
+  }finally{
+   setBusy(false);
+  }
  }
  async function save(){
   if(!supabase||!user||!current||busy)return;
-  setBusy(true);
-  const {data,error}=await supabase.from('schoolpro_parent_absence_requests').update({status:nextStatus,staff_response:response.trim()||null,reviewed_by:user.id,reviewed_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('id',current.id).eq('school_id',ctx.schoolId).select('id').maybeSingle();
-  setBusy(false);if(error){setNotice(customerMessage(error.message));return;}if(!data){setNotice('The request was not updated. Check your attendance-module access.');return;}setNotice('Parent request updated.');await load();
+  setBusy(true);setNotice('');
+  try{
+   const {data,error}=await supabase.from('schoolpro_parent_absence_requests').update({status:nextStatus,staff_response:response.trim()||null,reviewed_by:user.id,reviewed_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('id',current.id).eq('school_id',ctx.schoolId).select('id').maybeSingle();
+   if(error){setNotice(customerMessage(error.message));return;}
+   if(!data){setNotice('The request was not updated. Check your attendance-module access.');return;}
+   setNotice('Parent request updated.');await load();
+  }catch(error){
+   setNotice(customerMessage(error instanceof Error?error.message:'Could not update the parent request. Please try again.'));
+  }finally{
+   setBusy(false);
+  }
  }
  useEffect(()=>{if(current){setNextStatus(current.status);setResponse(current.staff_response||'');}},[current?.id,current?.status,current?.staff_response]);
  const pending=visibleRows.filter(r=>['submitted','under_review'].includes(r.status)).length;

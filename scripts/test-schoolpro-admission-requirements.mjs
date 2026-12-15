@@ -29,4 +29,17 @@ assert.match(enrolmentMigration,/admission_date = coalesce\(a\.admission_date, s
 assert.match(enrolmentMigration,/add column if not exists admission_date date/);
 assert.match(page,/\['admission_date','Admission date'\]/);
 
-console.log('Admission requirements, complete enrolment profile transfer, tenant isolation and enrolment guard checks passed.');
+
+const offerMigration=readFileSync('supabase/migrations/20261215140000_schoolpro_explicit_admission_offer_acceptance.sql','utf8');
+const offerPage=readFileSync('src/pages/schoolpro/SchoolProAdmissionOffer.tsx','utf8');
+assert.match(offerMigration,/accept_schoolpro_admission_offer_with_terms/);
+assert.match(offerMigration,/p_terms_accepted is distinct from true/);
+assert.match(offerMigration,/Explicit acceptance of admission offer terms is required/);
+assert.match(offerMigration,/grant execute on function public\.accept_schoolpro_admission_offer_with_terms/);
+assert.match(offerPage,/accept_schoolpro_admission_offer_with_terms/);
+assert.match(offerPage,/checked=\{termsAccepted\}/);
+assert.match(offerPage,/I confirm that I have read and agree to this admission offer/);
+assert.match(offerPage,/offer\.status === 'accepted'/);
+assert.match(offerPage,/type="email"/);
+
+console.log('Admission requirements, complete enrolment transfer and explicit offer-acceptance checks passed.');

@@ -14,7 +14,8 @@ import {customerMessage} from '@/lib/customerMessage';
 type ClassMetric={classId:string;className:string;arm:string|null;level:string|null;rosterCount:number;assessedCount:number;publishedSubjectRecords:number;averageScore:number|null;passedCount:number;passRate:number|null};
 type SubjectMetric={subjectId:string;subjectName:string;assessedStudents:number;publishedRecords:number;averageScore:number|null;highestScore:number|null;lowestScore:number|null;classCount:number};
 type GradeMetric={label:string;remark:string|null;minScore:number;maxScore:number;studentCount:number};
-type Analytics={schoolId:string;term:string;session:string;gradeScaleConfigured:boolean;passThreshold:number|null;summary:{rosterStudents:number;assessedStudents:number;publishedSubjectRecords:number;schoolAverage:number|null;passedStudents:number;passRate:number|null;classCount:number};classes:ClassMetric[];subjects:SubjectMetric[];gradeDistribution:GradeMetric[]};
+type ClassSubjectMetric={classId:string;className:string;level:string|null;arm:string|null;subjectId:string;subjectName:string;assessedStudents:number;publishedRecords:number;averageScore:number|null;highestScore:number|null;lowestScore:number|null};
+type Analytics={schoolId:string;term:string;session:string;gradeScaleConfigured:boolean;passThreshold:number|null;summary:{rosterStudents:number;assessedStudents:number;publishedSubjectRecords:number;schoolAverage:number|null;passedStudents:number;passRate:number|null;classCount:number};classes:ClassMetric[];subjects:SubjectMetric[];classSubjects:ClassSubjectMetric[];gradeDistribution:GradeMetric[]};
 
 const number=(value:unknown)=>Number.isFinite(Number(value))?Number(value):0;
 const percent=(value:number|null|undefined)=>value===null||value===undefined?'—':`${value.toFixed(1)}%`;
@@ -37,13 +38,17 @@ export function SchoolProAcademicAnalytics(){
   if(!supabase||!ctx.schoolId||!term||!session||busy)return;
   const requestId=++requestVersion.current;
   setBusy(true);setNotice('');setData(null);
-  const result=await supabase.rpc('schoolpro_school_academic_analytics',{p_school:ctx.schoolId,p_term:term,p_session:session});
+  const [result,detailResult]=await Promise.all([
+   supabase.rpc('schoolpro_school_academic_analytics',{p_school:ctx.schoolId,p_term:term,p_session:session}),
+   supabase.rpc('schoolpro_school_academic_class_subject_analytics',{p_school:ctx.schoolId,p_term:term,p_session:session})
+  ]);
   if(requestId!==requestVersion.current)return;
   setBusy(false);
-  if(result.error){setNotice(customerMessage(result.error.message));return}
+  if(result.error||detailResult.error){setNotice(customerMessage(result.error?.message||detailResult.error?.message||'Academic analytics could not be loaded.'));return}
   const value=result.data as Analytics|null;
   if(!value||value.schoolId!==ctx.schoolId||value.term!==term||value.session!==session){setNotice('The analytics response did not match the selected school and academic period. Refresh and try again.');return}
-  setData(value);
+  const classSubjects=Array.isArray(detailResult.data)?detailResult.data as ClassSubjectMetric[]:[];
+  setData({...value,classSubjects});
   setLoadedAt(new Date().toLocaleString());
  },[ctx.schoolId,term,session,busy]);
 
@@ -79,6 +84,9 @@ export function SchoolProAcademicAnalytics(){
    const grades=book.addWorksheet('Grade Distribution');
    grades.addRow(['Grade','Remark','Minimum score','Maximum score','Students']);
    for(const row of data.gradeDistribution)grades.addRow([row.label,row.remark||'',row.minScore,row.maxScore,row.studentCount]);
+   const classSubjects=book.addWorksheet('Class Subject Detail');
+   classSubjects.addRow(['Class','Section','Arm','Subject','Students assessed','Published records','Average','Highest','Lowest']);
+   for(const row of data.classSubjects)classSubjects.addRow([row.className,row.level||'',row.arm||'',row.subjectName,row.assessedStudents,row.publishedRecords,row.averageScore??'',row.highestScore??'',row.lowestScore??'']);
    for(const sheet of book.worksheets){sheet.getRow(1).font={bold:true};sheet.views=[{state:'frozen',ySplit:1}];sheet.columns.forEach((column:any,index:number)=>column.width=index===0?30:20);}
    const saved=await saveSchoolFile(new Blob([await book.xlsx.writeBuffer()],{type:XLSX_MIME}),schoolFileName([ctx.schoolName,term,session,'Academic Analytics'],'xlsx'));
    if(!saved)setNotice('Workbook download was cancelled.');
@@ -119,6 +127,8 @@ export function SchoolProAcademicAnalytics(){
    </div>
    <Card padding="none" className="overflow-hidden"><div className="border-b p-4"><h3 className="font-bold">Class and section comparison</h3><p className="mt-1 text-xs text-muted">No student names, admission numbers or individual marks are returned in this view.</p></div><div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead className="bg-gray-50"><tr>{['Class','Section','Roster','Assessed','Published records','Average','Pass rate'].map(label=><th key={label} className="p-3 text-xs uppercase text-muted">{label}</th>)}</tr></thead><tbody>{data.classes.map(item=><tr key={item.classId} className="border-t"><td className="p-3 font-medium">{item.className}</td><td className="p-3">{item.level||'—'} {item.arm||''}</td><td className="p-3 tabular-nums">{item.rosterCount}</td><td className="p-3 tabular-nums">{item.assessedCount}</td><td className="p-3 tabular-nums">{item.publishedSubjectRecords}</td><td className="p-3 tabular-nums">{percent(item.averageScore)}</td><td className="p-3 tabular-nums">{percent(item.passRate)}</td></tr>)}</tbody></table>{!data.classes.length&&<p className="p-8 text-center text-sm text-muted">No classes are available for this school.</p>}</div></Card>
    <Card padding="none" className="overflow-hidden"><div className="border-b p-4"><h3 className="font-bold">Subject comparison</h3></div><div className="overflow-x-auto"><table className="w-full min-w-[680px] text-left text-sm"><thead className="bg-gray-50"><tr>{['Subject','Students assessed','Published records','Average','Highest','Lowest','Classes'].map(label=><th key={label} className="p-3 text-xs uppercase text-muted">{label}</th>)}</tr></thead><tbody>{data.subjects.map(item=><tr key={item.subjectId} className="border-t"><td className="p-3 font-medium">{item.subjectName}</td><td className="p-3 tabular-nums">{item.assessedStudents}</td><td className="p-3 tabular-nums">{item.publishedRecords}</td><td className="p-3 tabular-nums">{percent(item.averageScore)}</td><td className="p-3 tabular-nums">{percent(item.highestScore)}</td><td className="p-3 tabular-nums">{percent(item.lowestScore)}</td><td className="p-3 tabular-nums">{item.classCount}</td></tr>)}</tbody></table>{!data.subjects.length&&<p className="p-8 text-center text-sm text-muted">No subject results are available for this period.</p>}</div></Card>
+   <Card padding="none" className="overflow-hidden"><div className="border-b p-4"><h3 className="font-bold">Subject performance by class and arm</h3><p className="mt-1 text-xs text-muted">Compare each subject across the historical class and arm in the selected session. Only published, locked marks are included.</p></div><div className="overflow-x-auto"><table className="w-full min-w-[900px] text-left text-sm"><thead className="bg-gray-50"><tr>{['Class','Section','Arm','Subject','Assessed','Published records','Average','Highest','Lowest'].map(label=><th key={label} className="p-3 text-xs uppercase text-muted">{label}</th>)}</tr></thead><tbody>{data.classSubjects.map(item=><tr key={item.classId+'-'+item.subjectId} className="border-t"><td className="p-3 font-medium">{item.className}</td><td className="p-3">{item.level||'—'}</td><td className="p-3">{item.arm||'—'}</td><td className="p-3">{item.subjectName}</td><td className="p-3 tabular-nums">{item.assessedStudents}</td><td className="p-3 tabular-nums">{item.publishedRecords}</td><td className="p-3 tabular-nums">{percent(item.averageScore)}</td><td className="p-3 tabular-nums">{percent(item.highestScore)}</td><td className="p-3 tabular-nums">{percent(item.lowestScore)}</td></tr>)}</tbody></table>{!data.classSubjects.length&&<p className="p-8 text-center text-sm text-muted">No class-by-subject results are available for this period.</p>}</div></Card>
+
   </div>}
  </ModulePage>;
 }

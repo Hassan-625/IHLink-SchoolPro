@@ -14,7 +14,10 @@ export function SchoolProPublicAdmission() {
   const [form, setForm] = useState<any>({
     first_name: '', last_name: '', gender: '', date_of_birth: '',
     guardian_name: '', guardian_contact: '', guardian_email: '',
-    class_applied: '', previous_school: '',
+    class_applied: '', previous_school: '', previous_class: '', previous_school_address: '', last_academic_session: '',
+    residential_address: '', city: '', state_of_origin: '', local_government_area: '', nationality: '',
+    emergency_contact_name: '', emergency_contact_relationship: '', emergency_contact_phone: '',
+    second_guardian_name: '', second_guardian_relationship: '', second_guardian_phone: '', second_guardian_email: '',
   });
   const [message, setMessage] = useState('');
   const [turnstileToken, setTurnstileToken] = useState('');
@@ -73,6 +76,12 @@ export function SchoolProPublicAdmission() {
       setMessage('A valid school admission link is required.');
       return;
     }
+    const requiredProfile = ['residential_address','city','state_of_origin','local_government_area','nationality','emergency_contact_name','emergency_contact_relationship','emergency_contact_phone'];
+    const missing = requiredProfile.filter((key) => !String(form[key] || '').trim());
+    if (!form.first_name.trim() || !form.last_name.trim() || !form.gender || !form.date_of_birth || !form.guardian_name.trim() || !form.guardian_contact.trim() || !form.class_applied.trim() || missing.length) {
+      setMessage('Complete all required student, guardian, address and emergency-contact fields before submitting.');
+      return;
+    }
     if (!turnstileSiteKey || !widgetReady) {
       setMessage('Secure admission verification is not configured. Please contact the school.');
       return;
@@ -97,6 +106,15 @@ export function SchoolProPublicAdmission() {
           guardian_email: form.guardian_email,
           class_applied: form.class_applied,
           previous_school: form.previous_school || null,
+          profile: {
+            residential_address: form.residential_address, city: form.city, state_of_origin: form.state_of_origin,
+            local_government_area: form.local_government_area, nationality: form.nationality,
+            emergency_contact_name: form.emergency_contact_name, emergency_contact_relationship: form.emergency_contact_relationship,
+            emergency_contact_phone: form.emergency_contact_phone, second_guardian_name: form.second_guardian_name,
+            second_guardian_relationship: form.second_guardian_relationship, second_guardian_phone: form.second_guardian_phone,
+            second_guardian_email: form.second_guardian_email, previous_class: form.previous_class,
+            previous_school_address: form.previous_school_address, last_academic_session: form.last_academic_session,
+          },
           turnstileToken,
         },
       });
@@ -119,31 +137,85 @@ export function SchoolProPublicAdmission() {
         <h1 className="text-3xl font-black">Online Admission Application</h1>
         <p className="mt-2 text-muted">Complete the form carefully. The school will review your application and contact the guardian using the supplied details.</p>
         <Card className="mt-6">
-          <div className="grid gap-3 md:grid-cols-2">
-            {[
-              ['first_name', 'First name'], ['last_name', 'Surname'], ['gender', 'Gender'],
-              ['date_of_birth', 'Date of birth'], ['guardian_name', 'Parent/Guardian name'],
-              ['guardian_contact', 'Guardian phone'], ['guardian_email', 'Guardian email'],
-              ['class_applied', 'Class applying for'], ['previous_school', 'Previous school'],
-            ].map(([key, label]) => (
-              <input
-                key={key}
-                type={key === 'date_of_birth' ? 'date' : 'text'}
-                value={form[key]}
-                onChange={(event) => setForm({ ...form, [key]: event.target.value })}
-                placeholder={label}
-                aria-label={label}
-                className="rounded-xl border p-3"
-                maxLength={key === 'first_name' || key === 'last_name' ? 80 : key === 'guardian_name' ? 120 : key === 'class_applied' ? 80 : key === 'previous_school' ? 160 : key === 'guardian_contact' ? 32 : key === 'guardian_email' ? 254 : undefined}
-              />
-            ))}
+          <div className="space-y-6">
+            <section>
+              <h2 className="mb-3 text-lg font-bold">Student details</h2>
+              <div className="grid gap-3 md:grid-cols-2">
+                {[
+                  ['first_name','First name','text',true,80],['last_name','Surname','text',true,80],
+                  ['gender','Gender','select',true],['date_of_birth','Date of birth','date',true],
+                  ['class_applied','Class applying for','text',true,80],['previous_school','Previous school','text',false,160],
+                  ['previous_class','Previous class','text',false,80],['previous_school_address','Previous school address','textarea',false,300],
+                  ['last_academic_session','Last academic session','text',false,80],
+                ].map(([key,label,type,required,maxLength]:any) => (
+                  <label key={key} className="grid gap-1 text-sm font-semibold">
+                    <span>{label}{required && <span className="text-red-600"> *</span>}</span>
+                    {type === 'select' ? (
+                      <select required={required} value={form[key]} onChange={(event) => setForm({...form,[key]:event.target.value})} className="rounded-xl border p-3">
+                        <option value="">Select gender</option><option value="male">Male</option><option value="female">Female</option><option value="other">Other</option><option value="prefer not to say">Prefer not to say</option>
+                      </select>
+                    ) : type === 'textarea' ? (
+                      <textarea required={required} maxLength={maxLength} value={form[key]} onChange={(event) => setForm({...form,[key]:event.target.value})} className="min-h-20 rounded-xl border p-3" />
+                    ) : (
+                      <input required={required} type={type} maxLength={maxLength} value={form[key]} onChange={(event) => setForm({...form,[key]:event.target.value})} className="rounded-xl border p-3" />
+                    )}
+                  </label>
+                ))}
+              </div>
+            </section>
+            <section>
+              <h2 className="mb-3 text-lg font-bold">Parent / guardian details</h2>
+              <div className="grid gap-3 md:grid-cols-2">
+                {[
+                  ['guardian_name','Parent/Guardian full name','text',true,120],['guardian_contact','Guardian phone','tel',true,32],['guardian_email','Guardian email','email',false,254],
+                  ['second_guardian_name','Second parent/guardian name','text',false,120],['second_guardian_relationship','Relationship to student','text',false,80],
+                  ['second_guardian_phone','Second guardian phone','tel',false,32],['second_guardian_email','Second guardian email','email',false,254],
+                ].map(([key,label,type,required,maxLength]:any) => (
+                  <label key={key} className="grid gap-1 text-sm font-semibold">
+                    <span>{label}{required && <span className="text-red-600"> *</span>}</span>
+                    <input required={required} type={type} maxLength={maxLength} value={form[key]} onChange={(event) => setForm({...form,[key]:event.target.value})} className="rounded-xl border p-3" />
+                  </label>
+                ))}
+              </div>
+            </section>
+            <section>
+              <h2 className="mb-3 text-lg font-bold">Residential address and nationality</h2>
+              <div className="grid gap-3 md:grid-cols-2">
+                {[
+                  ['residential_address','Residential address','textarea',true,300],['city','City / town','text',true,100],
+                  ['state_of_origin','State of origin','text',true,100],['local_government_area','Local government area','text',true,100],
+                  ['nationality','Nationality','text',true,80],
+                ].map(([key,label,type,required,maxLength]:any) => (
+                  <label key={key} className="grid gap-1 text-sm font-semibold">
+                    <span>{label}{required && <span className="text-red-600"> *</span>}</span>
+                    {type === 'textarea' ? <textarea required={required} maxLength={maxLength} value={form[key]} onChange={(event) => setForm({...form,[key]:event.target.value})} className="min-h-20 rounded-xl border p-3" /> :
+                    <input required={required} type={type} maxLength={maxLength} value={form[key]} onChange={(event) => setForm({...form,[key]:event.target.value})} className="rounded-xl border p-3" />}
+                  </label>
+                ))}
+              </div>
+            </section>
+            <section>
+              <h2 className="mb-3 text-lg font-bold">Emergency contact</h2>
+              <div className="grid gap-3 md:grid-cols-2">
+                {[
+                  ['emergency_contact_name','Emergency contact full name','text',true,120],
+                  ['emergency_contact_relationship','Relationship to student','text',true,80],
+                  ['emergency_contact_phone','Emergency contact phone','tel',true,32],
+                ].map(([key,label,type,required,maxLength]:any) => (
+                  <label key={key} className="grid gap-1 text-sm font-semibold">
+                    <span>{label}<span className="text-red-600"> *</span></span>
+                    <input required={required} type={type} maxLength={maxLength} value={form[key]} onChange={(event) => setForm({...form,[key]:event.target.value})} className="rounded-xl border p-3" />
+                  </label>
+                ))}
+              </div>
+            </section>
             {turnstileSiteKey ? (
-              <div className="md:col-span-2">
+              <div>
                 <div ref={widgetContainer} aria-label="Secure admission verification" />
                 <p className="mt-1 text-xs text-muted">Secure verification helps protect the school from automated submissions.</p>
               </div>
             ) : (
-              <p className="md:col-span-2 text-sm text-muted">Secure admission verification is not configured yet. Online applications are temporarily unavailable.</p>
+              <p className="text-sm text-muted">Secure admission verification is not configured yet. Online applications are temporarily unavailable.</p>
             )}
             <Button onClick={() => void submit()} disabled={submitting || !turnstileToken || !widgetReady}>
               {submitting ? 'Submitting…' : 'Submit Application'}

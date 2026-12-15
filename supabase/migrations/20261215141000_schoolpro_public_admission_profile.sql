@@ -24,6 +24,8 @@ declare
   v_second_email text := nullif(lower(btrim(v_profile->>'second_guardian_email')), '');
   v_result jsonb;
   v_application_id uuid;
+  v_hour_count integer;
+  v_day_count integer;
   v_allowed_keys text[] := array[
     'residential_address','city','state_of_origin','local_government_area','nationality',
     'emergency_contact_name','emergency_contact_relationship','emergency_contact_phone',
@@ -97,6 +99,22 @@ begin
     perform pg_catalog.pg_advisory_xact_lock(
       pg_catalog.hashtextextended(p_school::text || '|email|' || v_email, 0)
     );
+
+    select
+      count(*) filter (where submitted_at >= now() - interval '1 hour')::integer,
+      count(*) filter (where submitted_at >= now() - interval '24 hours')::integer
+    into v_hour_count, v_day_count
+    from public.schoolpro_admissions
+    where school_id = p_school
+      and lower(btrim(coalesce(guardian_email, ''))) = v_email
+      and submitted_at >= now() - interval '24 hours';
+
+    if coalesce(v_hour_count, 0) >= 3 then
+      raise exception 'Too many applications for this contact in a short period; try again later';
+    end if;
+    if coalesce(v_day_count, 0) >= 5 then
+      raise exception 'Application limit reached for this contact; try again later';
+    end if;
   end if;
 
   -- The legacy RPC remains the authoritative school-open, required-field,

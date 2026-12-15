@@ -23,6 +23,11 @@ export function SchoolProPublicAdmission() {
   const [turnstileToken, setTurnstileToken] = useState('');
   const [widgetReady, setWidgetReady] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [applicationToken, setApplicationToken] = useState('');
+  const [applicationNumber, setApplicationNumber] = useState('');
+  const [documentType, setDocumentType] = useState('birth_certificate');
+  const [documentFile, setDocumentFile] = useState<File | null>(null);
+  const [uploadingDocument, setUploadingDocument] = useState(false);
   const widgetContainer = useRef<HTMLDivElement | null>(null);
   const widgetId = useRef<string | null>(null);
 
@@ -119,12 +124,43 @@ export function SchoolProPublicAdmission() {
         },
       });
       if (error) throw new Error(data?.error || 'The application could not be submitted. Please try again.');
-      setMessage(customerMessage(data?.error || 'Application submitted successfully. Reference: ' + data?.application_number));
+      if (!data?.public_token || !data?.application_number) throw new Error('The application was received but its secure document session could not be opened. Please contact the school with your submission details.');
+      setApplicationToken(data.public_token);
+      setApplicationNumber(data.application_number);
+      setMessage(customerMessage('Application submitted successfully. Reference: ' + data.application_number));
     } catch (error) {
       const text = error instanceof Error ? error.message : 'The application could not be submitted. Please try again.';
       setMessage(customerMessage(text));
     } finally {
       setSubmitting(false);
+      setTurnstileToken('');
+      const api = (window as any).turnstile;
+      if (widgetId.current !== null && api) api.reset(widgetId.current);
+    }
+  }
+
+  async function uploadDocument() {
+    if (!supabase || !applicationToken || !documentFile) { setMessage('Choose a supporting document before uploading.'); return; }
+    if (!turnstileToken) { setMessage('Complete secure verification again before uploading.'); return; }
+    if (documentFile.size > 4 * 1024 * 1024 || !['application/pdf','image/jpeg','image/png'].includes(documentFile.type)) { setMessage('Upload a PDF, JPEG or PNG file up to 4 MB.'); return; }
+    setUploadingDocument(true);
+    setMessage('');
+    try {
+      const payload = new FormData();
+      payload.append('public_token', applicationToken);
+      payload.append('document_type', documentType);
+      payload.append('turnstileToken', turnstileToken);
+      payload.append('file', documentFile);
+      const { data, error } = await supabase.functions.invoke('schoolpro-public-admission-document', { body: payload });
+      if (error) throw new Error(data?.error || 'The document could not be uploaded. Please try again.');
+      setMessage('Document uploaded successfully: ' + (data?.file_name || documentFile.name));
+      setDocumentFile(null);
+      const input = document.getElementById('admission-supporting-document') as HTMLInputElement | null;
+      if (input) input.value = '';
+    } catch (error) {
+      setMessage(customerMessage(error instanceof Error ? error.message : 'The document could not be uploaded. Please try again.'));
+    } finally {
+      setUploadingDocument(false);
       setTurnstileToken('');
       const api = (window as any).turnstile;
       if (widgetId.current !== null && api) api.reset(widgetId.current);
@@ -216,6 +252,30 @@ export function SchoolProPublicAdmission() {
               </div>
             ) : (
               <p className="text-sm text-muted">Secure admission verification is not configured yet. Online applications are temporarily unavailable.</p>
+            )}
+            {applicationToken && (
+              <section className="rounded-xl border p-4 space-y-3">
+                <h2 className="text-lg font-bold">Supporting documents</h2>
+                <p className="text-sm text-muted">Application reference: {applicationNumber}. Upload up to 10 supporting documents. Accepted formats: PDF, JPG or PNG, maximum 4 MB each. The school will verify each document.</p>
+                <label className="grid gap-1 text-sm font-semibold">
+                  <span>Document type</span>
+                  <select value={documentType} onChange={(event) => setDocumentType(event.target.value)} className="rounded-xl border p-3">
+                    <option value="birth_certificate">Birth certificate</option>
+                    <option value="previous_school_report">Previous school report</option>
+                    <option value="passport_photo">Passport photograph</option>
+                    <option value="immunization_record">Immunization record</option>
+                    <option value="other">Other supporting document</option>
+                  </select>
+                </label>
+                <label className="grid gap-1 text-sm font-semibold">
+                  <span>Choose file</span>
+                  <input id="admission-supporting-document" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onChange={(event) => setDocumentFile(event.target.files?.[0] || null)} className="rounded-xl border p-3" />
+                </label>
+                <Button onClick={() => void uploadDocument()} disabled={uploadingDocument || !documentFile || !turnstileToken || !widgetReady}>
+                  {uploadingDocument ? 'Uploading…' : 'Upload supporting document'}
+                </Button>
+                <p className="text-xs text-muted">Complete the secure verification above again for each upload.</p>
+              </section>
             )}
             <Button onClick={() => void submit()} disabled={submitting || !turnstileToken || !widgetReady}>
               {submitting ? 'Submitting…' : 'Submit Application'}

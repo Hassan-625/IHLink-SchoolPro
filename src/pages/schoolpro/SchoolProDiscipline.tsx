@@ -29,7 +29,7 @@ const label=(v:string)=>v.replaceAll('_',' ').replace(/^./,x=>x.toUpperCase());
 export function SchoolProDiscipline(){
  const {session}=useSchoolSession();const ctx=useSchoolProContext(),{user}=useAuth();
  const leadership=['proprietor','administrator','super administrator','super_admin','vice principal','head teacher','counsellor','discipline master','discipline_master'].includes(ctx.role.toLowerCase().replaceAll('_',' '))||['super_admin'].includes(ctx.role.toLowerCase());
- const [students,setStudents]=useState<Student[]>([]),[members,setMembers]=useState<Member[]>([]),[ids,setIds]=useState<string[]>([]),[rows,setRows]=useState<Concern[]>([]);
+ const [students,setStudents]=useState<Student[]>([]),[members,setMembers]=useState<Member[]>([]),[ids,setIds]=useState<string[]>([]),[studentFilterActive,setStudentFilterActive]=useState(false),[rows,setRows]=useState<Concern[]>([]);
  const [student,setStudent]=useState(''),[incident,setIncident]=useState(''),[category,setCategory]=useState('general'),[severity,setSeverity]=useState('moderate'),[location,setLocation]=useState(''),[incidentAt,setIncidentAt]=useState('');
  const [message,setMessage]=useState(''),[busy,setBusy]=useState(false),[drafts,setDrafts]=useState<Record<string,Draft>>({});
  const [search,setSearch]=useState(''),[statusFilter,setStatusFilter]=useState('all'),[categoryFilter,setCategoryFilter]=useState('all');
@@ -46,15 +46,15 @@ export function SchoolProDiscipline(){
   setDrafts(Object.fromEntries(records.map(r=>[r.id,{action_taken:r.action_taken||'',severity:r.severity||'moderate',student_response:r.student_response||'',guardian_contact_status:r.guardian_contact_status||'not_required',guardian_contact_note:r.guardian_contact_note||'',follow_up_at:r.follow_up_at||'',follow_up_outcome:r.follow_up_outcome||'',assigned_to:r.assigned_to||''}])));
  },[ctx.schoolId,session]);
  useEffect(()=>{setStudents([]);setRows([]);void load();},[load]);
- useEffect(()=>{if(ids.length>0&&student&&!ids.includes(student))setStudent('')},[ids,student]);
+ useEffect(()=>{if(studentFilterActive&&student&&!ids.includes(student))setStudent('')},[ids,student,studentFilterActive]);
  const names=useMemo(()=>new Map(students.map(s=>[s.id,`${s.first_name} ${s.last_name} · ${s.class_name}`])),[students]);
- const scopedRows=useMemo(()=>rows.filter(r=>!r.student_id||ids.length===0||ids.includes(r.student_id)),[rows,ids]);
+ const scopedRows=useMemo(()=>studentFilterActive?rows.filter(r=>Boolean(r.student_id)&&ids.includes(r.student_id)):rows,[rows,ids,studentFilterActive]);
  const visibleRows=useMemo(()=>{const q=search.trim().toLowerCase();return scopedRows.filter(r=>(statusFilter==='all'||r.status===statusFilter)&&(categoryFilter==='all'||r.category===categoryFilter)&&(!q||[names.get(r.student_id),r.incident,r.location,r.action_taken,r.student_response,r.guardian_contact_note,r.follow_up_outcome,r.category,r.severity].filter(Boolean).join(' ').toLowerCase().includes(q)));},[scopedRows,statusFilter,categoryFilter,search,names]);
  const openCount=scopedRows.filter(r=>r.status!=='resolved').length;
  const followUpCount=scopedRows.filter(r=>r.status!=='resolved'&&r.follow_up_at).length;
  const resolvedCount=scopedRows.filter(r=>r.status==='resolved').length;
  async function report(){
-  if(!supabase||!user||!student||incident.trim().length<5||busy)return;
+  if(!supabase||!user||!student||incident.trim().length<5||busy||(studentFilterActive&&!ids.includes(student)))return;
   setBusy(true);
   const {error}=await supabase.from('schoolpro_discipline_records').insert({
    school_id:ctx.schoolId,student_id:student,incident:incident.trim(),session,status:'open',created_by:user.id,
@@ -83,16 +83,16 @@ export function SchoolProDiscipline(){
   if(!error)await load();
  }
  return <ModulePage product="schoolpro" sections={schoolSections} title="Student discipline & case management" description="Record incidents by category and severity, capture student responses, parent or guardian contact, interventions, follow-up and case resolution." userName={ctx.schoolName} userRole={ctx.role}>
-  <Card><h2 className="font-bold">Report a student incident</h2><SchoolStudentFilters schoolId={ctx.schoolId||''} students={students} session={session} onChange={setIds}/>
+  <Card><h2 className="font-bold">Report a student incident</h2><SchoolStudentFilters schoolId={ctx.schoolId||''} students={students} session={session} onChange={setIds} onActiveChange={setStudentFilterActive}/>
    <div className="mt-3 grid gap-3 md:grid-cols-2">
-    <div><SchoolStudentSelect schoolId={ctx.schoolId} students={students} session={session} value={student} onChange={setStudent}/></div>
+    <div><SchoolStudentSelect schoolId={ctx.schoolId} students={studentFilterActive?students.filter(s=>ids.includes(s.id)):students} session={session} value={student} onChange={setStudent}/></div>
     <label className="text-sm font-semibold">Incident category<select className="mt-1 w-full rounded-xl border p-3" value={category} onChange={e=>setCategory(e.target.value)}>{categories.map(x=><option key={x} value={x}>{label(x)}</option>)}</select></label>
     <label className="text-sm font-semibold">Severity<select className="mt-1 w-full rounded-xl border p-3" value={severity} onChange={e=>setSeverity(e.target.value)}>{severities.map(x=><option key={x} value={x}>{label(x)}</option>)}</select></label>
     <label className="text-sm font-semibold">Incident date and time<input type="datetime-local" className="mt-1 w-full rounded-xl border p-3" value={incidentAt} onChange={e=>setIncidentAt(e.target.value)}/></label>
     <label className="text-sm font-semibold">Location<input className="mt-1 w-full rounded-xl border p-3" value={location} onChange={e=>setLocation(e.target.value)} placeholder="Classroom, playground, route…"/></label>
     <label className="text-sm font-semibold md:col-span-2">Factual incident description<textarea className="mt-1 w-full rounded-xl border p-3" rows={4} value={incident} onChange={e=>setIncident(e.target.value)} maxLength={4000} placeholder="Record what was observed, when and by whom. Avoid assumptions."/></label>
    </div>
-   <Button className="mt-3" disabled={busy||!student||incident.trim().length<5} onClick={()=>void report()}>Report incident</Button>
+   <Button className="mt-3" disabled={busy||!student||(studentFilterActive&&!ids.includes(student))||incident.trim().length<5} onClick={()=>void report()}>Report incident</Button>
    {message&&<p role="status" className="mt-3 text-sm">{message}</p>}
   </Card>
   <div className="grid gap-3 sm:grid-cols-3">

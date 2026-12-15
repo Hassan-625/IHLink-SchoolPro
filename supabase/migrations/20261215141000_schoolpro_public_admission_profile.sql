@@ -151,9 +151,9 @@ $function$;
 
 revoke all on function public.submit_schoolpro_application_with_profile(
   uuid,text,text,text,date,text,text,text,text,text,jsonb
-) from public;
+) from public, anon, authenticated;
 grant execute on function public.submit_schoolpro_application_with_profile(
   uuid,text,text,text,date,text,text,text,text,text,jsonb
-) to anon, authenticated, service_role;
+) to service_role;
 
 commit;

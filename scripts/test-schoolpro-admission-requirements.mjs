@@ -16,6 +16,7 @@ assert.match(page,/Waive with reason/);
 assert.match(page,/verify_schoolpro_admission_document/);
 assert.match(page,/finalize_schoolpro_enrollment/);
 assert.match(page,/selected\.status==='accepted'&&selected\.enrollment_status!=='enrolled'/);
+assert.match(page,/selected\.status!=='accepted'&&selected\.enrollment_status!=='enrolled'&&<Button onClick=\{\(\)=>void offer\(\)\}/);
 
 const enrolmentMigration=readFileSync('supabase/migrations/20261215130000_schoolpro_admission_enrolment_profile_completion.sql','utf8');
 for (const field of ['residential_address','city','state_of_origin','local_government_area','nationality','emergency_contact_name','emergency_contact_relationship','emergency_contact_phone','second_guardian_name','second_guardian_relationship','second_guardian_phone','second_guardian_email','previous_class','previous_school_address','last_academic_session']) {

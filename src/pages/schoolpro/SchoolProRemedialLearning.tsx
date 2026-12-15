@@ -37,7 +37,7 @@ export function SchoolProRemedialLearning(){
  },[ctx.schoolId]);
  useEffect(()=>{void load();},[load]);
  const eligibleStudents=useMemo(()=>students.filter(s=>/nursery|pre.?nursery|primary/i.test(s.class_name||'')),[students]);
-  const visibleRows=useMemo(()=>rows.filter(r=>!studentFilterActive||visibleStudentIds.includes(r.student_id)),[rows,visibleStudentIds]);
+  const visibleRows=useMemo(()=>rows.filter(r=>!studentFilterActive||visibleStudentIds.includes(r.student_id)),[rows,visibleStudentIds,studentFilterActive]);
   const studentMap=useMemo(()=>new Map(students.map(s=>[s.id,s])),[students]);
  const current=visibleRows.find(x=>x.id===selected);
  const loadLogs=useCallback(async()=>{if(!supabase||!ctx.schoolId||!selected){setLogs([]);return;}const r=await supabase.from('schoolpro_remedial_sessions').select('*').eq('school_id',ctx.schoolId).eq('enrolment_id',selected).order('session_date',{ascending:false}).limit(100);if(r.error)setNotice(customerMessage(r.error.message));setLogs((r.data||[]) as Session[]);},[ctx.schoolId,selected]);

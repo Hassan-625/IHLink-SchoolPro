@@ -1,4 +1,4 @@
-import {chromium} from 'playwright';
+const {chromium}=await import(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
 import {spawn} from 'node:child_process';
 import {writeFile,rm,mkdir} from 'node:fs/promises';
 import assert from 'node:assert/strict';

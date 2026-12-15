@@ -19,7 +19,7 @@ const areas=['Letter recognition','Phonics & sounds','Reading','Writing','Spelli
 const fullName=(s?:Student)=>s?[s.first_name,s.middle_name,s.last_name].filter(Boolean).join(' '):'Student';
 export function SchoolProRemedialLearning(){
  const {user}=useAuth(),ctx=useSchoolProContext(),{session}=useSchoolSession();
- const [students,setStudents]=useState<Student[]>([]),[rows,setRows]=useState<Enrolment[]>([]),[staff,setStaff]=useState<{id:string;name:string}[]>([]),[logs,setLogs]=useState<Session[]>([]),[visibleStudentIds,setVisibleStudentIds]=useState<string[]>([]);
+ const [students,setStudents]=useState<Student[]>([]),[rows,setRows]=useState<Enrolment[]>([]),[staff,setStaff]=useState<{id:string;name:string}[]>([]),[logs,setLogs]=useState<Session[]>([]),[visibleStudentIds,setVisibleStudentIds]=useState<string[]>([]),[studentFilterActive,setStudentFilterActive]=useState(false);
  const [selected,setSelected]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true);
  const [studentId,setStudentId]=useState(''),[focus,setFocus]=useState<string[]>(['Phonics & sounds','Reading']),[gaps,setGaps]=useState(''),[baseline,setBaseline]=useState(''),[targets,setTargets]=useState(''),[assigned,setAssigned]=useState('');
  const [area,setArea]=useState(areas[0]),[activity,setActivity]=useState(''),[observation,setObservation]=useState(''),[rating,setRating]=useState('developing'),[nextSteps,setNextSteps]=useState('');
@@ -37,7 +37,8 @@ export function SchoolProRemedialLearning(){
  },[ctx.schoolId]);
  useEffect(()=>{void load();},[load]);
  const eligibleStudents=useMemo(()=>students.filter(s=>/nursery|pre.?nursery|primary/i.test(s.class_name||'')),[students]);
-  const visibleRows=useMemo(()=>rows.filter(r=>!visibleStudentIds.length||visibleStudentIds.includes(r.student_id)),[rows,visibleStudentIds]);
+  const visibleRows=useMemo(()=>rows.filter(r=>!studentFilterActive||visibleStudentIds.includes(r.student_id)),[rows,visibleStudentIds,studentFilterActive]);
+  useEffect(()=>{if(studentId&&studentFilterActive&&!visibleStudentIds.includes(studentId))setStudentId('')},[studentId,studentFilterActive,visibleStudentIds]);
   const studentMap=useMemo(()=>new Map(students.map(s=>[s.id,s])),[students]);
  const current=visibleRows.find(x=>x.id===selected);
  const loadLogs=useCallback(async()=>{if(!supabase||!ctx.schoolId||!selected){setLogs([]);return;}const r=await supabase.from('schoolpro_remedial_sessions').select('*').eq('school_id',ctx.schoolId).eq('enrolment_id',selected).order('session_date',{ascending:false}).limit(100);if(r.error)setNotice(customerMessage(r.error.message));setLogs((r.data||[]) as Session[]);},[ctx.schoolId,selected]);
@@ -50,10 +51,10 @@ export function SchoolProRemedialLearning(){
  return <ModulePage product="schoolpro" sections={schoolSections} title="Remedial Learning Support" description="Optional, targeted foundational learning support for Nursery and Primary pupils, including older pupils who need additional help." userName={ctx.schoolName} userRole={ctx.role} metrics={[{label:'Enrolled pupils',value:String(rows.length)},{label:'Active plans',value:String(active)},{label:'Completed',value:String(rows.filter(x=>x.status==='completed').length)}]}>
   <div className="flex justify-end"><Button size="sm" variant="secondary" leftIcon={<RefreshCw className="h-4 w-4"/>} disabled={loading} onClick={()=>void load()}>Refresh</Button></div>
   {notice&&<p role="status" className="rounded-xl border p-3 text-sm">{notice}</p>}
-  <Card><SchoolStudentFilters schoolId={ctx.schoolId||''} students={eligibleStudents} session={session} onChange={setVisibleStudentIds}/><p className="mt-2 text-xs text-muted">The selected section, class and arm apply to the Nursery and Primary remedial register and enrolment picker.</p></Card>
+  <Card><SchoolStudentFilters schoolId={ctx.schoolId||''} students={eligibleStudents} session={session} onChange={setVisibleStudentIds} onActiveChange={setStudentFilterActive}/><p className="mt-2 text-xs text-muted">The selected section, class and arm apply to the Nursery and Primary remedial register and enrolment picker.</p></Card>
   <div className="grid gap-4 xl:grid-cols-2">
    <Card><h2 className="flex items-center gap-2 font-bold"><Plus className="h-4 w-4"/> Enrol a pupil</h2><p className="mt-1 text-xs text-muted">Available for Nursery and Primary classes only. Remedial support does not change the pupil's regular class or promotion status.</p>
-    <div className="mt-3"><p className="mb-1 text-sm font-semibold">Nursery / Primary pupil</p><SchoolStudentSelect schoolId={ctx.schoolId} students={eligibleStudents.filter(s=>!visibleStudentIds.length||visibleStudentIds.includes(s.id))} session={session} value={studentId} onChange={setStudentId} required/></div>
+    <div className="mt-3"><p className="mb-1 text-sm font-semibold">Nursery / Primary pupil</p><SchoolStudentSelect schoolId={ctx.schoolId} students={eligibleStudents.filter(s=>!studentFilterActive||visibleStudentIds.includes(s.id))} session={session} value={studentId} onChange={setStudentId} required/></div>
     <div className="mt-3"><p className="text-sm font-semibold">Learning areas</p><div className="mt-2 grid grid-cols-2 gap-2">{areas.map(a=><label key={a} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={focus.includes(a)} onChange={e=>setFocus(v=>e.target.checked?[...v,a]:v.filter(x=>x!==a))}/>{a}</label>)}</div></div>
     <label className="mt-3 block text-sm font-semibold">Identified learning gaps *<textarea className="mt-1 w-full rounded-lg border p-2.5" rows={3} maxLength={3000} value={gaps} onChange={e=>setGaps(e.target.value)} placeholder="Describe the skills the pupil is struggling with…"/></label>
     <label className="mt-3 block text-sm font-semibold">Baseline assessment<textarea className="mt-1 w-full rounded-lg border p-2.5" rows={2} value={baseline} onChange={e=>setBaseline(e.target.value)} placeholder="What can the pupil currently do?"/></label>

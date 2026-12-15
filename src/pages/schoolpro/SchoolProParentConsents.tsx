@@ -21,7 +21,7 @@ const label=(v:string)=>v.replaceAll('_',' ').replace(/^./,x=>x.toUpperCase());
 const categories=[['trip','Trip / excursion'],['medical','Medical treatment / care'],['media','Photography / media'],['activity','School activity'],['general','General permission']];
 export function SchoolProParentConsents({staff=false}:{staff?:boolean}){
  const {user}=useAuth(),ctx=useSchoolProContext();
- const [students,setStudents]=useState<Student[]>([]),[requests,setRequests]=useState<Request[]>([]),[responses,setResponses]=useState<Response[]>([]),[visibleStudentIds,setVisibleStudentIds]=useState<string[]>([]);
+ const [students,setStudents]=useState<Student[]>([]),[requests,setRequests]=useState<Request[]>([]),[responses,setResponses]=useState<Response[]>([]),[visibleStudentIds,setVisibleStudentIds]=useState<string[]>([]),[studentFilterActive,setStudentFilterActive]=useState(false);
  const [selected,setSelected]=useState('');
  const [selectedChildId,setSelectedChildId]=useParentPortalSelection(ctx.schoolId,user?.id);
  const [studentId,setStudentId]=useState(''),[title,setTitle]=useState(''),[category,setCategory]=useState('trip'),[description,setDescription]=useState(''),[due,setDue]=useState('');
@@ -58,8 +58,9 @@ export function SchoolProParentConsents({staff=false}:{staff?:boolean}){
   setLoading(false);
  },[user?.id,ctx.schoolId,staff]);
  useEffect(()=>{void load();},[load]);
+ useEffect(()=>{if(studentId&&studentFilterActive&&!visibleStudentIds.includes(studentId))setStudentId('')},[studentId,studentFilterActive,visibleStudentIds]);
  const studentMap=useMemo(()=>new Map(students.map(s=>[s.id,s])),[students]);
- const visibleRequests=staff?requests.filter(x=>!visibleStudentIds.length||visibleStudentIds.includes(x.student_id)):requests.filter(x=>!selectedChildId||x.student_id===selectedChildId);
+ const visibleRequests=staff?requests.filter(x=>!studentFilterActive||visibleStudentIds.includes(x.student_id)):requests.filter(x=>!selectedChildId||x.student_id===selectedChildId);
  const current=visibleRequests.find(x=>x.id===selected);
  const ownResponse=(id:string)=>responses.find(x=>x.request_id===id&&x.guardian_user_id===user?.id);
  useEffect(()=>{const existing=ownResponse(selected);setDecision(existing?.decision||'consented');setNote(existing?.note||'');},[selected,responses,user?.id]);
@@ -93,8 +94,8 @@ export function SchoolProParentConsents({staff=false}:{staff?:boolean}){
   {message&&<p role="status" className="rounded-xl border p-3 text-sm">{message}</p>}
   {!staff&&students.length>0&&<div className="flex justify-end"><label className="text-sm font-semibold">Filter by child<select aria-label="Filter consent requests by child" className="ml-2 rounded-xl border p-2" value={selectedChildId} onChange={e=>setSelectedChildId(e.target.value)}><option value="">All linked children</option>{students.map(s=><option key={s.id} value={s.id}>{fullName(s)}</option>)}</select></label></div>}
   {loading?<Card><p className="text-sm text-muted">Loading consent forms…</p></Card>:!staff&&!students.length?<Card><div className="py-8 text-center"><Users className="mx-auto h-9 w-9 text-muted"/><h2 className="mt-3 font-bold">No linked children found</h2><p className="mt-2 text-sm text-muted">Ask the school administrator to confirm your guardian link.</p></div></Card>:<>
-   {staff&&<><Card><div className="mb-3"><SchoolStudentFilters schoolId={ctx.schoolId||''} students={students} onChange={setVisibleStudentIds}/></div><p className="text-xs text-muted">The selected section, class and arm also limit the students available in the request form and the request register.</p></Card><Card><div className="flex items-center gap-2"><ClipboardCheck className="h-5 w-5"/><h2 className="font-bold">Issue a consent / permission request</h2></div><div className="mt-3 grid gap-3 md:grid-cols-2">
-    <div><p className="text-sm font-semibold">Student</p><SchoolStudentSelect schoolId={ctx.schoolId} students={students.filter(s=>!visibleStudentIds.length||visibleStudentIds.includes(s.id))} value={studentId} onChange={setStudentId} required/></div>
+   {staff&&<><Card><div className="mb-3"><SchoolStudentFilters schoolId={ctx.schoolId||''} students={students} onChange={setVisibleStudentIds} onActiveChange={setStudentFilterActive}/></div><p className="text-xs text-muted">The selected section, class and arm also limit the students available in the request form and the request register.</p></Card><Card><div className="flex items-center gap-2"><ClipboardCheck className="h-5 w-5"/><h2 className="font-bold">Issue a consent / permission request</h2></div><div className="mt-3 grid gap-3 md:grid-cols-2">
+    <div><p className="text-sm font-semibold">Student</p><SchoolStudentSelect schoolId={ctx.schoolId} students={students.filter(s=>!studentFilterActive||visibleStudentIds.includes(s.id))} value={studentId} onChange={setStudentId} required/></div>
     <label className="text-sm font-semibold">Request type<select className="mt-1 w-full rounded-xl border p-3" value={category} onChange={e=>setCategory(e.target.value)}>{categories.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
     <label className="text-sm font-semibold md:col-span-2">Title<input className="mt-1 w-full rounded-xl border p-3" maxLength={160} value={title} onChange={e=>setTitle(e.target.value)} placeholder="e.g. Permission for educational excursion"/></label>
     <label className="text-sm font-semibold md:col-span-2">Information for parent<textarea className="mt-1 w-full rounded-xl border p-3" rows={4} maxLength={4000} value={description} onChange={e=>setDescription(e.target.value)} placeholder="Explain the activity, arrangements, relevant risks and what permission is being requested."/></label>

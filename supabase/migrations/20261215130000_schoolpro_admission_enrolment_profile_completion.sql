@@ -3,6 +3,7 @@ begin;
 -- Keep the registrar's completed enrolment profile on the application until
 -- the accepted applicant is converted into a SchoolPro student.
 alter table public.schoolpro_admissions
+  add column if not exists admission_date date,
   add column if not exists residential_address text,
   add column if not exists city text,
   add column if not exists state_of_origin text,
@@ -87,7 +88,7 @@ begin
   sid := public.admit_schoolpro_applicant(a.id);
 
   update public.schoolpro_students s
-  set admission_date = coalesce(s.admission_date, current_date),
+  set admission_date = coalesce(a.admission_date, s.admission_date, current_date),
       residential_address = a.residential_address,
       city = a.city,
       state_of_origin = a.state_of_origin,

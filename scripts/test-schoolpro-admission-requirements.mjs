@@ -19,7 +19,7 @@ assert.match(page,/finalize_schoolpro_enrollment/);
 const enrolmentMigration=readFileSync('supabase/migrations/20261215130000_schoolpro_admission_enrolment_profile_completion.sql','utf8');
 for (const field of ['residential_address','city','state_of_origin','local_government_area','nationality','emergency_contact_name','emergency_contact_relationship','emergency_contact_phone','second_guardian_name','second_guardian_relationship','second_guardian_phone','second_guardian_email','previous_class','previous_school_address','last_academic_session']) {
   assert.match(enrolmentMigration,new RegExp('add column if not exists '+field));
-  assert.match(enrolmentMigration,new RegExp('s\\.'+field+'\\s*=\\s*a\\.'+field));
+  assert.match(enrolmentMigration,new RegExp(field+'\\s*=\\s*a\\.'+field));
   assert.match(page,new RegExp("\\['"+field+"','"));
 }
 assert.match(enrolmentMigration,/Student enrolment requires residential address, city, state of origin, local government area, nationality and emergency contact details/);

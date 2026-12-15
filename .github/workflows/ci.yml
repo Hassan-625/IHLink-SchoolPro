@@ -113,7 +113,7 @@ jobs:
       - name: Check mobile frames, carousel and customer layouts
         run: |
           npx --yes --package=playwright@1.56.1 -c 'PLAYWRIGHT_MODULE_PATH="$(dirname "$(readlink -f "$(command -v playwright)")")/index.mjs" playwright install chromium'
-          PLAYWRIGHT_MODULE_PATH="$(dirname "$(readlink -f "$(command -v playwright)")")/index.mjs" npx --yes --package=playwright@1.56.1 -c 'node scripts/test-mobile-layout.mjs'
+          npx --yes --package=playwright@1.56.1 -c 'PLAYWRIGHT_MODULE_PATH="$(dirname "$(readlink -f "$(command -v playwright)")")/index.mjs" node scripts/test-mobile-layout.mjs'
           node scripts/test-operational-documents.mjs
           node scripts/test-full-report-print.mjs
       - uses: actions/upload-artifact@v4

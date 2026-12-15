@@ -42,6 +42,7 @@ export function SchoolProFirstAid(){
   setLoading(false);
  },[ctx.schoolId,canReport]);
  useEffect(()=>{setRows([]);setStudents([]);setSelected('');setStudentId('');void load();},[load]);
+ useEffect(()=>{if(studentId&&studentFilterActive&&!visibleStudentIds.includes(studentId))setStudentId('')},[studentId,studentFilterActive,visibleStudentIds]);
  const studentMap=useMemo(()=>new Map(students.map(s=>[s.id,s])),[students]);
  const visibleRows=useMemo(()=>rows.filter(r=>!studentFilterActive||visibleStudentIds.includes(r.student_id)),[rows,visibleStudentIds,studentFilterActive]);
  const current=visibleRows.find(r=>r.id===selected);

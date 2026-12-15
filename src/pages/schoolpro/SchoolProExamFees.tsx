@@ -7,8 +7,9 @@ import {useSchoolProContext} from '@/hooks/useSchoolProContext';
 import {supabase} from '@/lib/supabase';
 import {schoolSections} from './schoolShared';
 import {customerMessage} from '@/lib/customerMessage';
+import {SchoolClassSelect} from '@/components/SchoolClassSelect';
 
-type Student={id:string;first_name:string;last_name:string;admission_number:string;class_name:string};
+type Student={id:string;first_name:string;last_name:string;admission_number:string;class_name:string;class_id:string|null};
 type Schedule={id:string;exam_type:string;session:string;candidate_class:string;amount:number;due_date:string|null;created_at:string};
 type Candidate={id:string;registration_number:string|null;status:string;invoice_id:string;student_id:string;schedule_id:string;invoice_status:string;amount_due:number;amount_paid:number};
 const examTypes=[['common_entrance','Common Entrance'],['jssce','JSSCE'],['waec','WAEC'],['neco','NECO'],['gce','GCE'],['nabteb','NABTEB']];
@@ -16,22 +17,23 @@ const money=(n:number)=>new Intl.NumberFormat('en-NG',{style:'currency',currency
 const field='w-full rounded-lg border border-border bg-white p-2.5 text-sm';
 export function SchoolProExamFees(){
  const {profile}=useAuth();const ctx=useSchoolProContext();const schoolId=ctx.schoolId;
- const [students,setStudents]=useState<Student[]>([]),[schedules,setSchedules]=useState<Schedule[]>([]),[candidates,setCandidates]=useState<Candidate[]>([]);
- const [exam,setExam]=useState('common_entrance'),[session,setSession]=useState(''),[candidateClass,setCandidateClass]=useState(''),[amount,setAmount]=useState(''),[dueDate,setDueDate]=useState(''),[selected,setSelected]=useState<string[]>([]);
+ const [students,setStudents]=useState<Student[]>([]),[classes,setClasses]=useState<{id:string;name:string;arm:string;level:string}[]>([]),[schedules,setSchedules]=useState<Schedule[]>([]),[candidates,setCandidates]=useState<Candidate[]>([]);
+ const [exam,setExam]=useState('common_entrance'),[session,setSession]=useState(''),[candidateClass,setCandidateClass]=useState(''),[candidateClassId,setCandidateClassId]=useState(''),[amount,setAmount]=useState(''),[dueDate,setDueDate]=useState(''),[selected,setSelected]=useState<string[]>([]);
  const [busy,setBusy]=useState(false),[message,setMessage]=useState<{error:boolean;text:string}|null>(null);
  const load=useCallback(async()=>{
   if(!supabase||!schoolId)return;
-  const db=supabase as any;const [s,e,c]=await Promise.all([
-   db.from('schoolpro_students').select('id,first_name,last_name,admission_number,class_name').eq('school_id',schoolId).eq('status','active').order('class_name').order('last_name'),
+  const db=supabase as any;const [s,e,c,cl]=await Promise.all([
+   db.from('schoolpro_students').select('id,first_name,last_name,admission_number,class_name,class_id').eq('school_id',schoolId).eq('status','active').order('class_name').order('last_name'),
    db.from('schoolpro_exam_fee_schedules').select('id,exam_type,session,candidate_class,amount,due_date,created_at').eq('school_id',schoolId).order('created_at',{ascending:false}),
-   db.from('schoolpro_exam_candidates').select('id,registration_number,status,invoice_id,student_id,schedule_id').eq('school_id',schoolId)
+   db.from('schoolpro_exam_candidates').select('id,registration_number,status,invoice_id,student_id,schedule_id').eq('school_id',schoolId),
+   db.from('schoolpro_classes').select('id,name,arm,level').eq('school_id',schoolId).is('archived_at',null).order('name').order('arm')
   ]);
-  const error=s.error||e.error||c.error;if(error)setMessage({error:true,text:customerMessage(error.message)});
-  setStudents((s.data||[]) as Student[]);setSchedules(((e.data||[]) as any[]).map(x=>({...x,amount:Number(x.amount)})));const candidateRows=(c.data||[]) as any[];const invoiceIds=candidateRows.map(x=>x.invoice_id);const invoiceResult=invoiceIds.length?await db.from('schoolpro_invoices').select('id,status,amount_due,amount_paid').in('id',invoiceIds):{data:[],error:null};if(invoiceResult.error)setMessage({error:true,text:customerMessage(invoiceResult.error.message)});const invoiceMap=new Map((invoiceResult.data||[]).map((x:any)=>[x.id,x]));setCandidates(candidateRows.map(x=>{const i=invoiceMap.get(x.invoice_id) as any;return {...x,invoice_status:i?.status||'unknown',amount_due:Number(i?.amount_due||0),amount_paid:Number(i?.amount_paid||0)}}));
+  const error=s.error||e.error||c.error||cl.error;if(error)setMessage({error:true,text:customerMessage(error.message)});
+  setStudents((s.data||[]) as Student[]);setClasses((cl.data||[]) as {id:string;name:string;arm:string;level:string}[]);setSchedules(((e.data||[]) as any[]).map(x=>({...x,amount:Number(x.amount)})));const candidateRows=(c.data||[]) as any[];const invoiceIds=candidateRows.map(x=>x.invoice_id);const invoiceResult=invoiceIds.length?await db.from('schoolpro_invoices').select('id,status,amount_due,amount_paid').in('id',invoiceIds):{data:[],error:null};if(invoiceResult.error)setMessage({error:true,text:customerMessage(invoiceResult.error.message)});const invoiceMap=new Map((invoiceResult.data||[]).map((x:any)=>[x.id,x]));setCandidates(candidateRows.map(x=>{const i=invoiceMap.get(x.invoice_id) as any;return {...x,invoice_status:i?.status||'unknown',amount_due:Number(i?.amount_due||0),amount_paid:Number(i?.amount_paid||0)}}));
  },[schoolId]);
  useEffect(()=>{void load()},[load]);
- const classes=useMemo(()=>[...new Set(students.map(s=>s.class_name).filter(Boolean))].filter(c=>exam==='common_entrance'?/^primary\b/i.test(c):exam==='jssce'?/^jss\s*3\b/i.test(c):/^sss\s*3\b/i.test(c)).sort(),[students,exam]);
- const eligible=useMemo(()=>students.filter(s=>s.class_name===candidateClass),[students,candidateClass]);
+ const eligibleClasses=useMemo(()=>classes.filter(c=>exam==='common_entrance'?/^primary\b/i.test(c.name):exam==='jssce'?/^jss\s*3\b/i.test(c.name):/^sss\s*3\b/i.test(c.name)),[classes,exam]);
+ const eligible=useMemo(()=>students.filter(s=>s.class_id===candidateClassId&&s.class_name===candidateClass),[students,candidateClass,candidateClassId]);
  async function create(){
   if(!supabase||!schoolId||busy)return;
   if(!session.trim()||!candidateClass||!amount||Number(amount)<=0||!selected.length){setMessage({error:true,text:'Select an examination, session, class, amount and at least one candidate.'});return;}
@@ -48,9 +50,9 @@ export function SchoolProExamFees(){
  {!schoolId?<Card><p className="text-sm text-muted">Select a school workspace to manage examination fees.</p></Card>:<>
  <Card><h3 className="font-bold">Create examination schedule and register candidates</h3><p className="mt-1 text-sm text-muted">Each selected candidate receives an examination invoice in the existing SchoolPro finance ledger. Candidate selection is restricted to active students in the chosen class.</p>
  <div className="mt-4 grid gap-3 md:grid-cols-2">
- <label className="text-sm">Examination<select className={field} value={exam} onChange={e=>{setExam(e.target.value);setCandidateClass('');setSelected([])}}>{examTypes.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
+ <label className="text-sm">Examination<select className={field} value={exam} onChange={e=>{setExam(e.target.value);setCandidateClass('');setCandidateClassId('');setSelected([])}}>{examTypes.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
  <label className="text-sm">Academic session<input className={field} placeholder="e.g. 2026/2027" value={session} onChange={e=>setSession(e.target.value)}/></label>
- <label className="text-sm">Candidate class<select className={field} value={candidateClass} onChange={e=>{setCandidateClass(e.target.value);setSelected([])}}><option value="">Select class</option>{classes.map(c=><option key={c} value={c}>{c}</option>)}</select></label>
+ <div className="text-sm"><p className="mb-1 font-medium">Candidate section, class and arm</p><SchoolClassSelect classes={eligibleClasses} value={candidateClassId} required onChange={id=>{const cls=classes.find(c=>c.id===id);setCandidateClassId(id);setCandidateClass(cls?[cls.name,cls.arm].filter(Boolean).join(' '):'');setSelected([])}}/><p className="mt-1 text-xs text-muted">Only examination-eligible classes are shown. Candidate selection is restricted to the selected arm.</p></div>
  <label className="text-sm">Examination charge (₦)<input className={field} type="number" min="1" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)} placeholder="Enter amount"/></label>
  <label className="text-sm">Payment deadline<input className={field} type="date" value={dueDate} onChange={e=>setDueDate(e.target.value)}/></label>
  </div>

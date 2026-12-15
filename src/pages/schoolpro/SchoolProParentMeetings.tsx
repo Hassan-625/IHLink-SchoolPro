@@ -60,6 +60,12 @@ export function SchoolProParentMeetings({staff=false}:{staff?:boolean}){
  const current=visibleRows.find(x=>x.id===selected);
  async function submit(){
   if(!supabase||!user||!ctx.schoolId||!childId||topic.trim().length<4||messageText.trim().length<10||busy)return;
+  const now=Date.now();
+  const preferredTime=preferred?new Date(preferred).getTime():null;
+  const alternativeTime=alternative?new Date(alternative).getTime():null;
+  if(preferredTime!==null&&(!Number.isFinite(preferredTime)||preferredTime<=now)){setNotice('The preferred meeting date and time must be in the future.');return;}
+  if(alternativeTime!==null&&(!Number.isFinite(alternativeTime)||alternativeTime<=now)){setNotice('The alternative meeting date and time must be in the future.');return;}
+  if(preferredTime!==null&&alternativeTime!==null&&alternativeTime<=preferredTime){setNotice('The alternative date and time must be later than the preferred date and time.');return;}
   setBusy(true);
   const {error}=await supabase.from('schoolpro_parent_meeting_requests').insert({school_id:ctx.schoolId,student_id:childId,parent_user_id:user.id,requested_with:requestedWith,topic:topic.trim(),message:messageText.trim(),preferred_at:preferred?new Date(preferred).toISOString():null,alternative_at:alternative?new Date(alternative).toISOString():null});
   setBusy(false);if(error){setNotice(customerMessage(error.message));return;}
@@ -67,6 +73,9 @@ export function SchoolProParentMeetings({staff=false}:{staff?:boolean}){
  }
  async function save(){
   if(!supabase||!user||!current||busy)return;
+  const scheduledTime=scheduled?new Date(scheduled).getTime():null;
+  if(nextStatus==='confirmed'&&(scheduledTime===null||!Number.isFinite(scheduledTime)||scheduledTime<=Date.now())){setNotice('Choose a valid future date and time before confirming the meeting.');return;}
+  if(['declined','reschedule_requested'].includes(nextStatus)&&response.trim().length<5){setNotice('Add a clear response for the parent before declining or requesting a reschedule.');return;}
   setBusy(true);
   const {error}=await supabase.from('schoolpro_parent_meeting_requests').update({status:nextStatus,scheduled_at:scheduled?new Date(scheduled).toISOString():null,staff_response:response.trim()||null,reviewed_by:user.id,reviewed_at:new Date().toISOString(),updated_at:new Date().toISOString()}).eq('id',current.id).eq('school_id',ctx.schoolId).select('id').maybeSingle();
   setBusy(false);if(error){setNotice(customerMessage(error.message));return;}setNotice('Meeting request updated.');await load();
@@ -74,6 +83,12 @@ export function SchoolProParentMeetings({staff=false}:{staff?:boolean}){
  async function parentAction(action:'cancel'|'reschedule'){
   if(!supabase||!current||staff||busy)return;
   if(action==='reschedule'&&(!reschedulePreferred||parentActionNote.trim().length<10)){setNotice('Choose a new preferred date/time and explain the rescheduling request.');return;}
+  if(action==='reschedule'){
+   const preferredTime=new Date(reschedulePreferred).getTime();
+   const alternativeTime=rescheduleAlternative?new Date(rescheduleAlternative).getTime():null;
+   if(!Number.isFinite(preferredTime)||preferredTime<=Date.now()){setNotice('The new preferred meeting date and time must be in the future.');return;}
+   if(alternativeTime!==null&&(!Number.isFinite(alternativeTime)||alternativeTime<=preferredTime)){setNotice('The alternative date and time must be later than the new preferred date and time.');return;}
+  }
   setBusy(true);
   const {error}=await supabase.rpc('schoolpro_parent_update_meeting_request',{p_request_id:current.id,p_action:action,p_preferred_at:action==='reschedule'?new Date(reschedulePreferred).toISOString():null,p_alternative_at:action==='reschedule'&&rescheduleAlternative?new Date(rescheduleAlternative).toISOString():null,p_message:parentActionNote.trim()||null});
   setBusy(false);

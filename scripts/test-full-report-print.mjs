@@ -2,7 +2,7 @@
 import {readFile,writeFile,rm,mkdir} from 'node:fs/promises';
 import {spawn} from 'node:child_process';
 import assert from 'node:assert/strict';
-import {chromium} from 'playwright';
+const {chromium}=await import(process.env.PLAYWRIGHT_MODULE_PATH||'playwright');
 import {PDFDocument} from 'pdf-lib';
 const reports=JSON.parse(await readFile('scripts/testing/academy-preview-fixtures.json','utf8'));
 const scheme=reports[0].scheme;

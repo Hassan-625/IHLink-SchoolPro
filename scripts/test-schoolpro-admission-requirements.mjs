@@ -46,6 +46,9 @@ const publicAdmissionMigration=readFileSync('supabase/migrations/20261215141000_
 const publicAdmissionPage=readFileSync('src/pages/schoolpro/SchoolProPublicAdmission.tsx','utf8');
 const publicAdmissionEdge=readFileSync('supabase/functions/schoolpro-public-admission/index.ts','utf8');
 assert.match(publicAdmissionMigration,/submit_schoolpro_application_with_profile/);
+assert.match(publicAdmissionMigration,/from public, anon, authenticated/);
+assert.match(publicAdmissionMigration,/\) to service_role/);
+assert.doesNotMatch(publicAdmissionMigration,/\) to anon, authenticated, service_role/);
 assert.match(publicAdmissionMigration,/jsonb_each\(v_profile\)/);
 assert.match(publicAdmissionMigration,/unsupported fields or values/);
 assert.match(publicAdmissionMigration,/emergency_contact_name/);

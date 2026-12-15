@@ -90,6 +90,9 @@ Deno.serve(async (req) => {
   const email = typeof body.guardian_email === 'string' ? body.guardian_email : '';
   const appliedClass = typeof body.class_applied === 'string' ? body.class_applied : '';
   const previous = typeof body.previous_school === 'string' ? body.previous_school : null;
+  const profileInput = body.profile && typeof body.profile === 'object' && !Array.isArray(body.profile) ? body.profile as Record<string, unknown> : {};
+  const profileKeys = ['residential_address','city','state_of_origin','local_government_area','nationality','emergency_contact_name','emergency_contact_relationship','emergency_contact_phone','second_guardian_name','second_guardian_relationship','second_guardian_phone','second_guardian_email','previous_class','previous_school_address','last_academic_session'];
+  const profile = Object.fromEntries(profileKeys.map((key) => [key, typeof profileInput[key] === 'string' ? (profileInput[key] as string) : null]));
 
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(school)) {
     return reply({ error: 'A valid school admission link is required.' }, 400, origin);
@@ -102,7 +105,7 @@ Deno.serve(async (req) => {
     const admin = createClient(url, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
-    const { data, error } = await admin.rpc('submit_schoolpro_application', {
+    const { data, error } = await admin.rpc('submit_schoolpro_application_with_profile', {
       p_school: school,
       p_first: first,
       p_last: last,
@@ -113,6 +116,7 @@ Deno.serve(async (req) => {
       p_email: email,
       p_class: appliedClass,
       p_previous: previous,
+      p_profile: profile,
     });
     if (error) {
       const message = error.message || '';
@@ -122,7 +126,7 @@ Deno.serve(async (req) => {
       if (/admissions are not currently open/i.test(message)) {
         return reply({ error: 'Admissions are not currently open.' }, 403, origin);
       }
-      if (/required application|exceed the allowed length|must contain|valid guardian|gender option|valid date/i.test(message)) {
+      if (/required application|exceed the allowed length|must contain|valid guardian|gender option|valid date|student profile|residential address|emergency contact|second guardian|student profile fields/i.test(message)) {
         return reply({ error: message }, 400, origin);
       }
       console.error('Public admissions RPC failed.');

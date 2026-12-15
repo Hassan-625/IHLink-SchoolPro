@@ -132,7 +132,7 @@ Deno.serve(async (req) => {
       console.error('Public admissions RPC failed.');
       return reply({ error: 'The application could not be submitted. Please try again.' }, 500, origin);
     }
-    return reply({ application_number: data?.application_number }, 200, origin);
+    return reply({ application_number: data?.application_number, public_token: data?.public_token }, 200, origin);
   } catch {
     console.error('Public admissions gateway failed.');
     return reply({ error: 'The application could not be submitted. Please try again.' }, 500, origin);

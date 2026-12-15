@@ -9,6 +9,7 @@ import {useParentPortalSelection} from '@/hooks/useParentPortalSelection';
 import {supabase} from '@/lib/supabase';
 import {customerMessage} from '@/lib/customerMessage';
 import {parentSections,schoolSections,status} from './schoolShared';
+import {SchoolStudentFilters} from '@/components/SchoolStudentFilters';
 
 type Child={id:string;first_name:string;middle_name?:string|null;last_name:string;class_name:string};
 type Request={id:string;student_id:string;parent_user_id:string;request_type:string;start_date:string;end_date:string;reason:string;status:string;staff_response:string|null;created_at:string};

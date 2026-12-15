@@ -39,7 +39,7 @@ export function SchoolProRemedialLearning(){
  const eligibleStudents=useMemo(()=>students.filter(s=>/nursery|pre.?nursery|primary/i.test(s.class_name||'')),[students]);
   const visibleRows=useMemo(()=>rows.filter(r=>!visibleStudentIds.length||visibleStudentIds.includes(r.student_id)),[rows,visibleStudentIds]);
   const studentMap=useMemo(()=>new Map(students.map(s=>[s.id,s])),[students]);
- const current=rows.find(x=>x.id===selected);
+ const current=visibleRows.find(x=>x.id===selected);
  const loadLogs=useCallback(async()=>{if(!supabase||!ctx.schoolId||!selected){setLogs([]);return;}const r=await supabase.from('schoolpro_remedial_sessions').select('*').eq('school_id',ctx.schoolId).eq('enrolment_id',selected).order('session_date',{ascending:false}).limit(100);if(r.error)setNotice(customerMessage(r.error.message));setLogs((r.data||[]) as Session[]);},[ctx.schoolId,selected]);
  useEffect(()=>{void loadLogs();},[loadLogs]);
  async function enrol(){if(!supabase||!user||!ctx.schoolId||!session||!studentId||gaps.trim().length<3||!focus.length||busy)return;setBusy(true);const r=await supabase.from('schoolpro_remedial_enrolments').insert({school_id:ctx.schoolId,student_id:studentId,academic_session:session,learning_areas:focus,identified_gaps:gaps.trim(),baseline_notes:baseline.trim()||null,target_outcomes:targets.trim()||null,assigned_staff_id:assigned||null,created_by:user.id}).select('id').single();setBusy(false);if(r.error){setNotice(customerMessage(r.error.message));return;}setNotice('Student enrolled in remedial support. Normal class enrolment and result records are unchanged.');setGaps('');setBaseline('');setTargets('');await load();setSelected(r.data.id);}

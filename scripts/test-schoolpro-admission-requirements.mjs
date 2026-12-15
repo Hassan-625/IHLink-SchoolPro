@@ -23,6 +23,8 @@ for (const field of ['residential_address','city','state_of_origin','local_gover
   assert.match(page,new RegExp("\\['"+field+"','"));
 }
 assert.match(enrolmentMigration,/Student enrolment requires residential address, city, state of origin, local government area, nationality and emergency contact details/);
-assert.match(enrolmentMigration,/admission_date = coalesce\(s\.admission_date, current_date\)/);
+assert.match(enrolmentMigration,/admission_date = coalesce\(a\.admission_date, s\.admission_date, current_date\)/);
+assert.match(enrolmentMigration,/add column if not exists admission_date date/);
+assert.match(page,/\['admission_date','Admission date'\]/);
 
 console.log('Admission requirements, complete enrolment profile transfer, tenant isolation and enrolment guard checks passed.');

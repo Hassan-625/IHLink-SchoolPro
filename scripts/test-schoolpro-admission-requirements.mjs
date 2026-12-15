@@ -42,4 +42,20 @@ assert.match(offerPage,/I confirm that I have read and agree to this admission o
 assert.match(offerPage,/offer\.status === 'accepted'/);
 assert.match(offerPage,/type="email"/);
 
-console.log('Admission requirements, complete enrolment transfer and explicit offer-acceptance checks passed.');
+const publicAdmissionMigration=readFileSync('supabase/migrations/20261215141000_schoolpro_public_admission_profile.sql','utf8');
+const publicAdmissionPage=readFileSync('src/pages/schoolpro/SchoolProPublicAdmission.tsx','utf8');
+const publicAdmissionEdge=readFileSync('supabase/functions/schoolpro-public-admission/index.ts','utf8');
+assert.match(publicAdmissionMigration,/submit_schoolpro_application_with_profile/);
+assert.match(publicAdmissionMigration,/jsonb_each\(v_profile\)/);
+assert.match(publicAdmissionMigration,/unsupported fields or values/);
+assert.match(publicAdmissionMigration,/emergency_contact_name/);
+assert.match(publicAdmissionMigration,/second_guardian_email/);
+assert.match(publicAdmissionMigration,/pg_advisory_xact_lock/);
+assert.match(publicAdmissionPage,/Residential address and nationality/);
+assert.match(publicAdmissionPage,/Emergency contact/);
+assert.match(publicAdmissionPage,/Second parent\/guardian name/);
+assert.match(publicAdmissionPage,/previous_school_address/);
+assert.match(publicAdmissionEdge,/submit_schoolpro_application_with_profile/);
+assert.match(publicAdmissionEdge,/p_profile: profile/);
+assert.match(publicAdmissionEdge,/profileKeys/);
+console.log('Admission requirements, complete enrolment transfer, explicit offer acceptance and public application profile checks passed.');

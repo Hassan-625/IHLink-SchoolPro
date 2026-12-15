@@ -7,10 +7,13 @@ import {Card} from '@/components/ui/Card';
 import {Button} from '@/components/ui/Button';
 import {schoolSections,teacherSections} from './schoolShared';
 import {SchoolStudentSelect} from '@/components/SchoolStudentSelect';
+import {SchoolStudentFilters} from '@/components/SchoolStudentFilters';
+import {schoolSection} from '@/lib/schoolClassFilters';
 
 type Team={id:string;name:string;sport:string;age_group:string|null;section_key:string|null;house_id:string|null;exclusive_membership:boolean;is_active:boolean};
 type Staff={id:string;role:string;status:string;employment_status:string;profile:{first_name:string|null;last_name:string|null;email:string}|null};
 type Student={id:string;first_name:string;middle_name:string|null;last_name:string;admission_number:string|null;class_name:string|null;class_id?:string|null;status:string};
+type StudentClass={id:string;name:string;level:string|null;};
 type Session={id:string;team_id:string;title:string;starts_at:string;ends_at:string|null;venue:string|null;status:string};
 type Fixture={id:string;event_id:string|null;home_entry_id:string|null;away_entry_id:string|null;home_team_id:string;away_team_id:string;scheduled_at:string;venue:string|null;status:string;home_score:number|null;away_score:number|null;result_version:number;result_notes:string|null};
 type Coach={id:string;team_id:string;member_id:string;ended_at:string|null};
@@ -28,14 +31,14 @@ export function SchoolProSports(){
  const canManage=Boolean(ctx.schoolId)&&(privilegedRole||hasGamesPermission);
  const sections=['teacher','class_teacher'].includes(ctx.role.toLowerCase().replaceAll(' ','_'))?teacherSections:schoolSections;
  const [teams,setTeams]=useState<Team[]>([]),[houses,setHouses]=useState<{id:string;name:string}[]>([]);
- const [staff,setStaff]=useState<Staff[]>([]),[students,setStudents]=useState<Student[]>([]);
+ const [staff,setStaff]=useState<Staff[]>([]),[students,setStudents]=useState<Student[]>([]),[studentClasses,setStudentClasses]=useState<StudentClass[]>([]);
  const [coaches,setCoaches]=useState<Coach[]>([]),[roster,setRoster]=useState<Roster[]>([]);
  const [sessions,setSessions]=useState<Session[]>([]),[fixtures,setFixtures]=useState<Fixture[]>([]);
  const [resultHistory,setResultHistory]=useState<ResultHistory[]>([]),[fixtureAudit,setFixtureAudit]=useState<FixtureAudit[]>([]);
  const [events,setEvents]=useState<{id:string;title:string;event_type:string;status:string}[]>([]),[competitionEntries,setCompetitionEntries]=useState<CompetitionEntry[]>([]);
  const [message,setMessage]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false);
  const [teamForm,setTeamForm]=useState({name:'',sport:'',age_group:'',section_key:'',house_id:'',exclusive_membership:true});
- const [coachForm,setCoachForm]=useState({team_id:'',member_id:''}),[memberForm,setMemberForm]=useState({team_id:'',student_id:''});
+ const [coachForm,setCoachForm]=useState({team_id:'',member_id:''}),[memberForm,setMemberForm]=useState({team_id:'',student_id:''}),[visibleStudentIds,setVisibleStudentIds]=useState<string[]>([]),[studentFilterActive,setStudentFilterActive]=useState(false);
  const [sessionForm,setSessionForm]=useState({team_id:'',title:'',starts_at:'',ends_at:'',venue:'',details:''});
  const [fixtureForm,setFixtureForm]=useState({event_id:'',home_entry_id:'',away_entry_id:'',home_team_id:'',away_team_id:'',scheduled_at:'',venue:''});
  const [resultForm,setResultForm]=useState({fixture_id:'',home_score:'',away_score:'',notes:'',complete:true});
@@ -70,15 +73,16 @@ export function SchoolProSports(){
   setSessions((a.data||[]) as Session[]);setFixtures((f.data||[]) as Fixture[]);
   setResultHistory((rh.data||[]) as ResultHistory[]);setFixtureAudit((fa.data||[]) as FixtureAudit[]);
   if(canManage){
-   const [h,s,m,e,ce]=await Promise.all([
+   const [h,s,m,e,ce,cl]=await Promise.all([
     supabase.from('schoolpro_houses').select('id,name').eq('school_id',ctx.schoolId).eq('is_active',true).order('sort_order'),
     supabase.from('schoolpro_students').select('id,first_name,middle_name,last_name,admission_number,class_name,class_id,status').eq('school_id',ctx.schoolId).order('last_name').limit(3000),
     supabase.from('schoolpro_members').select('id,role,status,employment_status,profile:profiles!schoolpro_members_user_id_fkey(first_name,last_name,email)').eq('school_id',ctx.schoolId).in('role',['teacher','class_teacher']).order('created_at'),
     supabase.from('schoolpro_competition_events').select('id,title,event_type,status').eq('school_id',ctx.schoolId).in('event_type',['sports','athletics']).order('created_at',{ascending:false}),
-    supabase.from('schoolpro_competition_entries').select('id,event_id,entry_name,house_id').eq('school_id',ctx.schoolId).order('created_at',{ascending:false})
+    supabase.from('schoolpro_competition_entries').select('id,event_id,entry_name,house_id').eq('school_id',ctx.schoolId).order('created_at',{ascending:false}),
+    supabase.from('schoolpro_classes').select('id,name,level').eq('school_id',ctx.schoolId)
    ]);
-   if([h,s,m,e,ce].some(x=>x.error)){setError('School roster or canonical Houses/Competitions could not be loaded.');return;}
-   setHouses(h.data||[]);setStudents((s.data||[]) as Student[]);setStaff((m.data||[]) as unknown as Staff[]);
+   if([h,s,m,e,ce,cl].some(x=>x.error)){setError('School roster or canonical Houses/Competitions could not be loaded.');return;}
+   setHouses(h.data||[]);setStudents((s.data||[]) as Student[]);setStudentClasses((cl.data||[]) as StudentClass[]);setStaff((m.data||[]) as unknown as Staff[]);
    setEvents((e.data||[]) as typeof events);setCompetitionEntries((ce.data||[]) as CompetitionEntry[]);setRoster((r.data||[]) as Roster[]);
   }else{
    const coachRows=await Promise.all((t.data||[]).map(team=>supabase!.rpc('schoolpro_sports_coach_roster',{p_school:ctx.schoolId,p_team:team.id})));
@@ -90,7 +94,7 @@ export function SchoolProSports(){
    }));
    setRoster(visible as Roster[]);
    setStudents(visible as unknown as Student[]);
-   setHouses([]);setStaff([]);setEvents([]);setCompetitionEntries([]);
+   setHouses([]);setStudentClasses([]);setStaff([]);setEvents([]);setCompetitionEntries([]);
   }
  },[ctx.schoolId,canManage]);
  useEffect(()=>{setTeams([]);setHouses([]);setStaff([]);setStudents([]);setCoaches([]);setRoster([]);setSessions([]);setFixtures([]);setResultHistory([]);setFixtureAudit([]);setCompetitionEntries([]);void load()},[load]);
@@ -99,6 +103,10 @@ export function SchoolProSports(){
  const studentName=(id:string)=>{const s=students.find(x=>x.id===id);return s?[s.first_name,s.middle_name,s.last_name].filter(Boolean).join(' '):'Student';};
  const houseName=(id:string|null)=>houses.find(h=>h.id===id)?.name||'No house link';
  const activeTeams=teams.filter(t=>t.is_active);
+ const selectedMemberTeam=activeTeams.find(t=>t.id===memberForm.team_id);
+ const selectedTeamSection=selectedMemberTeam?.section_key?.trim()?schoolSection(selectedMemberTeam.section_key):'';
+ const teamAllowedClassIds=useMemo(()=>!selectedTeamSection?null:studentClasses.filter(c=>schoolSection(c.level,c.name)===selectedTeamSection).map(c=>c.id),[studentClasses,selectedTeamSection]);
+ const selectableSportsStudents=useMemo(()=>students.filter(student=>student.status==='active'&&(!studentFilterActive||visibleStudentIds.includes(student.id))&&(teamAllowedClassIds===null||(student.class_id!=null&&teamAllowedClassIds.includes(student.class_id)))),[students,studentFilterActive,visibleStudentIds,teamAllowedClassIds]);
  const filteredTeams=useMemo(()=>teams.filter(t=>!search||[t.name,t.sport,t.age_group,t.section_key].join(' ').toLowerCase().includes(search.toLowerCase())),[teams,search]);
  async function save(action:()=>PromiseLike<{error:any;data?:any}>,success:string){
   if(!supabase||busy)return;setBusy(true);setError('');setMessage('');
@@ -167,8 +175,9 @@ export function SchoolProSports(){
    </Card>
    <Card><h3 className="font-bold">Coach appointments & student enrollment</h3>
     {canManage&&<div className="mt-3 space-y-3">
-     <div className="grid gap-2 sm:grid-cols-2"><select className={field} value={coachForm.team_id} onChange={e=>setCoachForm(p=>({...p,team_id:e.target.value}))}><option value="">Choose team</option>{activeTeams.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select><select className={field} value={coachForm.member_id} onChange={e=>setCoachForm(p=>({...p,member_id:e.target.value}))}><option value="">Choose active teaching staff</option>{staff.filter(s=>s.status==='active'&&s.employment_status==='active').map(s=><option key={s.id} value={s.id}>{staffName(s.id)} · {s.role.replaceAll('_',' ')}</option>)}</select></div><Button disabled={busy||!coachForm.team_id||!coachForm.member_id} onClick={()=>void appointCoach()}>Appoint coach</Button>
-     <div className="grid gap-2 sm:grid-cols-2"><select className={field} value={memberForm.team_id} onChange={e=>setMemberForm(p=>({...p,team_id:e.target.value}))}><option value="">Choose team</option>{activeTeams.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select><div><p className="text-sm font-semibold">Student</p><SchoolStudentSelect schoolId={ctx.schoolId} students={students.filter(s=>s.status==='active')} value={memberForm.student_id} onChange={id=>setMemberForm(p=>({...p,student_id:id}))} required/></div></div><Button disabled={busy||!memberForm.team_id||!memberForm.student_id} onClick={()=>void enrollStudent()}>Enroll student</Button>
+     <div className="mb-3"><SchoolStudentFilters schoolId={ctx.schoolId||''} students={students.filter(s=>s.status==='active')} allowedClassIds={teamAllowedClassIds} onChange={setVisibleStudentIds} onActiveChange={setStudentFilterActive}/><p className="mt-2 text-xs text-muted">The selected section, class and arm limit the student roster available for sports-team enrolment.</p></div>
+      <div className="grid gap-2 sm:grid-cols-2"><select className={field} value={coachForm.team_id} onChange={e=>setCoachForm(p=>({...p,team_id:e.target.value}))}><option value="">Choose team</option>{activeTeams.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select><select className={field} value={coachForm.member_id} onChange={e=>setCoachForm(p=>({...p,member_id:e.target.value}))}><option value="">Choose active teaching staff</option>{staff.filter(s=>s.status==='active'&&s.employment_status==='active').map(s=><option key={s.id} value={s.id}>{staffName(s.id)} · {s.role.replaceAll('_',' ')}</option>)}</select></div><Button disabled={busy||!coachForm.team_id||!coachForm.member_id} onClick={()=>void appointCoach()}>Appoint coach</Button>
+     <div className="grid gap-2 sm:grid-cols-2"><select className={field} value={memberForm.team_id} onChange={e=>{setMemberForm(p=>({...p,team_id:e.target.value,student_id:''}));setVisibleStudentIds([]);setStudentFilterActive(false)}}><option value="">Choose team</option>{activeTeams.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select><div><p className="text-sm font-semibold">Student</p><SchoolStudentSelect schoolId={ctx.schoolId} students={selectableSportsStudents} value={memberForm.student_id} onChange={id=>setMemberForm(p=>({...p,student_id:id}))} required/></div></div><Button disabled={busy||!memberForm.team_id||!memberForm.student_id} onClick={()=>void enrollStudent()}>Enroll student</Button>
     </div>}
     <div className="mt-4 space-y-2">{teams.map(t=><div key={t.id} className="rounded-lg border p-2"><b className="text-sm">{t.name}</b><div className="mt-1 space-y-1 text-xs text-muted">{coaches.filter(c=>c.team_id===t.id).map(c=><p key={c.id} className="flex flex-wrap items-center justify-between gap-2">{c.ended_at?'Former coach':'Coach'}: {staffName(c.member_id)}{c.ended_at&&<span className="text-xs text-muted">Ended {new Date(c.ended_at).toLocaleDateString()}</span>}{canManage&&!c.ended_at&&<Button size="sm" variant="secondary" disabled={busy} onClick={()=>void endCoach(c.id)}>End appointment</Button>}</p>)}{roster.filter(r=>r.team_id===t.id).map(r=><p key={r.id} className="flex flex-wrap items-center justify-between gap-2">{r.ended_at?'Former squad member':'Student'}: {studentName(r.student_id)}{r.ended_at&&<span className="text-xs text-muted">Ended {new Date(r.ended_at).toLocaleDateString()}</span>}{canManage&&!r.ended_at&&<Button size="sm" variant="secondary" disabled={busy} onClick={()=>void removeMember(r.id)}>Remove from squad</Button>}</p>)}</div></div>)}</div>
    </Card>

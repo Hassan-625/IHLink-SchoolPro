@@ -112,8 +112,10 @@ jobs:
       - run: node scripts/test-template-preview.mjs
       - name: Check mobile frames, carousel and customer layouts
         run: |
-          npx --yes --package=playwright@1.56.1 -c 'PLAYWRIGHT_MODULE_PATH="$(dirname "$(readlink -f "$(command -v playwright)")")/index.mjs" playwright install chromium'
-          export PLAYWRIGHT_MODULE_PATH="$(npx --yes --package=playwright@1.56.1 -c 'dirname "$(readlink -f "$(command -v playwright)")"')/index.mjs'
+          PLAYWRIGHT_DIR="$RUNNER_TEMP/schoolpro-playwright"
+          npm install --prefix "$PLAYWRIGHT_DIR" --no-save --package-lock=false playwright@1.56.1
+          export PLAYWRIGHT_MODULE_PATH="$PLAYWRIGHT_DIR/node_modules/playwright/index.mjs"
+          "$PLAYWRIGHT_DIR/node_modules/.bin/playwright" install chromium
           node scripts/test-mobile-layout.mjs
           node scripts/test-operational-documents.mjs
           node scripts/test-full-report-print.mjs

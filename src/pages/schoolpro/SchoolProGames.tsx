@@ -7,6 +7,7 @@ import {ModulePage} from '@/components/ModulePage';
 import {Card} from '@/components/ui/Card';
 import {Button} from '@/components/ui/Button';
 import {schoolSections} from './schoolShared';
+import {SchoolStudentSelect} from '@/components/SchoolStudentSelect';
 
 type House={id:string;name:string;code:string;color:string;sort_order:number;is_active:boolean};
 type Member={id:string;role:string;position_title:string|null;profile:{first_name:string|null;last_name:string|null;email:string}|null};
@@ -104,7 +105,7 @@ export function SchoolProGames(){
     <div className="mt-3 space-y-2">{houseMasters.map(a=><div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-2 text-sm"><span>{memberName(a.member_id)} · {houseNameOf(a.house_id)}</span><span className="text-xs text-muted">{a.ended_at?'Past appointment':'Current House Master'}</span></div>)}{!houseMasters.length&&<p className="text-xs text-muted">No House Masters appointed yet.</p>}</div>
    </Card>
    <Card className="min-w-0"><h3 className="font-bold">Manual student house assignment</h3><p className="text-xs text-muted">Use this for transfer students or students admitted without automatic house placement.</p>
-    {canManage&&<div className="mt-3 space-y-2"><select className={input} value={manualStudent} onChange={e=>setManualStudent(e.target.value)}><option value="">Choose student</option>{students.map(s=><option key={s.id} value={s.id}>{s.first_name} {s.last_name} · {s.admission_number||'No admission number'}</option>)}</select><select className={input} value={manualHouse} onChange={e=>setManualHouse(e.target.value)}><option value="">Choose house</option>{activeHouses.map(h=><option key={h.id} value={h.id}>{h.name}</option>)}</select><input className={input} placeholder="Reason (optional)" value={manualReason} onChange={e=>setManualReason(e.target.value)}/><Button disabled={busy||!manualStudent||!manualHouse} onClick={()=>void assignStudent()}>Assign house</Button></div>}
+    {canManage&&<div className="mt-3 space-y-2"><div><p className="text-sm font-semibold">Student</p><SchoolStudentSelect schoolId={ctx.schoolId} students={students} value={manualStudent} onChange={setManualStudent} required/></div><select className={input} value={manualHouse} onChange={e=>setManualHouse(e.target.value)}><option value="">Choose house</option>{activeHouses.map(h=><option key={h.id} value={h.id}>{h.name}</option>)}</select><input className={input} placeholder="Reason (optional)" value={manualReason} onChange={e=>setManualReason(e.target.value)}/><Button disabled={busy||!manualStudent||!manualHouse} onClick={()=>void assignStudent()}>Assign house</Button></div>}
    </Card>
    <Card className="min-w-0 xl:col-span-2"><div className="flex flex-wrap items-start justify-between gap-2"><div><h3 className="font-bold">School-wide house roster</h3><p className="text-xs text-muted">Read-only overview of all active students grouped by their current house. House Masters continue to see only their own assigned roster on “My House & Students”.</p></div><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold">{students.filter(s=>s.status==='active').length} active students</span></div>
     <div className="mt-4 grid gap-3 md:grid-cols-2">

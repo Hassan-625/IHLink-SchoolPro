@@ -5,3 +5,6 @@ verify_jwt = false
 
 [functions.schoolpro-result-pin-check]
 verify_jwt = false
+
+[functions.schoolpro-public-admission-document]
+verify_jwt = false

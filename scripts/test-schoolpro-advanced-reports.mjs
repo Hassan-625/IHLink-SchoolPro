@@ -20,4 +20,25 @@ assert.match(page,/min-w-\[900px\]/);
 assert.match(page,/overflow-auto/);
 assert.match(page,/scroll horizontally and vertically/);
 assert.match(sidebar,/Advanced Reports/);
-console.log('PASS: dedicated Advanced Reports dashboard, Enterprise gate, analytics and Excel export.');
+
+const analyticsPage=readFileSync('src/pages/schoolpro/SchoolProAcademicAnalytics.tsx','utf8');
+const analyticsMigration=readFileSync('supabase/migrations/20261215150000_schoolpro_academic_analytics_class_subject_breakdown.sql','utf8');
+assert.match(analyticsMigration,/private\.schoolpro_school_academic_class_subject_analytics/);
+assert.match(analyticsMigration,/public\.schoolpro_school_academic_class_subject_analytics/);
+assert.match(analyticsMigration,/security definer[\s\S]*set search_path = ''/i);
+assert.match(analyticsMigration,/private\.schoolpro_can_issue_transcript\(p_school\)/);
+assert.match(analyticsMigration,/marks\.status::text = 'published'/);
+assert.match(analyticsMigration,/marks\.locked is true/);
+assert.match(analyticsMigration,/schoolpro_enrollment_history/);
+assert.match(analyticsMigration,/classes\.school_id = p_school/);
+assert.match(analyticsMigration,/subjects\.school_id = p_school/);
+assert.match(analyticsMigration,/'assessedStudents'/);
+assert.match(analyticsMigration,/'averageScore'/);
+assert.match(analyticsMigration,/revoke all on function public\.schoolpro_school_academic_class_subject_analytics\(uuid, text, text\) from public, anon/);
+assert.match(analyticsMigration,/grant execute on function public\.schoolpro_school_academic_class_subject_analytics\(uuid, text, text\) to authenticated, service_role/);
+assert.match(analyticsPage,/schoolpro_school_academic_class_subject_analytics/);
+assert.match(analyticsPage,/Subject performance by class and arm/);
+assert.match(analyticsPage,/Class Subject Detail/);
+assert.match(analyticsPage,/item\.classId\+'-'\+item\.subjectId/);
+
+console.log('PASS: Advanced Reports dashboard, academic analytics class/arm subject breakdown, and Excel exports.');

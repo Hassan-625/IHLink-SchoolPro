@@ -18,7 +18,7 @@ const pretty=(s:string)=>s.replaceAll('_',' ').replace(/^./,c=>c.toUpperCase());
 const tone:Record<string,string>={submitted:'amber',under_review:'gray',acknowledged:'emerald',approved:'emerald',declined:'rose',cancelled:'gray'};
 export function SchoolProParentAbsence({staff=false}:{staff?:boolean}){
  const {user,profile}=useAuth(),ctx=useSchoolProContext();
- const [children,setChildren]=useState<Child[]>([]),[rows,setRows]=useState<Request[]>([]);
+ const [children,setChildren]=useState<Child[]>([]),[rows,setRows]=useState<Request[]>([]),[visibleStudentIds,setVisibleStudentIds]=useState<string[]>([]);
  const [childId,setChildId]=useParentPortalSelection(ctx.schoolId,user?.id);
  const [kind,setKind]=useState('absence_report'),[start,setStart]=useState(''),[end,setEnd]=useState(''),[reason,setReason]=useState('');
  const [selected,setSelected]=useState(''),[nextStatus,setNextStatus]=useState('under_review'),[response,setResponse]=useState('');
@@ -56,7 +56,7 @@ export function SchoolProParentAbsence({staff=false}:{staff?:boolean}){
  },[user?.id,ctx.schoolId,staff]);
  useEffect(()=>{void load();},[load]);
  const childById=useMemo(()=>new Map(children.map(c=>[c.id,c])),[children]);
- const visibleRows=staff?rows:rows.filter(r=>!childId||r.student_id===childId);
+ const visibleRows=staff?rows.filter(r=>!visibleStudentIds.length||visibleStudentIds.includes(r.student_id)):rows.filter(r=>!childId||r.student_id===childId);
  const current=visibleRows.find(r=>r.id===selected);
  async function submit(){
   if(!supabase||!user||!ctx.schoolId||!childId||!start||!end||end<start||reason.trim().length<8||busy)return;
@@ -98,6 +98,7 @@ export function SchoolProParentAbsence({staff=false}:{staff?:boolean}){
     <label className="text-sm font-semibold">End date<input type="date" className="mt-1 w-full rounded-xl border p-3" min={start||undefined} value={end} onChange={e=>setEnd(e.target.value)}/></label>
     <label className="text-sm font-semibold md:col-span-2">Reason / details<textarea className="mt-1 w-full rounded-xl border p-3" rows={3} maxLength={3000} value={reason} onChange={e=>setReason(e.target.value)} placeholder="Explain the reason and any information the school should know."/></label>
    </div><Button className="mt-3" disabled={busy||!childId||!start||!end||end<start||reason.trim().length<8} leftIcon={<Send className="h-4 w-4"/>} onClick={()=>void submit()}>{busy?'Sending…':'Send notice'}</Button></Card>}
+   {staff&&<Card><SchoolStudentFilters schoolId={ctx.schoolId||''} students={children} onChange={setVisibleStudentIds}/><p className="mt-2 text-xs text-muted">The selected section, class and arm limit the parent absence requests shown for staff review.</p></Card>}
    <div className="grid gap-4 xl:grid-cols-2"><Card><h2 className="font-bold">{staff?'Parent requests':'My absence notices'}</h2><div className="mt-3 space-y-2">{visibleRows.map(row=><button key={row.id} onClick={()=>setSelected(row.id)} className={'w-full rounded-xl border p-3 text-left '+(selected===row.id?'border-blue-500 bg-blue-50/50':'')}><div className="flex flex-wrap items-center justify-between gap-2"><b className="text-sm">{fullName(childById.get(row.student_id))}</b>{status(pretty(row.status),tone[row.status]||'gray')}</div><p className="mt-1 text-xs text-muted">{pretty(row.request_type)} · {dateLabel(row.start_date)} – {dateLabel(row.end_date)}</p></button>)}{!visibleRows.length&&<p className="py-5 text-sm text-muted">No absence notices for this child.</p>}</div></Card>
     <Card><h2 className="font-bold">{staff?'Review notice':'Notice details'}</h2>{current?<><p className="mt-2 text-sm font-semibold">{fullName(childById.get(current.student_id))}</p><p className="mt-1 text-xs text-muted">{pretty(current.request_type)} · {dateLabel(current.start_date)} – {dateLabel(current.end_date)}</p><p className="mt-3 whitespace-pre-wrap text-sm">{current.reason}</p>{staff?<><label className="mt-3 block text-sm font-semibold">Decision<select className="mt-1 w-full rounded-xl border p-3" value={nextStatus} onChange={e=>setNextStatus(e.target.value)}>{['under_review','acknowledged','approved','declined'].map(v=><option key={v} value={v}>{pretty(v)}</option>)}</select></label><label className="mt-3 block text-sm font-semibold">Response to parent<textarea className="mt-1 w-full rounded-xl border p-3" rows={3} maxLength={2000} value={response} onChange={e=>setResponse(e.target.value)} placeholder="Provide a parent-visible response."/></label><Button className="mt-3" disabled={busy} onClick={()=>void save()}>Save response</Button></>:<p className="mt-3 text-sm"><b>School response:</b> {current.staff_response||'Awaiting school response.'}</p>}</>:<p className="mt-3 text-sm text-muted">Select a notice to view details.</p>}</Card></div>
   </>}

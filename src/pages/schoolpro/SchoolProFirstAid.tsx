@@ -43,7 +43,7 @@ export function SchoolProFirstAid(){
  },[ctx.schoolId,canReport]);
  useEffect(()=>{setRows([]);setStudents([]);setSelected('');setStudentId('');void load();},[load]);
  const studentMap=useMemo(()=>new Map(students.map(s=>[s.id,s])),[students]);
- const visibleRows=useMemo(()=>rows.filter(r=>!studentFilterActive||visibleStudentIds.includes(r.student_id)),[rows,visibleStudentIds]);
+ const visibleRows=useMemo(()=>rows.filter(r=>!studentFilterActive||visibleStudentIds.includes(r.student_id)),[rows,visibleStudentIds,studentFilterActive]);
  const current=visibleRows.find(r=>r.id===selected);
  useEffect(()=>{if(!current)return;setTreatment(current.first_aid_administered||'');setGuardianContacted(current.guardian_contacted);setGuardianContactedAt(current.guardian_contacted_at?new Date(current.guardian_contacted_at).toISOString().slice(0,16):localDateTime());setGuardianNotes(current.guardian_contact_notes||'');setReferralRequired(current.referral_required);setReferralDestination(current.referral_destination||'');setReferredAt(current.referred_at?new Date(current.referred_at).toISOString().slice(0,16):localDateTime());setFollowUpRequired(current.follow_up_required);setFollowUpAt(current.follow_up_at?current.follow_up_at.slice(0,10):'');setOutcome(current.outcome||'');setStatus(current.status);},[selected,current?.updated_at]);
  async function createIncident(){

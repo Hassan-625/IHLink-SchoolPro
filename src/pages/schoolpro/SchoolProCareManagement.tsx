@@ -53,6 +53,7 @@ export function SchoolProCareManagement(){
  const visibleConcerns=useMemo(()=>studentFilterActive?concerns.filter(c=>visibleStudentIds.includes(c.student_id)):concerns,[concerns,visibleStudentIds,studentFilterActive]);
  const visibleStudents=useMemo(()=>studentFilterActive?students.filter(s=>visibleStudentIds.includes(s.id)):students,[students,visibleStudentIds,studentFilterActive]);
  const current=visibleConcerns.find(c=>c.id===selected);
+ useEffect(()=>{if(studentFilterActive&&childId&&!visibleStudentIds.includes(childId))setChildId('')},[studentFilterActive,visibleStudentIds,childId]);
  const staffName=(id:string)=>{const m=members.find(x=>x.id===id);return m?.profile?.[0]?[m.profile[0].first_name,m.profile[0].last_name].filter(Boolean).join(' '):m?.role||'Staff member';};
  useEffect(()=>{if(current){setNextStatus(current.status);setSummary(current.staff_summary||'');setAssignee(current.assigned_to||'');}},[selected,current?.updated_at]);
  async function saveConcern(){

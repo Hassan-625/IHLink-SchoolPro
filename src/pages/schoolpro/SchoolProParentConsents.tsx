@@ -58,6 +58,7 @@ export function SchoolProParentConsents({staff=false}:{staff?:boolean}){
   setLoading(false);
  },[user?.id,ctx.schoolId,staff]);
  useEffect(()=>{void load();},[load]);
+ useEffect(()=>{if(studentId&&studentFilterActive&&!visibleStudentIds.includes(studentId))setStudentId('')},[studentId,studentFilterActive,visibleStudentIds]);
  const studentMap=useMemo(()=>new Map(students.map(s=>[s.id,s])),[students]);
  const visibleRequests=staff?requests.filter(x=>!studentFilterActive||visibleStudentIds.includes(x.student_id)):requests.filter(x=>!selectedChildId||x.student_id===selectedChildId);
  const current=visibleRequests.find(x=>x.id===selected);

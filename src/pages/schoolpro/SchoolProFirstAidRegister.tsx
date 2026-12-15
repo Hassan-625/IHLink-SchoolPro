@@ -47,7 +47,7 @@ export function SchoolProFirstAidRegister(){
   setLoading(false);
  },[ctx.schoolId,user?.id,form.attendedBy]);
  useEffect(()=>{void load();},[load]);
- const visible=useMemo(()=>{const q=search.trim().toLowerCase();return records.filter(r=>(r.person_type!=='student'||!studentFilterActive||visibleStudentIds.includes(r.student_id||''))&&(statusFilter==='all'||r.status===statusFilter)&&(personFilter==='all'||r.person_type===personFilter)&&(severityFilter==='all'||r.severity===severityFilter)&&(!q||[r.person_type==='student'?studentName(r.student_id):memberName(r.member_id),r.symptoms_or_injury,r.first_aid_given,r.location,r.incident_type,r.outcome,memberName(r.attended_by)].join(' ').toLowerCase().includes(q)));},[records,statusFilter,personFilter,severityFilter,search,members,students,visibleStudentIds]);
+ const visible=useMemo(()=>{const q=search.trim().toLowerCase();return records.filter(r=>(r.person_type!=='student'||!studentFilterActive||visibleStudentIds.includes(r.student_id||''))&&(statusFilter==='all'||r.status===statusFilter)&&(personFilter==='all'||r.person_type===personFilter)&&(severityFilter==='all'||r.severity===severityFilter)&&(!q||[r.person_type==='student'?studentName(r.student_id):memberName(r.member_id),r.symptoms_or_injury,r.first_aid_given,r.location,r.incident_type,r.outcome,memberName(r.attended_by)].join(' ').toLowerCase().includes(q)));},[records,statusFilter,personFilter,severityFilter,search,members,students,visibleStudentIds,studentFilterActive]);
  const openCount=records.filter(r=>r.status!=='closed').length;
  const followUpCount=records.filter(r=>r.status==='follow_up'||r.follow_up_required&&r.status!=='closed').length;
  const referredCount=records.filter(r=>r.status==='referred').length;

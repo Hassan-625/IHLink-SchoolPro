@@ -23,7 +23,7 @@ const managerRoles=['proprietor','administrator','vice_principal','head_teacher'
 export function SchoolProFirstAid(){
  const ctx=useSchoolProContext(),{user}=useAuth();const role=roles(ctx.role);
  const canReport=[...managerRoles,'teacher','class_teacher'].includes(role),canManage=managerRoles.includes(role);
- const [students,setStudents]=useState<Student[]>([]),[rows,setRows]=useState<Incident[]>([]),[selected,setSelected]=useState(''),[visibleStudentIds,setVisibleStudentIds]=useState<string[]>([]);
+ const [students,setStudents]=useState<Student[]>([]),[rows,setRows]=useState<Incident[]>([]),[selected,setSelected]=useState(''),[visibleStudentIds,setVisibleStudentIds]=useState<string[]>([]),[studentFilterActive,setStudentFilterActive]=useState(false);
  const [studentId,setStudentId]=useState(''),[incidentAt,setIncidentAt]=useState(localDateTime()),[location,setLocation]=useState('');
  const [incidentType,setIncidentType]=useState('Injury'),[severity,setSeverity]=useState('minor'),[description,setDescription]=useState(''),[symptoms,setSymptoms]=useState('');
  const [treatment,setTreatment]=useState(''),[guardianContacted,setGuardianContacted]=useState(false),[guardianContactedAt,setGuardianContactedAt]=useState(localDateTime()),[guardianNotes,setGuardianNotes]=useState('');
@@ -43,7 +43,7 @@ export function SchoolProFirstAid(){
  },[ctx.schoolId,canReport]);
  useEffect(()=>{setRows([]);setStudents([]);setSelected('');setStudentId('');void load();},[load]);
  const studentMap=useMemo(()=>new Map(students.map(s=>[s.id,s])),[students]);
- const visibleRows=useMemo(()=>rows.filter(r=>!visibleStudentIds.length||visibleStudentIds.includes(r.student_id)),[rows,visibleStudentIds]);
+ const visibleRows=useMemo(()=>rows.filter(r=>!studentFilterActive||visibleStudentIds.includes(r.student_id)),[rows,visibleStudentIds]);
  const current=visibleRows.find(r=>r.id===selected);
  useEffect(()=>{if(!current)return;setTreatment(current.first_aid_administered||'');setGuardianContacted(current.guardian_contacted);setGuardianContactedAt(current.guardian_contacted_at?new Date(current.guardian_contacted_at).toISOString().slice(0,16):localDateTime());setGuardianNotes(current.guardian_contact_notes||'');setReferralRequired(current.referral_required);setReferralDestination(current.referral_destination||'');setReferredAt(current.referred_at?new Date(current.referred_at).toISOString().slice(0,16):localDateTime());setFollowUpRequired(current.follow_up_required);setFollowUpAt(current.follow_up_at?current.follow_up_at.slice(0,10):'');setOutcome(current.outcome||'');setStatus(current.status);},[selected,current?.updated_at]);
  async function createIncident(){
@@ -73,7 +73,7 @@ export function SchoolProFirstAid(){
   {canReport&&<div className="grid min-w-0 gap-5 xl:grid-cols-2">
    <Card><div className="flex items-center gap-2"><ClipboardPlus className="h-5 w-5"/><h2 className="text-lg font-bold">Report a student incident</h2></div><p className="mt-1 text-sm text-muted">Record the incident promptly. The school clinic completes the treatment and follow-up section.</p>
     <div className="mt-4 grid min-w-0 gap-3 sm:grid-cols-2">
-     <div className="sm:col-span-2"><SchoolStudentSelect schoolId={ctx.schoolId} students={students.filter(s=>!visibleStudentIds.length||visibleStudentIds.includes(s.id))} value={studentId} onChange={setStudentId} required/></div>
+     <div className="sm:col-span-2"><SchoolStudentSelect schoolId={ctx.schoolId} students={students.filter(s=>!studentFilterActive||visibleStudentIds.includes(s.id))} value={studentId} onChange={setStudentId} required/></div>
      <label className="text-sm font-semibold">Date and time<input type="datetime-local" className={field} value={incidentAt} onChange={e=>setIncidentAt(e.target.value)}/></label>
      <label className="text-sm font-semibold">Location<input className={field} maxLength={150} value={location} onChange={e=>setLocation(e.target.value)} placeholder="Classroom, playground, field…"/></label>
      <label className="text-sm font-semibold">Incident type<select className={field} value={incidentType} onChange={e=>setIncidentType(e.target.value)}>{['Injury','Fall','Burn','Cut or wound','Fainting','Breathing difficulty','Allergic reaction','Seizure','Fever or illness','Other'].map(x=><option key={x}>{x}</option>)}</select></label>
@@ -84,7 +84,7 @@ export function SchoolProFirstAid(){
     <Button className="mt-4" disabled={busy||loading||!studentId||description.trim().length<5} onClick={()=>void createIncident()} leftIcon={<AlertTriangle className="h-4 w-4"/>}>{busy?'Saving…':'Record incident'}</Button>
    </Card>
    <Card><div className="flex items-center justify-between gap-2"><h2 className="text-lg font-bold">Incident register</h2><HeartPulse className="h-5 w-5 text-muted"/></div>
-    <div className="my-3"><SchoolStudentFilters schoolId={ctx.schoolId||''} students={students} onChange={setVisibleStudentIds}/></div>
+    <div className="my-3"><SchoolStudentFilters schoolId={ctx.schoolId||''} students={students} onChange={setVisibleStudentIds} onActiveChange={setStudentFilterActive}/></div>
     {loading?<p className="mt-4 text-sm">Loading First Aid register…</p>:!visibleRows.length?<p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-muted">No First Aid incidents match the selected section, class and arm.</p>:<div className="mt-3 divide-y">{visibleRows.map(row=><article key={row.id} className="py-3 first:pt-1"><button type="button" onClick={()=>setSelected(row.id)} className={'w-full rounded-xl p-3 text-left '+(selected===row.id?'bg-blue-50 ring-1 ring-blue-200':'hover:bg-slate-50')}><div className="flex flex-wrap items-start justify-between gap-2"><div><h3 className="font-semibold">{name(studentMap.get(row.student_id))}</h3><p className="mt-1 text-xs text-muted">{row.incident_type} · {date(row.incident_at)} · {row.location||'Location not recorded'}</p></div><div className="flex flex-wrap gap-1"><span className={'rounded-full px-2 py-1 text-xs '+tone(row.severity)}>{label(row.severity)}</span><span className={'rounded-full px-2 py-1 text-xs '+tone(row.status)}>{label(row.status)}</span></div></div><p className="mt-2 line-clamp-2 text-sm">{row.description}</p></button></article>)}</div>}
    </Card>
   </div>}

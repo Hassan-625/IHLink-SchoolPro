@@ -123,7 +123,7 @@ begin
   elsif nullif(btrim(a.class_applied), '') is not null then
     select count(*), min(c.id) into v_count, v_class
     from public.schoolpro_classes c
-    where c.school_id = a.school_id and (
+    where c.school_id = a.school_id and c.archived_at is null and (
       lower(btrim(c.name)) = lower(btrim(a.class_applied))
       or lower(btrim(c.name || case when nullif(btrim(c.arm),'') is null then '' else ' ' || btrim(c.arm) end)) = lower(btrim(a.class_applied))
     );

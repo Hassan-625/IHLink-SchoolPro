@@ -118,7 +118,7 @@ begin
   v_class := null;
   if a.class_id is not null then
     select c.id into v_class from public.schoolpro_classes c
-    where c.id = a.class_id and c.school_id = a.school_id;
+    where c.id = a.class_id and c.school_id = a.school_id and c.archived_at is null;
     if not found then raise exception 'Application class assignment is invalid for this school'; end if;
   elsif nullif(btrim(a.class_applied), '') is not null then
     select count(*), min(c.id) into v_count, v_class

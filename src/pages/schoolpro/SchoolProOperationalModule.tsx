@@ -21,8 +21,8 @@ function GenericOperationalModule({kind}:{kind:string}){const {user}=useAuth();c
  const eventDate=String(values.event_date||'');
  const endDate=String(values.end_date||'');
  const datePattern=/^\d{4}-\d{2}-\d{2}$/;
- if(!datePattern.test(eventDate)||Number.isNaN(new Date(eventDate+'T00:00:00').getTime())){setMsg('Choose a valid event date.');return;}
- if(endDate&&(!datePattern.test(endDate)||endDate<eventDate)){setMsg('The event end date must be the same as or later than the event date.');return;}
+ if(!datePattern.test(eventDate)||Number.isNaN(new Date(eventDate+'T00:00:00').getTime())||new Date(eventDate+'T00:00:00').toISOString().slice(0,10)!==eventDate){setMsg('Choose a valid event date.');return;}
+ if(endDate&&(!datePattern.test(endDate)||Number.isNaN(new Date(endDate+'T00:00:00').getTime())||new Date(endDate+'T00:00:00').toISOString().slice(0,10)!==endDate||endDate<eventDate)){setMsg('The event end date must be the same as or later than the event date.');return;}
  const startsAt=values.starts_at?new Date(values.starts_at):null;
  const endsAt=values.ends_at?new Date(values.ends_at):null;
  const rsvpDeadline=values.rsvp_deadline?new Date(values.rsvp_deadline):null;
@@ -30,7 +30,7 @@ function GenericOperationalModule({kind}:{kind:string}){const {user}=useAuth();c
  if(startsAt&&Number.isNaN(startsAt.getTime())){setMsg('Choose a valid event start time.');return;}
  if(endsAt&&(Number.isNaN(endsAt.getTime())||endsAt.getTime()<=startsAt!.getTime())){setMsg('The event end time must be after the start time.');return;}
  if(startsAt&&values.starts_at.slice(0,10)!==eventDate){setMsg('The event start time must fall on the selected event date.');return;}
- if(endsAt&&endDate&&values.ends_at.slice(0,10)>endDate){setMsg('The event end time must fall on or before the selected end date.');return;}
+ if(endsAt&&((values.ends_at.slice(0,10)!==eventDate&&!endDate)||values.ends_at.slice(0,10)<eventDate||(endDate&&values.ends_at.slice(0,10)>endDate))){setMsg('The event end time must fall on or before the selected end date.');return;}
  if(rsvpDeadline&&Number.isNaN(rsvpDeadline.getTime())){setMsg('Choose a valid RSVP deadline.');return;}
  if(rsvpDeadline&&startsAt&&rsvpDeadline.getTime()>=startsAt.getTime()){setMsg('The RSVP deadline must be before the event starts.');return;}
  if(rsvpDeadline&&!startsAt&&values.rsvp_deadline.slice(0,10)>eventDate){setMsg('The RSVP deadline cannot be after the event date. Add a start time if you need a same-day RSVP deadline.');return;}

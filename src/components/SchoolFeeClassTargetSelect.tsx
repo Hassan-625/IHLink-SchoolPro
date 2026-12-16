@@ -3,9 +3,9 @@ import {supabase} from '@/lib/supabase';
 import {schoolSection,type SchoolClass} from '@/lib/schoolClassFilters';
 
 /** Selects a class level/name once; fee schedules apply to every arm of that class. */
-export function SchoolFeeClassTargetSelect({schoolId,value,onChange,onTargetsChange}:{schoolId:string;value:string;onChange:(name:string)=>void;onTargetsChange?:(names:string[])=>void}){
+export function SchoolFeeClassTargetSelect({schoolId,onChange,onTargetsChange}:{schoolId:string;onChange:(name:string)=>void;onTargetsChange?:(names:string[])=>void}){
  const [section,setSection]=useState('');const [className,setClassName]=useState('');const [classes,setClasses]=useState<SchoolClass[]>([]);
- useEffect(()=>{let active=true;setClasses([]);setSection('');setClassName('');onChange('');onTargetsChange?.([]);if(supabase&&schoolId)void supabase.from('schoolpro_classes').select('id,name,arm,level').eq('school_id',schoolId).order('name').then(r=>{if(active)setClasses((r.data||[]) as SchoolClass[])});return()=>{active=false}},[schoolId]);
+ useEffect(()=>{let active=true;setClasses([]);setSection('');setClassName('');if(supabase&&schoolId)void supabase.from('schoolpro_classes').select('id,name,arm,level').eq('school_id',schoolId).order('name').then(r=>{if(active)setClasses((r.data||[]) as SchoolClass[])});return()=>{active=false}},[schoolId]);
  const sections=useMemo(()=>Array.from(new Set(classes.map(c=>schoolSection(c.level,c.name)))),[classes]);
  const names=useMemo(()=>Array.from(new Set(classes.filter(c=>!section||schoolSection(c.level,c.name)===section).map(c=>c.name))).sort(),[classes,section]);
  const selectSection=(next:string)=>{setSection(next);setClassName('');onChange('');const targets=Array.from(new Set(classes.filter(c=>!next||schoolSection(c.level,c.name)===next).map(c=>c.name)));onTargetsChange?.(targets)};

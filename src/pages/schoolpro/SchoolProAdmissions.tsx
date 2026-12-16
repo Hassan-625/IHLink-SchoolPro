@@ -44,7 +44,7 @@ export function SchoolProAdmissions(){
  const ctx=useSchoolProContext();
  const[rows,setRows]=useState<any[]>([]),[classes,setClasses]=useState<any[]>([]),[q,setQ]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[form,setForm]=useState<any>(initialForm);
  async function load(){if(!supabase||!ctx.schoolId)return;const r=await supabase.from('schoolpro_admissions').select('*').eq('school_id',ctx.schoolId).order('created_at',{ascending:false});if(r.error){setNotice(customerMessage(r.error.message));return}setRows(r.data||[])}
- useEffect(()=>{void load();if(supabase&&ctx.schoolId){void supabase.from('schoolpro_classes').select('id,name,arm,level').eq('school_id',ctx.schoolId).is('archived_at',null).order('name').order('arm').then(({data,error})=>{if(error)setNotice(customerMessage(error.message));else setClasses(data||[])})}},[ctx.schoolId]);
+ useEffect(()=>{void load();if(supabase&&ctx.schoolId){void supabase.from('schoolpro_classes').select('id,name,arm').eq('school_id',ctx.schoolId).is('archived_at',null).order('name').order('arm').then(({data,error})=>{if(error)setNotice(customerMessage(error.message));else setClasses(data||[])})}},[ctx.schoolId]);
  const filtered=useMemo(()=>rows.filter(x=>!q||JSON.stringify(x).toLowerCase().includes(q.toLowerCase())),[rows,q]);
  function field(key:string,label:string,type='text'){
   const common={value:form[key]||'',onChange:(e:any)=>setForm((current:any)=>({...current,[key]:e.target.value})),placeholder:label,className:'min-w-0 rounded-lg border p-2.5'};

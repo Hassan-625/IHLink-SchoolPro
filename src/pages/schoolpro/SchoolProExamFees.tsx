@@ -51,7 +51,7 @@ export function SchoolProExamFees(){
  <Card><h3 className="font-bold">Create examination schedule and register candidates</h3><p className="mt-1 text-sm text-muted">Each selected candidate receives an examination invoice in the existing SchoolPro finance ledger. Candidate selection covers active students in the chosen class across all its arms.</p>
  <div className="mt-4 grid gap-3 md:grid-cols-2">
  <label className="text-sm">Examination<select className={field} value={exam} onChange={e=>{setExam(e.target.value);setCandidateClass('');setSelected([])}}>{examTypes.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
- <label className="text-sm">Academic session<input className={field} placeholder="e.g. 2026/2027" value={session} onChange={e=>setSession(e.target.value)}/></label>
+ <label className="text-sm">Academic session<input className={field} placeholder="e.g. 2026/2027" value={session} onChange={e=>{setSession(e.target.value);setSelected([])}}/></label>
  <div className="text-sm"><p className="mb-1 font-medium">Candidate section and class</p><SchoolClassNameSelect key={exam} classes={eligibleClasses} value={candidateClass} onChange={name=>{setCandidateClass(name);setSelected([])}}/><p className="mt-1 text-xs text-muted">Only examination-eligible classes are shown. One examination fee schedule can cover candidates in every arm of the selected class.</p></div>
  <label className="text-sm">Examination charge (₦)<input className={field} type="number" min="1" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)} placeholder="Enter amount"/></label>
  <label className="text-sm">Payment deadline<input className={field} type="date" value={dueDate} onChange={e=>setDueDate(e.target.value)}/></label>

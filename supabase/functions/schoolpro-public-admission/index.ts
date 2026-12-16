@@ -113,7 +113,7 @@ Deno.serve(async (req) => {
     const admin = createClient(url, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
-    const { data, error } = await admin.rpc('submit_schoolpro_application_with_profile', {
+    const { data, error } = await admin.rpc('submit_schoolpro_application_with_profiles', {
       p_school: school,
       p_first: first,
       p_last: last,
@@ -125,6 +125,7 @@ Deno.serve(async (req) => {
       p_class: appliedClass,
       p_previous: previous,
       p_profile: profile,
+      p_support_profile: supportProfile,
     });
     if (error) {
       const message = error.message || '';
@@ -139,16 +140,6 @@ Deno.serve(async (req) => {
       }
       console.error('Public admissions RPC failed.');
       return reply({ error: 'The application could not be submitted. Please try again.' }, 500, origin);
-    }
-    if (data?.application_id && Object.values(supportProfile).some(Boolean)) {
-      const { error: supportError } = await admin.from('schoolpro_admissions')
-        .update(supportProfile)
-        .eq('id', data.application_id)
-        .eq('school_id', school);
-      if (supportError) {
-        console.error('Public admission support profile could not be saved.');
-        return reply({ error: 'Your application was received, but the support information could not be saved. Please contact the school with your application reference.' }, 500, origin);
-      }
     }
     return reply({ application_number: data?.application_number, public_token: data?.public_token }, 200, origin);
   } catch {

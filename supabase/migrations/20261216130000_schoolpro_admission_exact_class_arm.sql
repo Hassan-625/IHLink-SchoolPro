@@ -28,13 +28,13 @@ before insert or update of class_id, school_id on public.schoolpro_admissions
 for each row execute function public.schoolpro_validate_admission_class();
 
 create or replace function public.list_schoolpro_public_admission_classes(p_school uuid)
-returns table(class_id uuid, class_name text, arm text, level text, display_name text)
+returns table(class_id uuid, class_name text, arm text, display_name text)
 language sql
 stable
 security definer
 set search_path = ''
 as $$
-  select c.id, c.name, c.arm, c.level,
+  select c.id, c.name, c.arm,
          c.name || case when nullif(btrim(c.arm),'') is null then '' else ' ' || btrim(c.arm) end
   from public.schoolpro_classes c
   join public.schoolpro_site_settings s on s.school_id = c.school_id

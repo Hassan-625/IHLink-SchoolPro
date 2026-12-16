@@ -18,6 +18,7 @@ export function SchoolProPublicAdmission() {
     residential_address: '', city: '', state_of_origin: '', local_government_area: '', nationality: '',
     emergency_contact_name: '', emergency_contact_relationship: '', emergency_contact_phone: '',
     second_guardian_name: '', second_guardian_relationship: '', second_guardian_phone: '', second_guardian_email: '',
+    disability_status: '', disability_details: '', disabilities_or_support_needs: '', learning_support_needs: '', accessibility_requirements: '', communication_support_needs: '', mobility_support_needs: '', medical_conditions: '', current_medications: '', dietary_requirements: '', preferred_language: '', languages_spoken: '', other_support_notes: '',
   });
   const [message, setMessage] = useState('');
   const [turnstileToken, setTurnstileToken] = useState('');
@@ -120,6 +121,7 @@ export function SchoolProPublicAdmission() {
             second_guardian_email: form.second_guardian_email, previous_class: form.previous_class,
             previous_school_address: form.previous_school_address, last_academic_session: form.last_academic_session,
           },
+          support_profile: { disability_status: form.disability_status, disability_details: form.disability_details, disabilities_or_support_needs: form.disabilities_or_support_needs, learning_support_needs: form.learning_support_needs, accessibility_requirements: form.accessibility_requirements, communication_support_needs: form.communication_support_needs, mobility_support_needs: form.mobility_support_needs, medical_conditions: form.medical_conditions, current_medications: form.current_medications, dietary_requirements: form.dietary_requirements, preferred_language: form.preferred_language, languages_spoken: form.languages_spoken, other_support_notes: form.other_support_notes },
           turnstileToken,
         },
       });
@@ -243,6 +245,25 @@ export function SchoolProPublicAdmission() {
                     <input required={required} type={type} maxLength={maxLength} value={form[key]} onChange={(event) => setForm({...form,[key]:event.target.value})} className="rounded-xl border p-3" />
                   </label>
                 ))}
+              </div>
+            </section>
+            <section className="rounded-xl border p-4">
+              <h2 className="mb-2 text-lg font-bold">Disability, health and learning support (optional)</h2>
+              <p className="mb-3 text-sm text-muted">Please share any disability, accessibility, health, dietary or learning-support information the school should know to support your child. You may leave any field blank or choose not to disclose. This information is kept in the restricted student support profile and is not used to exclude an applicant.</p>
+              <div className="grid gap-3 md:grid-cols-2">
+                <label className="grid gap-1 text-sm font-semibold">Disability status<select value={form.disability_status} onChange={event=>setForm({...form,disability_status:event.target.value})} className="rounded-xl border p-3"><option value="">Not provided</option><option value="none_disclosed">No disability disclosed</option><option value="disclosed">Disability disclosed</option><option value="assessment_pending">Assessment pending</option><option value="prefer_not_to_say">Prefer not to say</option></select></label>
+                <label key="disability_details" className="grid gap-1 text-sm font-semibold">disability details<textarea value={form.disability_details} onChange={event=>setForm({...form,disability_details:event.target.value})} maxLength={2000} rows={2} className="rounded-xl border p-3"/></label>
+                <label key="disabilities_or_support_needs" className="grid gap-1 text-sm font-semibold">disabilities or support needs<textarea value={form.disabilities_or_support_needs} onChange={event=>setForm({...form,disabilities_or_support_needs:event.target.value})} maxLength={2000} rows={2} className="rounded-xl border p-3"/></label>
+                <label key="learning_support_needs" className="grid gap-1 text-sm font-semibold">learning support needs<textarea value={form.learning_support_needs} onChange={event=>setForm({...form,learning_support_needs:event.target.value})} maxLength={2000} rows={2} className="rounded-xl border p-3"/></label>
+                <label key="accessibility_requirements" className="grid gap-1 text-sm font-semibold">accessibility requirements<textarea value={form.accessibility_requirements} onChange={event=>setForm({...form,accessibility_requirements:event.target.value})} maxLength={2000} rows={2} className="rounded-xl border p-3"/></label>
+                <label key="communication_support_needs" className="grid gap-1 text-sm font-semibold">communication support needs<textarea value={form.communication_support_needs} onChange={event=>setForm({...form,communication_support_needs:event.target.value})} maxLength={2000} rows={2} className="rounded-xl border p-3"/></label>
+                <label key="mobility_support_needs" className="grid gap-1 text-sm font-semibold">mobility support needs<textarea value={form.mobility_support_needs} onChange={event=>setForm({...form,mobility_support_needs:event.target.value})} maxLength={2000} rows={2} className="rounded-xl border p-3"/></label>
+                <label key="medical_conditions" className="grid gap-1 text-sm font-semibold">medical conditions<textarea value={form.medical_conditions} onChange={event=>setForm({...form,medical_conditions:event.target.value})} maxLength={2000} rows={2} className="rounded-xl border p-3"/></label>
+                <label key="current_medications" className="grid gap-1 text-sm font-semibold">current medications<textarea value={form.current_medications} onChange={event=>setForm({...form,current_medications:event.target.value})} maxLength={2000} rows={2} className="rounded-xl border p-3"/></label>
+                <label key="dietary_requirements" className="grid gap-1 text-sm font-semibold">dietary requirements<textarea value={form.dietary_requirements} onChange={event=>setForm({...form,dietary_requirements:event.target.value})} maxLength={2000} rows={2} className="rounded-xl border p-3"/></label>
+                <label key="preferred_language" className="grid gap-1 text-sm font-semibold">preferred language<textarea value={form.preferred_language} onChange={event=>setForm({...form,preferred_language:event.target.value})} maxLength={2000} rows={2} className="rounded-xl border p-3"/></label>
+                <label key="languages_spoken" className="grid gap-1 text-sm font-semibold">languages spoken<textarea value={form.languages_spoken} onChange={event=>setForm({...form,languages_spoken:event.target.value})} maxLength={2000} rows={2} className="rounded-xl border p-3"/></label>
+                <label key="other_support_notes" className="grid gap-1 text-sm font-semibold">other support notes<textarea value={form.other_support_notes} onChange={event=>setForm({...form,other_support_notes:event.target.value})} maxLength={2000} rows={2} className="rounded-xl border p-3"/></label>
               </div>
             </section>
             {turnstileSiteKey ? (

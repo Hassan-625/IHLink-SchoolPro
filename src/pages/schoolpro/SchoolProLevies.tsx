@@ -44,7 +44,8 @@ export function SchoolProLevies(){
   if(!name||!session.trim()||!term||!amount.trim()||!Number.isFinite(value)||value<=0||Math.abs(value*100-Math.round(value*100))>0.000001){
    setNotice({error:true,text:'Enter a levy name, academic session and a valid amount greater than zero.'});return;
   }
-  const targets=className?[className]:(classTargets||[]);\n  if(!targets.length){setNotice({error:true,text:'Select a section or class before creating this levy.'});return;}
+  const targets=className?[className]:(classTargets||[]);
+  if(!targets.length){setNotice({error:true,text:'Select a section or class before creating this levy.'});return;}
   setBusy(true);setNotice(null);
   const {data,error}=await (supabase as any).rpc('create_schoolpro_fee_bundle',{
    p_school:schoolId,p_name:name,p_classes:targets,p_term:term,p_session:session.trim(),p_due:dueDate||null,

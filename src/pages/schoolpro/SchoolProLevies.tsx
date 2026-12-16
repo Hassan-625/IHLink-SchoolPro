@@ -36,6 +36,7 @@ export function SchoolProLevies(){
   setSchedules(rows);setItems(levyItems);
  },[schoolId]);
  useEffect(()=>{void load()},[load]);
+ useEffect(()=>{setClassName('');setClassTargets(null);},[schoolId]);
  async function create(event:FormEvent){
   event.preventDefault();
   if(!supabase||!schoolId||busy)return;
@@ -54,7 +55,7 @@ export function SchoolProLevies(){
   setBusy(false);
   if(error){setNotice({error:true,text:customerMessage(error.message)});return;}
   setNotice({error:false,text:'"'+name+'" was configured. The fee schedule and eligible student invoices have been created in the existing SchoolPro finance ledger.'});
-  setAmount('');setDueDate('');setCustomName('');setClassName('');setClassTargets(null);await load();
+  setAmount('');setDueDate('');setCustomName('');await load();
  }
  const name=profile?[profile.first_name,profile.last_name].filter(Boolean).join(' ')||profile.email:'School User';
  return <ModulePage product="schoolpro" sections={schoolSections} title="School Levies" description="Configure school-specific levies by academic period and class, then bill eligible students through the existing finance ledger." userName={name} userRole="School Finance" metrics={[{label:'Levy schedules',value:String(schedules.length)},{label:'Active schedules',value:String(schedules.filter(row=>row.is_active).length)},{label:'Configured levy items',value:String(items.length)}]}>

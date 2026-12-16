@@ -18,7 +18,7 @@ export function SchoolProPublicAdmission() {
     residential_address: '', city: '', state_of_origin: '', local_government_area: '', nationality: '',
     emergency_contact_name: '', emergency_contact_relationship: '', emergency_contact_phone: '',
     second_guardian_name: '', second_guardian_relationship: '', second_guardian_phone: '', second_guardian_email: '',
-    disability_status: '', disability_details: '', disabilities_or_support_needs: '', learning_support_needs: '', accessibility_requirements: '', communication_support_needs: '', mobility_support_needs: '', medical_conditions: '', current_medications: '', dietary_requirements: '', preferred_language: '', languages_spoken: '', other_support_notes: '',
+    disability_status: '', disability_details: '', disabilities_or_support_needs: '', learning_support_needs: '', accessibility_requirements: '', communication_support_needs: '', mobility_support_needs: '', medical_conditions: '', current_medications: '', dietary_requirements: '', preferred_language: '', languages_spoken: '', other_support_notes: '', blood_group: '', recurrent_illnesses: '', immunization_status: '', emergency_notes: '',
   });
   const [message, setMessage] = useState('');
   const [turnstileToken, setTurnstileToken] = useState('');
@@ -121,7 +121,7 @@ export function SchoolProPublicAdmission() {
             second_guardian_email: form.second_guardian_email, previous_class: form.previous_class,
             previous_school_address: form.previous_school_address, last_academic_session: form.last_academic_session,
           },
-          support_profile: { disability_status: form.disability_status, disability_details: form.disability_details, disabilities_or_support_needs: form.disabilities_or_support_needs, learning_support_needs: form.learning_support_needs, accessibility_requirements: form.accessibility_requirements, communication_support_needs: form.communication_support_needs, mobility_support_needs: form.mobility_support_needs, medical_conditions: form.medical_conditions, current_medications: form.current_medications, dietary_requirements: form.dietary_requirements, preferred_language: form.preferred_language, languages_spoken: form.languages_spoken, other_support_notes: form.other_support_notes },
+          support_profile: { disability_status: form.disability_status, disability_details: form.disability_details, disabilities_or_support_needs: form.disabilities_or_support_needs, learning_support_needs: form.learning_support_needs, accessibility_requirements: form.accessibility_requirements, communication_support_needs: form.communication_support_needs, mobility_support_needs: form.mobility_support_needs, medical_conditions: form.medical_conditions, current_medications: form.current_medications, dietary_requirements: form.dietary_requirements, preferred_language: form.preferred_language, languages_spoken: form.languages_spoken, other_support_notes: form.other_support_notes, blood_group: form.blood_group, recurrent_illnesses: form.recurrent_illnesses, immunization_status: form.immunization_status, emergency_notes: form.emergency_notes },
           turnstileToken,
         },
       });
@@ -265,6 +265,10 @@ export function SchoolProPublicAdmission() {
                 <label key="languages_spoken" className="grid gap-1 text-sm font-semibold">languages spoken<textarea value={form.languages_spoken} onChange={event=>setForm({...form,languages_spoken:event.target.value})} maxLength={2000} rows={2} className="rounded-xl border p-3"/></label>
                 <label key="other_support_notes" className="grid gap-1 text-sm font-semibold">other support notes<textarea value={form.other_support_notes} onChange={event=>setForm({...form,other_support_notes:event.target.value})} maxLength={2000} rows={2} className="rounded-xl border p-3"/></label>
               </div>
+                <label key="blood_group" className="grid gap-1 text-sm font-semibold">blood group<textarea value={form.blood_group} onChange={event=>setForm({...form,blood_group:event.target.value})} maxLength={2000} rows={2} className="rounded-xl border p-3"/></label>
+                <label key="recurrent_illnesses" className="grid gap-1 text-sm font-semibold">recurrent illnesses<textarea value={form.recurrent_illnesses} onChange={event=>setForm({...form,recurrent_illnesses:event.target.value})} maxLength={2000} rows={2} className="rounded-xl border p-3"/></label>
+                <label key="immunization_status" className="grid gap-1 text-sm font-semibold">immunization status<textarea value={form.immunization_status} onChange={event=>setForm({...form,immunization_status:event.target.value})} maxLength={2000} rows={2} className="rounded-xl border p-3"/></label>
+                <label key="emergency_notes" className="grid gap-1 text-sm font-semibold">emergency notes<textarea value={form.emergency_notes} onChange={event=>setForm({...form,emergency_notes:event.target.value})} maxLength={2000} rows={2} className="rounded-xl border p-3"/></label>
             </section>
             {turnstileSiteKey ? (
               <div>

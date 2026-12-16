@@ -7,7 +7,7 @@ import {useSchoolProContext} from '@/hooks/useSchoolProContext';
 import {supabase} from '@/lib/supabase';
 import {schoolSections} from './schoolShared';
 import {customerMessage} from '@/lib/customerMessage';
-import {SchoolClassSelect} from '@/components/SchoolClassSelect';
+import {SchoolClassNameSelect} from '@/components/SchoolClassNameSelect';
 
 type Student={id:string;first_name:string;last_name:string;admission_number:string;class_name:string;class_id:string|null};
 type Schedule={id:string;exam_type:string;session:string;candidate_class:string;amount:number;due_date:string|null;created_at:string};
@@ -18,7 +18,7 @@ const field='w-full rounded-lg border border-border bg-white p-2.5 text-sm';
 export function SchoolProExamFees(){
  const {profile}=useAuth();const ctx=useSchoolProContext();const schoolId=ctx.schoolId;
  const [students,setStudents]=useState<Student[]>([]),[classes,setClasses]=useState<{id:string;name:string;arm:string;level:string}[]>([]),[schedules,setSchedules]=useState<Schedule[]>([]),[candidates,setCandidates]=useState<Candidate[]>([]);
- const [exam,setExam]=useState('common_entrance'),[session,setSession]=useState(''),[candidateClass,setCandidateClass]=useState(''),[candidateClassId,setCandidateClassId]=useState(''),[amount,setAmount]=useState(''),[dueDate,setDueDate]=useState(''),[selected,setSelected]=useState<string[]>([]);
+ const [exam,setExam]=useState('common_entrance'),[session,setSession]=useState(''),[candidateClass,setCandidateClass]=useState(''),[amount,setAmount]=useState(''),[dueDate,setDueDate]=useState(''),[selected,setSelected]=useState<string[]>([]);
  const [busy,setBusy]=useState(false),[message,setMessage]=useState<{error:boolean;text:string}|null>(null);
  const load=useCallback(async()=>{
   if(!supabase||!schoolId)return;
@@ -33,7 +33,7 @@ export function SchoolProExamFees(){
  },[schoolId]);
  useEffect(()=>{void load()},[load]);
  const eligibleClasses=useMemo(()=>classes.filter(c=>exam==='common_entrance'?/^primary\b/i.test(c.name):exam==='jssce'?/^jss\s*3\b/i.test(c.name):/^sss\s*3\b/i.test(c.name)),[classes,exam]);
- const eligible=useMemo(()=>students.filter(s=>s.class_id===candidateClassId&&s.class_name===candidateClass),[students,candidateClass,candidateClassId]);
+ const eligible=useMemo(()=>students.filter(s=>!!candidateClass&&classes.some(c=>c.id===s.class_id&&c.name===candidateClass)),[students,classes,candidateClass]);
  async function create(){
   if(!supabase||!schoolId||busy)return;
   if(!session.trim()||!candidateClass||!amount||Number(amount)<=0||!selected.length){setMessage({error:true,text:'Select an examination, session, class, amount and at least one candidate.'});return;}
@@ -48,11 +48,11 @@ export function SchoolProExamFees(){
  return <ModulePage product="schoolpro" sections={schoolSections} title="Examination Fees & Candidates" description="Configure external examination charges, register eligible candidates and issue parent-visible invoices." userName={name||'School User'} userRole="School Finance" metrics={[{label:'Schedules',value:String(schedules.length)},{label:'Registered candidates',value:String(candidates.filter(c=>c.status==='registered').length)},{label:'Paid invoices',value:String(candidates.filter(c=>c.invoice_status==='paid').length)},{label:'Outstanding invoices',value:String(candidates.filter(c=>['unpaid','part_paid'].includes(c.invoice_status)).length)}]}>
  {message&&<div className={`rounded-xl border p-3 text-sm ${message.error?'border-rose-200 bg-rose-50 text-rose-700':'border-emerald-200 bg-emerald-50 text-emerald-700'}`}>{message.text}</div>}
  {!schoolId?<Card><p className="text-sm text-muted">Select a school workspace to manage examination fees.</p></Card>:<>
- <Card><h3 className="font-bold">Create examination schedule and register candidates</h3><p className="mt-1 text-sm text-muted">Each selected candidate receives an examination invoice in the existing SchoolPro finance ledger. Candidate selection is restricted to active students in the chosen class.</p>
+ <Card><h3 className="font-bold">Create examination schedule and register candidates</h3><p className="mt-1 text-sm text-muted">Each selected candidate receives an examination invoice in the existing SchoolPro finance ledger. Candidate selection covers active students in the chosen class across all its arms.</p>
  <div className="mt-4 grid gap-3 md:grid-cols-2">
- <label className="text-sm">Examination<select className={field} value={exam} onChange={e=>{setExam(e.target.value);setCandidateClass('');setCandidateClassId('');setSelected([])}}>{examTypes.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
+ <label className="text-sm">Examination<select className={field} value={exam} onChange={e=>{setExam(e.target.value);setCandidateClass('');setSelected([])}}>{examTypes.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
  <label className="text-sm">Academic session<input className={field} placeholder="e.g. 2026/2027" value={session} onChange={e=>setSession(e.target.value)}/></label>
- <div className="text-sm"><p className="mb-1 font-medium">Candidate section, class and arm</p><SchoolClassSelect classes={eligibleClasses} value={candidateClassId} required onChange={id=>{const cls=classes.find(c=>c.id===id);setCandidateClassId(id);setCandidateClass(cls?[cls.name,cls.arm].filter(Boolean).join(' '):'');setSelected([])}}/><p className="mt-1 text-xs text-muted">Only examination-eligible classes are shown. Candidate selection is restricted to the selected arm.</p></div>
+ <div className="text-sm"><p className="mb-1 font-medium">Candidate section and class</p><SchoolClassNameSelect key={exam} classes={eligibleClasses} value={candidateClass} onChange={name=>{setCandidateClass(name);setSelected([])}}/><p className="mt-1 text-xs text-muted">Only examination-eligible classes are shown. One examination fee schedule can cover candidates in every arm of the selected class.</p></div>
  <label className="text-sm">Examination charge (₦)<input className={field} type="number" min="1" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)} placeholder="Enter amount"/></label>
  <label className="text-sm">Payment deadline<input className={field} type="date" value={dueDate} onChange={e=>setDueDate(e.target.value)}/></label>
  </div>

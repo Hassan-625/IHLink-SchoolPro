@@ -89,6 +89,7 @@ Deno.serve(async (req) => {
   const phone = typeof body.guardian_contact === 'string' ? body.guardian_contact : '';
   const email = typeof body.guardian_email === 'string' ? body.guardian_email : '';
   const appliedClass = typeof body.class_applied === 'string' ? body.class_applied : '';
+  const classId = typeof body.class_id === 'string' ? body.class_id : '';
   const previous = typeof body.previous_school === 'string' ? body.previous_school : null;
   const profileInput = body.profile && typeof body.profile === 'object' && !Array.isArray(body.profile) ? body.profile as Record<string, unknown> : {};
   const supportInput = body.support_profile && typeof body.support_profile === 'object' && !Array.isArray(body.support_profile) ? body.support_profile as Record<string, unknown> : {};
@@ -106,6 +107,10 @@ Deno.serve(async (req) => {
     return reply({ error: 'A valid school admission link is required.' }, 400, origin);
   }
 
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(classId)) {
+    return reply({ error: 'Select an active class and arm offered by this school.' }, 400, origin);
+  }
+
   try {
     const url = Deno.env.get('SUPABASE_URL');
     const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
@@ -113,7 +118,7 @@ Deno.serve(async (req) => {
     const admin = createClient(url, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
-    const { data, error } = await admin.rpc('submit_schoolpro_application_with_profiles', {
+    const { data, error } = await admin.rpc('submit_schoolpro_application_with_profiles_and_class', {
       p_school: school,
       p_first: first,
       p_last: last,
@@ -126,6 +131,7 @@ Deno.serve(async (req) => {
       p_previous: previous,
       p_profile: profile,
       p_support_profile: supportProfile,
+      p_class_id: classId,
     });
     if (error) {
       const message = error.message || '';
@@ -135,7 +141,7 @@ Deno.serve(async (req) => {
       if (/admissions are not currently open/i.test(message)) {
         return reply({ error: 'Admissions are not currently open.' }, 403, origin);
       }
-      if (/required application|exceed the allowed length|must contain|valid guardian|gender option|valid date|student profile|residential address|emergency contact|second guardian|student profile fields/i.test(message)) {
+      if (/required application|exceed the allowed length|must contain|valid guardian|gender option|valid date|class or arm|select an active class|student profile|residential address|emergency contact|second guardian|student profile fields/i.test(message)) {
         return reply({ error: message }, 400, origin);
       }
       console.error('Public admissions RPC failed.');

@@ -9,7 +9,7 @@ import {supabase} from '@/lib/supabase';
 import {useSchoolProContext} from '@/hooks/useSchoolProContext';
 
 const initialForm:any={
- first_name:'',last_name:'',gender:'',date_of_birth:'',guardian_name:'',guardian_contact:'',guardian_email:'',class_applied:'',previous_school:'',notes:'',
+ first_name:'',last_name:'',gender:'',date_of_birth:'',guardian_name:'',guardian_contact:'',guardian_email:'',class_id:'',class_applied:'',previous_school:'',notes:'',
  admission_date:'',residential_address:'',city:'',state_of_origin:'',local_government_area:'',nationality:'',
  emergency_contact_name:'',emergency_contact_relationship:'',emergency_contact_phone:'',
  second_guardian_name:'',second_guardian_relationship:'',second_guardian_phone:'',second_guardian_email:'',
@@ -20,7 +20,7 @@ const initialForm:any={
  blood_group:'',recurrent_illnesses:'',immunization_status:'',emergency_notes:''
 };
 const identityFields:[string,string,string?][]=[
- ['first_name','First name'],['last_name','Last name'],['gender','Gender'],['date_of_birth','Date of birth','date'],['class_applied','Class applied'],['admission_date','Proposed admission date','date']
+ ['first_name','First name'],['last_name','Last name'],['gender','Gender'],['date_of_birth','Date of birth','date'],['admission_date','Proposed admission date','date']
 ];
 const guardianFields:[string,string,string?][]=[
  ['guardian_name','Parent / guardian full name'],['guardian_contact','Parent / guardian phone','tel'],['guardian_email','Parent / guardian email','email'],
@@ -42,9 +42,9 @@ const longFields=new Set(['residential_address','previous_school_address','disab
 
 export function SchoolProAdmissions(){
  const ctx=useSchoolProContext();
- const[rows,setRows]=useState<any[]>([]),[q,setQ]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[form,setForm]=useState<any>(initialForm);
+ const[rows,setRows]=useState<any[]>([]),[classes,setClasses]=useState<any[]>([]),[q,setQ]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[form,setForm]=useState<any>(initialForm);
  async function load(){if(!supabase||!ctx.schoolId)return;const r=await supabase.from('schoolpro_admissions').select('*').eq('school_id',ctx.schoolId).order('created_at',{ascending:false});if(r.error){setNotice(customerMessage(r.error.message));return}setRows(r.data||[])}
- useEffect(()=>{void load()},[ctx.schoolId]);
+ useEffect(()=>{void load();if(supabase&&ctx.schoolId){void supabase.from('schoolpro_classes').select('id,name,arm').eq('school_id',ctx.schoolId).is('archived_at',null).order('name').order('arm').then(({data,error})=>{if(error)setNotice(customerMessage(error.message));else setClasses(data||[])})}},[ctx.schoolId]);
  const filtered=useMemo(()=>rows.filter(x=>!q||JSON.stringify(x).toLowerCase().includes(q.toLowerCase())),[rows,q]);
  function field(key:string,label:string,type='text'){
   const common={value:form[key]||'',onChange:(e:any)=>setForm((current:any)=>({...current,[key]:e.target.value})),placeholder:label,className:'min-w-0 rounded-lg border p-2.5'};
@@ -54,13 +54,14 @@ export function SchoolProAdmissions(){
  async function submit(){
   if(!supabase||!ctx.schoolId||busy)return;
   if(!form.first_name.trim()||!form.last_name.trim())return setNotice('Enter the applicant’s first and last names.');
+  const selectedClass=classes.find((item:any)=>item.id===form.class_id);if(!selectedClass)return setNotice('Select an active class and arm for this applicant.');
   if(form.date_of_birth&&new Date(form.date_of_birth+'T00:00:00')>new Date())return setNotice('Date of birth cannot be in the future.');
   if(form.guardian_email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.guardian_email.trim()))return setNotice('Enter a valid parent / guardian email address.');
   setBusy(true);
   try{
    const applicationNumber='APP-'+Date.now().toString().slice(-8);
    const profile=Object.fromEntries(Object.entries(form).map(([key,value])=>[key,typeof value==='string'?(value.trim()||null):value]));
-   const payload={...profile,school_id:ctx.schoolId,applicant_name:[form.first_name.trim(),form.last_name.trim()].join(' '),application_number:applicationNumber,status:'pending'};
+   const payload={...profile,class_id:selectedClass.id,class_applied:selectedClass.name+(selectedClass.arm?' '+selectedClass.arm:''),school_id:ctx.schoolId,applicant_name:[form.first_name.trim(),form.last_name.trim()].join(' '),application_number:applicationNumber,status:'pending'};
    const r=await supabase.from('schoolpro_admissions').insert(payload);
    if(r.error)throw r.error;
    setNotice('Application registered: '+applicationNumber+'. Continue in the Admissions Officer Workspace to review requirements, documents, screening and offers.');
@@ -84,7 +85,7 @@ export function SchoolProAdmissions(){
  <Card>
   <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="font-bold">New staff-entered application</h3><p className="mt-1 text-sm text-muted">Complete the details available at registration. Support and health information is optional; record it only when the family provides it.</p></div><Link to="/schoolpro/admissions/workspace" className="text-sm font-semibold text-primary underline">Open Admissions Officer Workspace</Link></div>
   <div className="mt-5 space-y-5">
-   <section><h4 className="mb-3 text-sm font-bold">Applicant identity and placement</h4><div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">{identityFields.map(([key,label,type])=>key==='gender'?<select key={key} value={form[key]} onChange={e=>setForm({...form,[key]:e.target.value})} aria-label={label} className="rounded-lg border p-2.5"><option value="">Select gender</option><option value="Male">Male</option><option value="Female">Female</option><option value="Other">Other</option></select>:field(key,label,type||'text'))}</div></section>
+   <section><h4 className="mb-3 text-sm font-bold">Applicant identity and placement</h4><div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2"><label className="grid gap-1 text-sm font-semibold">Class and arm<select value={form.class_id} onChange={e=>{const selected=classes.find((item:any)=>item.id===e.target.value);setForm({...form,class_id:e.target.value,class_applied:selected?selected.name+(selected.arm?" "+selected.arm:""):""})}} className="rounded-lg border p-2.5"><option value="">Select class and arm</option>{classes.map((item:any)=><option key={item.id} value={item.id}>{item.name}{item.arm?" "+item.arm:""}</option>)}</select></label>{identityFields.map(([key,label,type])=>key==='gender'?<select key={key} value={form[key]} onChange={e=>setForm({...form,[key]:e.target.value})} aria-label={label} className="rounded-lg border p-2.5"><option value="">Select gender</option><option value="Male">Male</option><option value="Female">Female</option><option value="Other">Other</option></select>:field(key,label,type||'text'))}</div></section>
    <section><h4 className="mb-3 text-sm font-bold">Parent / guardian and emergency contacts</h4><div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">{guardianFields.map(([key,label,type])=>field(key,label,type||'text'))}{['emergency_contact_name','emergency_contact_relationship','emergency_contact_phone'].map(key=>field(key,key==='emergency_contact_name'?'Emergency contact name':key==='emergency_contact_relationship'?'Emergency contact relationship':'Emergency contact phone',key==='emergency_contact_phone'?'tel':'text'))}</div></section>
    <section><h4 className="mb-3 text-sm font-bold">Student address and previous school</h4><div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">{studentProfileFields.map(([key,label])=>field(key,label))}</div></section>
    <section><h4 className="mb-2 text-sm font-bold">Disability, learning support and health information</h4><p className="mb-3 text-xs text-muted">Optional and access-restricted. Do not make these details a condition for considering an application.</p><div className="mb-3 grid gap-3 sm:grid-cols-2"><select value={form.disability_status} onChange={e=>setForm({...form,disability_status:e.target.value})} aria-label="Disability status" className="rounded-lg border p-2.5"><option value="">Disability status (not provided)</option><option value="none_disclosed">No disability disclosed</option><option value="disclosed">Disability disclosed</option><option value="assessment_pending">Assessment pending</option><option value="prefer_not_to_say">Prefer not to say</option></select></div><div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">{supportFields.map(([key,label])=>field(key,label))}</div></section>

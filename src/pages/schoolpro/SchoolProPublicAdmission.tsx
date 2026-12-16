@@ -13,13 +13,14 @@ export function SchoolProPublicAdmission() {
   const school = params.get('school');
   const [form, setForm] = useState<any>({
     first_name: '', last_name: '', gender: '', date_of_birth: '',
-    guardian_name: '', guardian_contact: '', guardian_email: '',
+    guardian_name: '', guardian_contact: '', guardian_email: '', class_id: '',
     class_applied: '', previous_school: '', previous_class: '', previous_school_address: '', last_academic_session: '',
     residential_address: '', city: '', state_of_origin: '', local_government_area: '', nationality: '',
     emergency_contact_name: '', emergency_contact_relationship: '', emergency_contact_phone: '',
     second_guardian_name: '', second_guardian_relationship: '', second_guardian_phone: '', second_guardian_email: '',
     disability_status: '', disability_details: '', disabilities_or_support_needs: '', learning_support_needs: '', accessibility_requirements: '', communication_support_needs: '', mobility_support_needs: '', medical_conditions: '', current_medications: '', dietary_requirements: '', preferred_language: '', languages_spoken: '', other_support_notes: '', blood_group: '', recurrent_illnesses: '', immunization_status: '', emergency_notes: '',
   });
+  const [classes, setClasses] = useState<any[]>([]);
   const [message, setMessage] = useState('');
   const [turnstileToken, setTurnstileToken] = useState('');
   const [widgetReady, setWidgetReady] = useState(false);
@@ -31,6 +32,17 @@ export function SchoolProPublicAdmission() {
   const [uploadingDocument, setUploadingDocument] = useState(false);
   const widgetContainer = useRef<HTMLDivElement | null>(null);
   const widgetId = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!supabase || !school) return;
+    let cancelled = false;
+    void supabase.rpc('list_schoolpro_public_admission_classes', { p_school: school }).then(({ data, error }) => {
+      if (cancelled) return;
+      if (error) setMessage('The school’s class list could not be loaded. Please refresh or contact the school.');
+      else setClasses(data || []);
+    });
+    return () => { cancelled = true; };
+  }, [school]);
 
   useEffect(() => {
     if (!turnstileSiteKey || !widgetContainer.current) return;
@@ -84,7 +96,7 @@ export function SchoolProPublicAdmission() {
     }
     const requiredProfile = ['residential_address','city','state_of_origin','local_government_area','nationality','emergency_contact_name','emergency_contact_relationship','emergency_contact_phone'];
     const missing = requiredProfile.filter((key) => !String(form[key] || '').trim());
-    if (!form.first_name.trim() || !form.last_name.trim() || !form.gender || !form.date_of_birth || !form.guardian_name.trim() || !form.guardian_contact.trim() || !form.class_applied.trim() || missing.length) {
+    if (!form.first_name.trim() || !form.last_name.trim() || !form.gender || !form.date_of_birth || !form.guardian_name.trim() || !form.guardian_contact.trim() || !form.class_id || missing.length) {
       setMessage('Complete all required student, guardian, address and emergency-contact fields before submitting.');
       return;
     }
@@ -110,7 +122,8 @@ export function SchoolProPublicAdmission() {
           guardian_name: form.guardian_name,
           guardian_contact: form.guardian_contact,
           guardian_email: form.guardian_email,
-          class_applied: form.class_applied,
+          class_applied: classes.find((item:any) => item.class_id === form.class_id)?.display_name || '',
+          class_id: form.class_id,
           previous_school: form.previous_school || null,
           profile: {
             residential_address: form.residential_address, city: form.city, state_of_origin: form.state_of_origin,
@@ -182,13 +195,18 @@ export function SchoolProPublicAdmission() {
                 {[
                   ['first_name','First name','text',true,80],['last_name','Surname','text',true,80],
                   ['gender','Gender','select',true],['date_of_birth','Date of birth','date',true],
-                  ['class_applied','Class applying for','text',true,80],['previous_school','Previous school','text',false,160],
+                  ['class_applied','Class applying for','class',true],['previous_school','Previous school','text',false,160],
                   ['previous_class','Previous class','text',false,80],['previous_school_address','Previous school address','textarea',false,300],
                   ['last_academic_session','Last academic session','text',false,80],
                 ].map(([key,label,type,required,maxLength]:any) => (
                   <label key={key} className="grid gap-1 text-sm font-semibold">
                     <span>{label}{required && <span className="text-red-600"> *</span>}</span>
-                    {type === 'select' ? (
+                    {type === 'class' ? (
+                      <select required value={form.class_id} onChange={(event) => setForm({...form,class_id:event.target.value})} className="rounded-xl border p-3">
+                        <option value="">Select class and arm</option>
+                        {classes.map((item:any) => <option key={item.class_id} value={item.class_id}>{item.display_name}</option>)}
+                      </select>
+                    ) : type === 'select' ? (
                       <select required={required} value={form[key]} onChange={(event) => setForm({...form,[key]:event.target.value})} className="rounded-xl border p-3">
                         <option value="">Select gender</option><option value="male">Male</option><option value="female">Female</option><option value="other">Other</option><option value="prefer not to say">Prefer not to say</option>
                       </select>

@@ -13,7 +13,11 @@ alter table public.schoolpro_admissions
   add column if not exists dietary_requirements text,
   add column if not exists preferred_language text,
   add column if not exists languages_spoken text,
-  add column if not exists other_support_notes text;
+  add column if not exists other_support_notes text,
+  add column if not exists blood_group text,
+  add column if not exists recurrent_illnesses text,
+  add column if not exists immunization_status text,
+  add column if not exists emergency_notes text;
 
 alter table public.schoolpro_student_medical_profiles
   add column if not exists disability_status text,
@@ -51,7 +55,8 @@ begin
       disability_details, learning_support_needs, accessibility_requirements,
       communication_support_needs, mobility_support_needs, medical_conditions,
       current_medications, dietary_requirements, preferred_language,
-      languages_spoken, other_support_notes, updated_by
+      languages_spoken, other_support_notes, blood_group, recurrent_illnesses,
+      immunization_status, emergency_notes, updated_by
     ) values (
       new.school_id, new.admitted_student_id,
       coalesce(new.disabilities_or_support_needs, new.disability_details),
@@ -75,6 +80,10 @@ begin
       preferred_language = excluded.preferred_language,
       languages_spoken = excluded.languages_spoken,
       other_support_notes = excluded.other_support_notes,
+      blood_group = excluded.blood_group,
+      recurrent_illnesses = excluded.recurrent_illnesses,
+      immunization_status = excluded.immunization_status,
+      emergency_notes = excluded.emergency_notes,
       updated_by = auth.uid(),
       updated_at = now();
   end if;

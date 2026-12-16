@@ -74,9 +74,12 @@ begin
   );
   v_application_id := (v_result->>'application_id')::uuid;
 
-  update public.schoolpro_admissions
-  set class_id = p_class_id
-  where id = v_application_id and school_id = p_school;
+  update public.schoolpro_admissions a
+  set class_id = p_class_id,
+      class_applied = c.name || case when nullif(btrim(c.arm),'') is null then '' else ' ' || btrim(c.arm) end
+  from public.schoolpro_classes c
+  where a.id = v_application_id and a.school_id = p_school
+    and c.id = p_class_id and c.school_id = p_school and c.archived_at is null;
   if not found then
     raise exception 'The application class assignment could not be saved';
   end if;

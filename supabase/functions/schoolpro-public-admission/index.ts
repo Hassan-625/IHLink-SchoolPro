@@ -91,6 +91,14 @@ Deno.serve(async (req) => {
   const appliedClass = typeof body.class_applied === 'string' ? body.class_applied : '';
   const previous = typeof body.previous_school === 'string' ? body.previous_school : null;
   const profileInput = body.profile && typeof body.profile === 'object' && !Array.isArray(body.profile) ? body.profile as Record<string, unknown> : {};
+  const supportInput = body.support_profile && typeof body.support_profile === 'object' && !Array.isArray(body.support_profile) ? body.support_profile as Record<string, unknown> : {};
+  const supportKeys = ["disability_status","disability_details","disabilities_or_support_needs","learning_support_needs","accessibility_requirements","communication_support_needs","mobility_support_needs","medical_conditions","current_medications","dietary_requirements","preferred_language","languages_spoken","other_support_notes"];
+  const supportProfile = Object.fromEntries(supportKeys.map((key) => [key, typeof supportInput[key] === 'string' ? (supportInput[key] as string).trim() || null : null]));
+  if (Object.keys(supportInput).some((key) => !supportKeys.includes(key)) ||
+      Object.values(supportProfile).some((value) => typeof value === 'string' && value.length > 2000) ||
+      (supportProfile.disability_status && !['none_disclosed','disclosed','assessment_pending','prefer_not_to_say'].includes(String(supportProfile.disability_status)))) {
+    return reply({ error: 'Disability and support information contains an invalid value or exceeds the allowed length.' }, 400, origin);
+  }
   const profileKeys = ['residential_address','city','state_of_origin','local_government_area','nationality','emergency_contact_name','emergency_contact_relationship','emergency_contact_phone','second_guardian_name','second_guardian_relationship','second_guardian_phone','second_guardian_email','previous_class','previous_school_address','last_academic_session'];
   const profile = Object.fromEntries(profileKeys.map((key) => [key, typeof profileInput[key] === 'string' ? (profileInput[key] as string) : null]));
 
@@ -131,6 +139,16 @@ Deno.serve(async (req) => {
       }
       console.error('Public admissions RPC failed.');
       return reply({ error: 'The application could not be submitted. Please try again.' }, 500, origin);
+    }
+    if (data?.application_id && Object.values(supportProfile).some(Boolean)) {
+      const { error: supportError } = await admin.from('schoolpro_admissions')
+        .update(supportProfile)
+        .eq('id', data.application_id)
+        .eq('school_id', school);
+      if (supportError) {
+        console.error('Public admission support profile could not be saved.');
+        return reply({ error: 'Your application was received, but the support information could not be saved. Please contact the school with your application reference.' }, 500, origin);
+      }
     }
     return reply({ application_number: data?.application_number, public_token: data?.public_token }, 200, origin);
   } catch {

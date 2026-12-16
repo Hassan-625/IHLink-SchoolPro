@@ -20,6 +20,10 @@ alter table public.schoolpro_admissions
   add column if not exists emergency_notes text;
 
 alter table public.schoolpro_student_medical_profiles
+  add column if not exists disabilities_or_support_needs text,
+  add column if not exists blood_group text,
+  add column if not exists recurrent_illnesses text,
+  add column if not exists emergency_notes text,
   add column if not exists disability_status text,
   add column if not exists disability_details text,
   add column if not exists learning_support_needs text,
@@ -65,7 +69,8 @@ begin
       new.accessibility_requirements, new.communication_support_needs,
       new.mobility_support_needs, new.medical_conditions, new.current_medications,
       new.dietary_requirements, new.preferred_language, new.languages_spoken,
-      new.other_support_notes, auth.uid()
+      new.other_support_notes, new.blood_group,
+      new.recurrent_illnesses, new.immunization_status, new.emergency_notes, auth.uid()
     )
     on conflict (school_id, student_id) do update set
       disabilities_or_support_needs = excluded.disabilities_or_support_needs,

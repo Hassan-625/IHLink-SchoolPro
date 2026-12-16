@@ -92,7 +92,7 @@ Deno.serve(async (req) => {
   const previous = typeof body.previous_school === 'string' ? body.previous_school : null;
   const profileInput = body.profile && typeof body.profile === 'object' && !Array.isArray(body.profile) ? body.profile as Record<string, unknown> : {};
   const supportInput = body.support_profile && typeof body.support_profile === 'object' && !Array.isArray(body.support_profile) ? body.support_profile as Record<string, unknown> : {};
-  const supportKeys = ["disability_status","disability_details","disabilities_or_support_needs","learning_support_needs","accessibility_requirements","communication_support_needs","mobility_support_needs","medical_conditions","current_medications","dietary_requirements","preferred_language","languages_spoken","other_support_notes"];
+  const supportKeys = ["disability_status","disability_details","disabilities_or_support_needs","learning_support_needs","accessibility_requirements","communication_support_needs","mobility_support_needs","medical_conditions","current_medications","dietary_requirements","preferred_language","languages_spoken","other_support_notes","blood_group","recurrent_illnesses","immunization_status","emergency_notes"];
   const supportProfile = Object.fromEntries(supportKeys.map((key) => [key, typeof supportInput[key] === 'string' ? (supportInput[key] as string).trim() || null : null]));
   if (Object.keys(supportInput).some((key) => !supportKeys.includes(key)) ||
       Object.values(supportProfile).some((value) => typeof value === 'string' && value.length > 2000) ||

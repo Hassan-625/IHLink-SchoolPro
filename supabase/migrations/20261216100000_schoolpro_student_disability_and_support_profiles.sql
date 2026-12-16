@@ -31,7 +31,8 @@ alter table public.schoolpro_student_medical_profiles
   add column if not exists dietary_requirements text,
   add column if not exists preferred_language text,
   add column if not exists languages_spoken text,
-  add column if not exists other_support_notes text;
+  add column if not exists other_support_notes text,
+  add column if not exists immunization_status text;
 
 comment on table public.schoolpro_student_medical_profiles is
   'Restricted student health, disability, accessibility and learning-support profile. Access follows the existing clinic-staff RLS policy.';

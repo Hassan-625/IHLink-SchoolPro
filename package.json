@@ -70,7 +70,8 @@
     "test:schoolpro-sickness-admin-notifications": "node scripts/test-schoolpro-sickness-admin-notifications.mjs",
     "test:schoolpro-exam-fee-class-arms": "node scripts/test-schoolpro-exam-fee-class-arms.mjs",
     "test:schoolpro-remedial-all-sections": "node scripts/test-schoolpro-remedial-all-sections.mjs",
-    "test:schoolpro-staff-weekly-work-schedule": "node scripts/test-schoolpro-staff-weekly-work-schedule.mjs"
+    "test:schoolpro-staff-weekly-work-schedule": "node scripts/test-schoolpro-staff-weekly-work-schedule.mjs",
+    "test:schoolpro-advanced-report-filter-reset": "node scripts/test-schoolpro-advanced-report-filter-reset.mjs"
   },
   "dependencies": {
     "@capacitor/app": "8.1.2",

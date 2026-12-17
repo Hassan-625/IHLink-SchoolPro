@@ -9,7 +9,7 @@ import {useAuth} from '@/context/AuthContext';
 import {supabase} from '@/lib/supabase';
 import {customerMessage} from '@/lib/customerMessage';
 import {schoolSections} from './schoolShared';
-type Staff={id:string;user_id:string;role:string;position_title:string|null;name?:string};
+type Staff={id:string;user_id:string;role:string;position_title:string|null;profile?:{first_name:string|null;last_name:string|null;email:string|null}|null};
 type Entry={id:string;session:string;week_start:string;week_end:string;staff_member_id:string;work_date:string;day_of_week:number;start_time:string;end_time:string;task_title:string;task_details:string;department:string;work_location:string;status:'scheduled'|'completed'|'cancelled';created_by:string};
 const input='mt-1 w-full min-w-0 rounded-xl border bg-white p-3 text-sm';
 const dayNames=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
@@ -18,7 +18,7 @@ const weekBounds=(date:string)=>{const d=new Date(date+'T12:00:00');const day=d.
 const roleKey=(v:string)=>v.trim().toLowerCase().replaceAll(' ','_');
 export function SchoolProStaffWeeklySchedule(){
  const {session}=useSchoolSession();const ctx=useSchoolProContext();const {user}=useAuth();
- const role=roleKey(ctx.role);const canManage=['proprietor','administrator','super_administrator','super_admin','head_teacher','vice_principal','hr_officer'].includes(role);
+ const role=roleKey(ctx.role);const canManage=['proprietor','administrator','hr_officer'].includes(role);
  const [staff,setStaff]=useState<Staff[]>([]);const [rows,setRows]=useState<Entry[]>([]);
  const [week,setWeek]=useState(weekBounds(new Date().toISOString().slice(0,10)).start);
  const [staffId,setStaffId]=useState('');const [workDate,setWorkDate]=useState('');const [startTime,setStartTime]=useState('08:00');const [endTime,setEndTime]=useState('16:00');
@@ -30,11 +30,11 @@ export function SchoolProStaffWeeklySchedule(){
   setLoading(false);if(r.error){setError(customerMessage(r.error.message));setRows([]);}else setRows((r.data||[]) as Entry[]);
  },[ctx.schoolId,session,user,bounds.start]);
  useEffect(()=>{let active=true;if(!supabase||!ctx.schoolId){setLoading(false);return()=>{active=false};}
-  void (async()=>{const r=await supabase.from('schoolpro_members').select('id,user_id,role,position_title').eq('school_id',ctx.schoolId).eq('status','active').order('role');if(!active)return;if(r.error){setError(customerMessage(r.error.message));return;}const members=(r.data||[]) as Staff[];const ids=[...new Set(members.map(x=>x.user_id))];const profiles=ids.length?await supabase.from('profiles').select('id,first_name,middle_name,last_name').in('id',ids):{data:[],error:null};if(!active)return;if(profiles.error)setError(customerMessage(profiles.error.message));const names=new Map((profiles.data||[]).map(x=>[x.id,[x.first_name,x.middle_name,x.last_name].filter(Boolean).join(' ')]));setStaff(members.map(x=>({...x,name:names.get(x.user_id)||undefined})));})();
+  void supabase.from('schoolpro_members').select('id,user_id,role,position_title,profile:profiles!schoolpro_members_user_id_fkey(first_name,last_name,email)').eq('school_id',ctx.schoolId).eq('status','active').order('role').then(r=>{if(!active)return;if(r.error)setError(customerMessage(r.error.message));setStaff((r.data||[]) as Staff[]);});
   return()=>{active=false};
  },[ctx.schoolId]);
  useEffect(()=>{void reload();},[reload]);
- const staffLabel=(id:string)=>{const m=staff.find(x=>x.id===id);return m?[m.name,m.position_title||m.role.replaceAll('_',' ')].filter(Boolean).join(' · '):'Staff member';};
+ const staffLabel=(id:string)=>{const m=staff.find(x=>x.id===id);return m?[[m.profile?.first_name,m.profile?.last_name].filter(Boolean).join(' '),m.position_title||m.role.replaceAll('_',' '),m.profile?.email].filter(Boolean).join(' · '):'Staff member';};
  const visible=rows;
  function reset(){setEditing('');setStaffId('');setWorkDate('');setStartTime('08:00');setEndTime('16:00');setTitle('');setDetails('');setDepartment('');setLocation('');}
  async function save(){if(!supabase||!ctx.schoolId||!session||busy)return;if(!staffId||!workDate||!title.trim()||!bounds.start||workDate<bounds.start||workDate>bounds.end||endTime<=startTime){setError('Choose a staff member and a date within this week, enter a task, and ensure the end time is later than the start time.');return;}

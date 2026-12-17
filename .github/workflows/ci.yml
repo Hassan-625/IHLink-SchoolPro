@@ -25,6 +25,8 @@ jobs:
       - run: npm run test:schoolpro-staff-weekly-work-schedule
       - run: npm run test:schoolpro-first-aid
       - run: npm run test:schoolpro-module-role-access
+      - run: npm run test:schoolpro-sickness-report-audit
+      - run: npm run test:schoolpro-sickness-admin-notifications
       - run: npm run test:schoolpro-student-register
       - run: npm run test:schoolpro-initial-login-expiry
       - run: node scripts/test-schoolpro-class-teacher-allocation-visibility.mjs

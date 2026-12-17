@@ -9,7 +9,7 @@ import {useAuth} from '@/context/AuthContext';
 import {supabase} from '@/lib/supabase';
 import {customerMessage} from '@/lib/customerMessage';
 import {schoolSections} from './schoolShared';
-type Staff={id:string;user_id:string;role:string;position_title:string|null;profile?:{first_name:string|null;last_name:string|null;email:string|null}|null};
+type Staff={id:string;user_id:string;role:string;position_title:string|null;profile?:{first_name:string|null;last_name:string|null;email:string|null}[]|null};
 type Entry={id:string;session:string;week_start:string;week_end:string;staff_member_id:string;work_date:string;day_of_week:number;start_time:string;end_time:string;task_title:string;task_details:string;department:string;work_location:string;status:'scheduled'|'completed'|'cancelled';created_by:string};
 const input='mt-1 w-full min-w-0 rounded-xl border bg-white p-3 text-sm';
 const dayNames=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
@@ -34,7 +34,7 @@ export function SchoolProStaffWeeklySchedule(){
   return()=>{active=false};
  },[ctx.schoolId]);
  useEffect(()=>{void reload();},[reload]);
- const staffLabel=(id:string)=>{const m=staff.find(x=>x.id===id);return m?[[m.profile?.first_name,m.profile?.last_name].filter(Boolean).join(' '),m.position_title||m.role.replaceAll('_',' '),m.profile?.email].filter(Boolean).join(' · '):'Staff member';};
+ const staffLabel=(id:string)=>{const m=staff.find(x=>x.id===id);return m?[[m.profile?.[0]?.first_name,m.profile?.[0]?.last_name].filter(Boolean).join(' '),m.position_title||m.role.replaceAll('_',' '),m.profile?.[0]?.email].filter(Boolean).join(' · '):'Staff member';};
  const visible=rows;
  function reset(){setEditing('');setStaffId('');setWorkDate('');setStartTime('08:00');setEndTime('16:00');setTitle('');setDetails('');setDepartment('');setLocation('');}
  async function save(){if(!supabase||!ctx.schoolId||!session||busy)return;if(!staffId||!workDate||!title.trim()||!bounds.start||workDate<bounds.start||workDate>bounds.end||endTime<=startTime){setError('Choose a staff member and a date within this week, enter a task, and ensure the end time is later than the start time.');return;}

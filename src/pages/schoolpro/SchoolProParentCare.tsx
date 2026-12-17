@@ -35,7 +35,7 @@ export function SchoolProParentCare({view='concerns'}:{view?:'concerns'|'health'
     if(!ids.length){setChildren([]);setConcerns([]);setUpdates([]);setHealth([]);setLoading(false);return;}
     const [s,c,h]=await Promise.all([
      supabase.from('schoolpro_students').select('id,first_name,middle_name,last_name,class_name').eq('school_id',ctx.schoolId).in('id',ids).order('first_name'),
-     supabase.from('schoolpro_parent_concerns').select('id,student_id,reference_code,category,subject,description,status,staff_summary,created_at,updated_at').eq('school_id',ctx.schoolId).eq('parent_user_id',user.id).order('created_at',{ascending:false}),
+     supabase.from('schoolpro_parent_concerns').select('id,student_id,reference_code,category,subject,description,status,staff_summary,created_at,updated_at').eq('school_id',ctx.schoolId).eq('parent_user_id',user.id).in('student_id',ids).order('created_at',{ascending:false}),
      supabase.from('schoolpro_family_health_updates').select('id,student_id,title,parent_safe_summary,action_required,follow_up_at,published_at').eq('school_id',ctx.schoolId).in('student_id',ids).eq('published',true).order('published_at',{ascending:false})
     ]);
     const err=s.error||c.error||h.error;if(err)setMessage(customerMessage(err.message));

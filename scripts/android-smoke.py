@@ -19,6 +19,8 @@ def find(label,clickable=False):
  while time.monotonic()<deadline:
   root=screen()
   for node in ([] if root is None else root.iter('node')):
+   bounds=re.findall(r'\d+',node.attrib.get('bounds',''))
+   if len(bounds)!=4 or int(bounds[2])<=int(bounds[0]) or int(bounds[3])<=int(bounds[1]):continue
    if label in (node.attrib.get('text','')+' '+node.attrib.get('content-desc','')) and (not clickable or node.attrib.get('clickable')=='true'):return node
   time.sleep(1)
  (out/'failure.png').write_bytes(subprocess.check_output(['adb','exec-out','screencap','-p'],timeout=25))

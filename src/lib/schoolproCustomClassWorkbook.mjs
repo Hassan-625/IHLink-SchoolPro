@@ -27,7 +27,7 @@ function requiredText(value, label) {
 export async function buildSchoolProCustomClassResultWorkbook(options) {
   const {
     templateBuffer, templateConfig, roster, subjects, subjectRowMappings,
-    results, assessmentSchemes, gradeScale, schoolName, schoolDetails, fieldValuesByStudent, className, term, session,
+    results, assessmentSchemes, gradeScale, schoolName, schoolDetails, fieldValuesByStudent, subjectResultValuesByStudent, className, term, session,
   } = options || {};
   if (!templateBuffer) throw new Error("The saved custom workbook file is unavailable.");
   const config = templateConfig || {};
@@ -158,8 +158,13 @@ export async function buildSchoolProCustomClassResultWorkbook(options) {
     }
   }
 
+  const subjectResultValueMap = new Map();
+  for (const [studentId, values] of Object.entries(subjectResultValuesByStudent || {})) {
+    for (const value of Array.isArray(values) ? values : []) subjectResultValueMap.set(String(studentId) + "|" + String(value.subject_id), value);
+  }
+  const classResultRows = validatedResults.map(row => ({ ...row, ...(subjectResultValueMap.get(String(row.student_id) + "|" + String(row.subject_id)) || {}) }));
   const plan = populateRosterSubjectRows({
-    worksheet, roster, subjects, subjectRowMappings, results: validatedResults,
+    worksheet, roster, subjects, subjectRowMappings, results: classResultRows,
     columns: config.columns || {},
     componentColumns,
     assessmentComponentsBySubject,

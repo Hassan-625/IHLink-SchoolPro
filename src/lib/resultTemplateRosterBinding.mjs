@@ -129,6 +129,7 @@ export function populateRosterSubjectRows({
     class_name: student.class_name ?? "",
     term: studentContext.term ?? student.term ?? "",
     session: studentContext.session ?? student.session ?? "",
+    ...(studentContext.fieldValuesByStudent?.[String(student.id)] || {}),
   });
   for (const studentPlan of plan.students) {
     const student = roster[studentPlan.index];

@@ -74,10 +74,8 @@ export function SchoolProSicknessReports({staff=false}:{staff?:boolean}){
  }
  async function review(){
   if(!supabase||!user||!current||busy)return;setBusy(true);
-  const now=new Date().toISOString();
-  const {data,error}=await supabase.from('schoolpro_parent_sickness_reports').update({status:nextStatus,school_response:response.trim()||null,reviewed_by:user.id,reviewed_at:now,updated_at:now}).eq('id',current.id).eq('school_id',ctx.schoolId).select('id,status').maybeSingle();
-  if(!error&&data)await supabase.from('schoolpro_sickness_report_audit').insert({school_id:ctx.schoolId,sickness_report_id:current.id,actor_user_id:user.id,action:'reviewed',previous_status:current.status,new_status:nextStatus,details:{response_updated:Boolean(response.trim())}});
-  setBusy(false);if(error){setMessage(customerMessage(error.message));return;}if(!data){setMessage('The report was not updated. Check your clinic access.');return;}setMessage('Sickness report reviewed and the parent-visible response saved.');await load();
+  const {data,error}=await supabase.rpc('schoolpro_review_parent_sickness_report',{p_report:current.id,p_status:nextStatus,p_response:response.trim()||null});
+  setBusy(false);if(error){setMessage(customerMessage(error.message));return;}if(!data){setMessage('The report was not updated. Check your clinic access.');return;}setMessage('Sickness report reviewed, parent response saved and audit history recorded.');await load();
  }
  async function saveProfile(){
   if(!supabase||!user||!childId||busy)return;setBusy(true);

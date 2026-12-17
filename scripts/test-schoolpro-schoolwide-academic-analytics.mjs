@@ -40,4 +40,5 @@ assert.match(app,/permission="reports"><SchoolProAcademicAnalytics/);
 assert.match(shared,/Academic Analytics/);
 assert.match(permissions,/'academic-analytics':'reports'/);
 
+assert.match(migration,/result\\.total_score is not null/i);
 console.log('PASS: school-wide analytics are selected-school/session/term scoped, use published+locked results and the active grade scale, expose aggregate-only metrics, and are protected by reports permissions.');

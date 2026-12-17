@@ -20,9 +20,9 @@ begin
  if actor is null then raise exception 'Authentication required'; end if;
  if p_exam_type not in ('common_entrance','jssce','waec','neco','gce','nabteb') then raise exception 'Unsupported examination type'; end if;
  if coalesce(trim(p_session),'')='' or coalesce(trim(p_candidate_class),'')='' then raise exception 'Session and candidate class are required'; end if;
- if p_exam_type='common_entrance' and p_candidate_class !~* '^primary\\y' then raise exception 'Common Entrance candidates must be in a Primary class'; end if;
- if p_exam_type='jssce' and p_candidate_class !~* '^jss\\s*3\\y' then raise exception 'JSSCE candidates must be in JSS 3'; end if;
- if p_exam_type in ('waec','neco','gce','nabteb') and p_candidate_class !~* '^sss\\s*3\\y' then raise exception 'Senior external examination candidates must be in SSS 3'; end if;
+ if p_exam_type='common_entrance' and p_candidate_class !~* '^primary\y' then raise exception 'Common Entrance candidates must be in a Primary class'; end if;
+ if p_exam_type='jssce' and p_candidate_class !~* '^jss\s*3\y' then raise exception 'JSSCE candidates must be in JSS 3'; end if;
+ if p_exam_type in ('waec','neco','gce','nabteb') and p_candidate_class !~* '^sss\s*3\y' then raise exception 'Senior external examination candidates must be in SSS 3'; end if;
  if p_amount is null or p_amount<=0 or p_amount<>round(p_amount,2) then raise exception 'Enter a valid examination charge'; end if;
  if coalesce(array_length(p_student_ids,1),0)=0 then raise exception 'Select at least one candidate'; end if;
  if not private.schoolpro_operationally_active(p_school)

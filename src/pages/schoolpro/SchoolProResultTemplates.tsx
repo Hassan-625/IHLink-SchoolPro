@@ -31,7 +31,7 @@ import { useSchoolProContext } from "@/hooks/useSchoolProContext";
 import { schoolSections } from "./schoolShared";
 
 type School={id:string;name:string};
-type Student={id:string;first_name:string;middle_name?:string|null;last_name:string;admission_number:string;class_id?:string|null;class_name:string;photo_storage_path?:string|null;gender?:string|null;date_of_birth?:string|null;class_level?:string|null};
+type Student={id:string;first_name:string;middle_name?:string|null;last_name:string;admission_number:string;class_id?:string|null;class_name:string;arm?:string|null;photo_storage_path?:string|null;gender?:string|null;date_of_birth?:string|null;class_level?:string|null};
 type Component={key:string;label:string;maxScore:number};
 type Scheme={id:string;name:string;components:Component[]};
 type CustomField={id:string;label:string;cell:string;source:string;value:string;valueType?:'text'|'number'|'date'|'boolean';enabled?:boolean};

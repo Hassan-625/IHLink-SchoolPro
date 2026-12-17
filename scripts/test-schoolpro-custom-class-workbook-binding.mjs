@@ -13,6 +13,7 @@ assert.match(resultPage, /buildSchoolProCustomClassResultWorkbook/);
 assert.match(resultPage, /assignedTemplateConfig\.student_block/);
 assert.match(resultPage, /must define a repeated student block before class-wide generation/);
 assert.match(resultPage, /Open full class PDF \(one report per page\)/, "Administrators must be able to open the paginated class PDF directly from result generation.");
+assert.match(resultPage, /Open all classes and arms PDF/, "Administrators must be able to print every authorised class and arm in one paginated PDF.");
 assert.doesNotMatch(resultPage, /buildSchoolProConsolidatedClassResultWorkbook/, "Production class batches must not fall back to the inbuilt sample workbook.");
 assert.match(resultPage, /schoolpro_grade_scale.*is_active.*order\("position"\)/s, "Custom class workbook generation must load active school grading bands.");
 assert.match(resultPage, /gradeScale:gradeRows\.data\|\|\[\]/, "Custom class workbook generation must pass active school grading bands.");

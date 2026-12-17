@@ -61,6 +61,7 @@
     "test:schoolpro-parent-academic-scope": "node scripts/test-schoolpro-parent-academic-scope.mjs",
     "test:schoolpro-parent-dashboard-scope": "node scripts/test-schoolpro-parent-dashboard-scope.mjs",
     "test:schoolpro-parent-absence-error-recovery": "node scripts/test-schoolpro-parent-absence-error-recovery.mjs",
+    "test:schoolpro-parent-meeting-error-recovery": "node scripts/test-schoolpro-parent-meeting-error-recovery.mjs",
     "test:schoolpro-module-role-access": "node scripts/test-schoolpro-module-role-access.mjs"
   },
   "dependencies": {

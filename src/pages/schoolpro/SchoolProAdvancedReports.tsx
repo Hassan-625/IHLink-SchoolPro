@@ -12,7 +12,7 @@ import {customerMessage} from '@/lib/customerMessage';
 import {saveSchoolFile,schoolFileName,XLSX_MIME} from '@/lib/schoolDownloads';
 
 type SchoolClass={id:string;name:string;arm:string|null;level:string|null;archived_at:string|null};
-type ReportStudent={student_id:string;admission_number:string;student_name:string;total:number;average:number;subjects:number;class_position:number;scores?:Record<string,number|null>};
+type ReportStudent={student_id:string;admission_number:string;student_name:string;total:number;average:number;subjects:number;class_position:number|null;published_total:number;published_average:number;published_subjects:number;published_position:number|null;published_scores?:Record<string,number|null>};
 type ReportSubject={id:string;name:string};
 type ReportData={rows:ReportStudent[];subjects:ReportSubject[]};
 
@@ -53,16 +53,16 @@ export function SchoolProAdvancedReports(){
   setLoadedAt(new Date().toLocaleString());
  },[ctx.schoolId,classId,term,session,busy]);
 
- const assessed=useMemo(()=>report?.rows.filter(r=>Number(r.subjects)>0)||[],[report]);
- const average=useMemo(()=>{const subjectCount=assessed.reduce((sum,r)=>sum+Number(r.subjects||0),0);return subjectCount?assessed.reduce((sum,r)=>sum+Number(r.total||0),0)/subjectCount:0},[assessed]);
- const highest=useMemo(()=>assessed.length?Math.max(...assessed.map(r=>Number(r.average||0))):0,[assessed]);
- const lowest=useMemo(()=>assessed.length?Math.min(...assessed.map(r=>Number(r.average||0))):0,[assessed]);
+ const assessed=useMemo(()=>report?.rows.filter(r=>Number(r.published_subjects)>0)||[],[report]);
+ const average=useMemo(()=>assessed.length?assessed.reduce((sum,r)=>sum+Number(r.published_average||0),0)/assessed.length:0,[assessed]);
+ const highest=useMemo(()=>assessed.length?Math.max(...assessed.map(r=>Number(r.published_average||0))):0,[assessed]);
+ const lowest=useMemo(()=>assessed.length?Math.min(...assessed.map(r=>Number(r.published_average||0))):0,[assessed]);
  const subjectStats=useMemo(()=> (report?.subjects||[]).map(subject=>{
-  const values=(report?.rows||[]).map(row=>row.scores?.[subject.id]).filter(v=>v!==null&&v!==undefined&&Number.isFinite(Number(v))).map(Number);
+  const values=(report?.rows||[]).map(row=>row.published_scores?.[subject.id]).filter(v=>v!==null&&v!==undefined&&Number.isFinite(Number(v))).map(Number);
   return {id:subject.id,name:subject.name,count:values.length,average:values.length?values.reduce((a,b)=>a+b,0)/values.length:0,highest:values.length?Math.max(...values):0,lowest:values.length?Math.min(...values):0};
  }).sort((a,b)=>b.average-a.average),[report]);
- const scoreBands=useMemo(()=>bands.map(band=>({...band,count:assessed.filter(r=>Number(r.average)>=band.min&&Number(r.average)<=band.max).length})),[assessed]);
- const visibleRows=useMemo(()=>[...(report?.rows||[])].filter(row=>!query||[row.student_name,row.admission_number].join(' ').toLowerCase().includes(query.toLowerCase())).sort((a,b)=>Number(a.class_position)-Number(b.class_position)),[report,query]);
+ const scoreBands=useMemo(()=>bands.map(band=>({...band,count:assessed.filter(r=>Number(r.published_average)>=band.min&&Number(r.published_average)<=band.max).length})),[assessed]);
+ const visibleRows=useMemo(()=>[...(report?.rows||[])].filter(row=>!query||[row.student_name,row.admission_number].join(' ').toLowerCase().includes(query.toLowerCase())).sort((a,b)=>Number(a.published_position??Number.MAX_SAFE_INTEGER)-Number(b.published_position??Number.MAX_SAFE_INTEGER)||a.student_name.localeCompare(b.student_name)),[report,query]);
  const selectedClass=classes.find(c=>c.id===classId);
  const reportLabel=[ctx.schoolName,selectedClass?.name,selectedClass?.arm,term,session,'Advanced Report'].filter(Boolean);
 
@@ -79,7 +79,7 @@ export function SchoolProAdvancedReports(){
    summary.columns.forEach((column:any,index:number)=>column.width=index===0?30:20);
    const results=book.addWorksheet('Student Results');
    results.addRow(['Position','Admission number','Student',...report.subjects.map(s=>s.name),'Total','Average','Subjects assessed']);
-   for(const row of report.rows)results.addRow([row.class_position||'',row.admission_number,row.student_name,...report.subjects.map(s=>row.scores?.[s.id]??''),row.total,row.average,row.subjects]);
+   for(const row of report.rows)results.addRow([row.published_position??'',row.admission_number,row.student_name,...report.subjects.map(s=>row.published_scores?.[s.id]??''),row.published_subjects?row.published_total:'',row.published_subjects?row.published_average:'',row.published_subjects||'']);
    results.getRow(1).font={bold:true};results.views=[{state:'frozen',ySplit:1,xSplit:3}];
    results.columns.forEach((column:any,index:number)=>{column.width=index===2?30:18});
    const saved=await saveSchoolFile(new Blob([await book.xlsx.writeBuffer()],{type:XLSX_MIME}),schoolFileName(reportLabel,'xlsx'));
@@ -99,7 +99,7 @@ export function SchoolProAdvancedReports(){
   </Card>
 
   {report&&<div className="space-y-5">
-   <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-bold">{[selectedClass?.name,selectedClass?.arm].filter(Boolean).join(' ')} · {term} · {session}</h2><p className="text-xs text-muted">Generated {loadedAt}. Results reflect the selected class and academic period.</p></div><Button variant="secondary" onClick={()=>void download()}>Download Excel report</Button></div>
+   <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-bold">{[selectedClass?.name,selectedClass?.arm].filter(Boolean).join(' ')} · {term} · {session}</h2><p className="text-xs text-muted">Generated {loadedAt}. Only published, locked results are included. Draft and approved marks are excluded.</p></div><Button variant="secondary" onClick={()=>void download()}>Download Excel report</Button></div>
    <div className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-4">
     <Card><p className="text-xs text-muted">Students assessed</p><p className="mt-1 text-2xl font-bold tabular-nums">{assessed.length}</p></Card>
     <Card><p className="text-xs text-muted">Class average</p><p className="mt-1 text-2xl font-bold tabular-nums">{average.toFixed(1)}%</p></Card>
@@ -111,8 +111,8 @@ export function SchoolProAdvancedReports(){
     <Card><h3 className="font-bold">Average-score distribution</h3><p className="mt-1 text-xs text-muted">Student counts by score band; these are descriptive bands, not grade boundaries.</p><div className="mt-4 space-y-3">{scoreBands.map(band=><div key={band.label} className="grid grid-cols-[64px_1fr_36px] items-center gap-3 text-sm"><span>{band.label}%</span><div className="h-3 overflow-hidden rounded-full bg-gray-100"><div className="h-full rounded-full bg-indigo-500" style={{width:assessed.length?band.count/assessed.length*100+'%':'0%'}}/></div><span className="text-right tabular-nums">{band.count}</span></div>)}</div></Card>
    </div>
    <Card padding="none" className="min-w-0 overflow-hidden">
-    <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4"><div><h3 className="font-bold">Student performance register</h3><p className="text-xs text-muted">Search, review and export the full class report above.</p></div><input aria-label="Search report students" type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search student or admission number" className="min-w-0 max-w-full rounded-lg border p-2 text-sm"/></div>
-    <div className="max-h-[65vh] w-full min-w-0 overflow-auto" role="region" aria-label="Advanced report student table; scroll horizontally and vertically to view all columns" tabIndex={0}><table className="w-full min-w-[900px] text-left text-sm"><thead className="sticky top-0 z-10 bg-gray-50"><tr>{['Position','Admission number','Student',...report.subjects.map(s=>s.name),'Total','Average','Subjects'].map(label=><th key={label} className="whitespace-nowrap p-3 text-xs uppercase text-muted">{label}</th>)}</tr></thead><tbody>{visibleRows.map(row=><tr key={row.student_id} className="border-t"><td className="p-3">{row.class_position||'—'}</td><td className="p-3 whitespace-nowrap">{row.admission_number}</td><td className="p-3 whitespace-nowrap font-medium">{row.student_name}</td>{report.subjects.map(subject=><td key={subject.id} className="p-3 tabular-nums">{row.scores?.[subject.id]??'—'}</td>)}<td className="p-3 tabular-nums">{Number(row.total||0).toFixed(1)}</td><td className="p-3 tabular-nums">{Number(row.average||0).toFixed(1)}%</td><td className="p-3 tabular-nums">{row.subjects}</td></tr>)}</tbody></table>{!visibleRows.length&&<p className="p-8 text-center text-sm text-muted">No students match this search.</p>}</div>
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4"><div><h3 className="font-bold">Student performance register</h3><p className="text-xs text-muted">Published, locked marks only. Draft and approved marks are excluded.</p></div><input aria-label="Search report students" type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search student or admission number" className="min-w-0 max-w-full rounded-lg border p-2 text-sm"/></div>
+    <div className="max-h-[65vh] w-full min-w-0 overflow-auto" role="region" aria-label="Advanced report student table; scroll horizontally and vertically to view all columns" tabIndex={0}><table className="w-full min-w-[900px] text-left text-sm"><thead className="sticky top-0 z-10 bg-gray-50"><tr>{['Position','Admission number','Student',...report.subjects.map(s=>s.name),'Total','Average','Subjects'].map(label=><th key={label} className="whitespace-nowrap p-3 text-xs uppercase text-muted">{label}</th>)}</tr></thead><tbody>{visibleRows.map(row=><tr key={row.student_id} className="border-t"><td className="p-3">{row.published_position??'—'}</td><td className="p-3 whitespace-nowrap">{row.admission_number}</td><td className="p-3 whitespace-nowrap font-medium">{row.student_name}</td>{report.subjects.map(subject=><td key={subject.id} className="p-3 tabular-nums">{row.published_scores?.[subject.id]??'—'}</td>)}<td className="p-3 tabular-nums">{row.published_subjects?Number(row.published_total||0).toFixed(1):'—'}</td><td className="p-3 tabular-nums">{row.published_subjects?Number(row.published_average||0).toFixed(1)+'%':'—'}</td><td className="p-3 tabular-nums">{row.published_subjects||'—'}</td></tr>)}</tbody></table>{!visibleRows.length&&<p className="p-8 text-center text-sm text-muted">No students match this search.</p>}</div>
    </Card>
   </div>}
  </ModulePage>;

@@ -7,6 +7,7 @@ const reportCard = readFileSync(new URL("../src/pages/schoolpro/SchoolProReportC
 assert.match(printPage, /students\.map\(s\s*=>\s*<div key=\{s\.id\} className="class-result-report-page">/);
 assert.match(printPage, /students\.some\(s\s*=>\s*ready\[s\.id\]!==true\)/, "Full-class PDF printing must wait until every included report is ready.");
 assert.match(printPage, /\.in\('class_id',ids\)/, "The PDF roster must load every active/graduated student in the authorised classes, not only students already present in the broadsheet.");
+assert.match(printPage, /classLabels\\.get\\(original\\.class_id\\)/, "Every printed student must retain the correct class and arm label.");
 assert.match(printPage, /missingResults/);
 assert.match(printPage, /Complete class output is blocked/, "The PDF and Excel exports must be blocked when any student is missing a published report or held from access.");
 assert.match(printPage, /Print \/ Save PDF/);

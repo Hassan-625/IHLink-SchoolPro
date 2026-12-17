@@ -33,10 +33,13 @@ const historical=resolve(students,[
 assert.equal(historical.length,2);
 assert.equal(historical[0].class_id,'class-old');
 assert.equal(historical[0].class_name,'Primary 1 A');
+assert.equal(historical[0].arm,'A');
+assert.equal(historical[0].section,'Primary');
 assert.equal(historical[0].current_class_id,'class-new');
 assert.equal(historical[0].session_status,'completed');
 
 assert.equal(historical[1].session_status,'graduated');
+assert.equal(historical[1].arm,'B');
 const classes=[
  {id:'class-new',name:'Primary 2',arm:'A',level:'primary'},
  {id:'class-old',name:'Primary 1',arm:'A',level:'primary'},

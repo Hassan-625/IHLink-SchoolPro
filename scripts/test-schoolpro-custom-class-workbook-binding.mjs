@@ -24,6 +24,7 @@ assert.match(resultPage, /e\.target\.checked\?\(config\.field_cells\[key\]\|\|"A
 assert.match(resultPage, /schoolpro_site_settings.*school_id/s, "Result generation must load the school contact and website details.");
 assert.match(resultPage, /schoolDetails:first\.schoolDetails/, "The consolidated custom workbook must receive the same school identity data as individual results.");
 assert.match(resultPage, /fieldValuesByStudent:Object\.fromEntries\(queued\.map/, "The consolidated workbook must receive each student’s validated result-summary fields.");
+assert.match(resultPage, /subjectResultValuesByStudent:Object\.fromEntries\(queued\.map/, "The consolidated workbook must receive validated per-subject averages, positions, class averages and remarks.");
 assert.match(resultPage, /student_block:\{startRow:String\(t\.student_block\?\.startRow/);
 assert.match(resultPage, /Repeated student row stride must fit the configured block height/);
 
@@ -54,13 +55,13 @@ const subjects = [
 const results = [];
 for (const student of roster) {
   results.push(
-    {student_id:student.id,subject_id:"math-id",total_score:75,assessment_scores:{ca:25,exam:50},grade_label:"A",status:"published"},
-    {student_id:student.id,subject_id:"english-id",total_score:68,assessment_scores:{ca:28,exam:40},grade_label:"B",status:"published"},
+    {student_id:student.id,subject_id:"math-id",total_score:75,assessment_scores:{ca:25,exam:50},grade_label:"A",subject_average:72,subject_position:1,subject_class_average:70,subject_remark:"Excellent",status:"published"},
+    {student_id:student.id,subject_id:"english-id",total_score:68,assessment_scores:{ca:28,exam:40},grade_label:"B",subject_average:68,subject_position:2,subject_class_average:66,subject_remark:"Good",status:"published"},
   );
 }
 const plan = populateRosterSubjectRows({
   worksheet:sheet,roster,subjects,subjectRowMappings:{"math-id":3,"english-id":4},results,
-  columns:{subject:"B",subject_code:"F",grade:"G",status:"H"},
+  columns:{subject:"B",subject_code:"F",grade:"G",status:"H",subject_average:"X",subject_position:"Y",subject_class_average:"Z",subject_remark:"AA"},
   componentColumns:{ca:"C",exam:"D"},
   studentBlock:{startRow:3,endRow:4,rowStride:2},
   studentFieldCells:{student_name:"A3",admission_number:"I3",school_name:"J3",school_address:"P3",school_phone:"Q3",total_marks_obtained:"R3",average_score:"S3",class_position:"T3",term:"K3",session:"L3"},
@@ -102,6 +103,14 @@ assert.equal(sheet.getCell("M5").value,"Green");
 assert.equal(sheet.getCell("N5").value,1500);
 assert.equal(sheet.getCell("O5").value,"Nigeria Greater Tomorrow");
 assert.equal(sheet.getCell("A5").value,"Bala Bello");
+assert.equal(sheet.getCell("X3").value,72);
+assert.equal(sheet.getCell("Y3").value,1);
+assert.equal(sheet.getCell("Z3").value,70);
+assert.equal(sheet.getCell("AA3").value,"Excellent");
+assert.equal(sheet.getCell("X5").value,72);
+assert.equal(sheet.getCell("Y5").value,1);
+assert.equal(sheet.getCell("Z5").value,70);
+assert.equal(sheet.getCell("AA5").value,"Excellent");
 assert.equal(sheet.getCell("I5").value,"B002");
 assert.deepEqual(plan.students.map(s=>s.subjectRows),[
   {"math-id":3,"english-id":4},{"math-id":5,"english-id":6},
@@ -220,7 +229,7 @@ const customOutput = await buildSchoolProCustomClassResultWorkbook({
     sheet_name: "Class",
     student_block: { startRow: 3, endRow: 4, rowStride: 2 },
     field_cells: { student_name: "A3", admission_number: "F3", school_name: "J3", school_address: "P3", school_phone: "Q3", school_email: "R3", school_website: "S3", school_motto: "T3", total_marks_obtained: "U3", average_score: "V3", class_position: "W3" },
-    columns: { subject: "B", grade: "H", subject_remark: "I" },
+    columns: { subject: "B", grade: "H", subject_remark: "I", subject_average: "AA", subject_position: "AB", subject_class_average: "AC" },
     component_columns: { ca: "C", exam: "D" },
     custom_fields: [{ id: "motto", label: "School motto", cell: "G3", source: "literal", value: "Nigeria Greater Tomorrow", valueType: "text" }, {id:"average",label:"Average",cell:"X3",source:"average_score",valueType:"number"}],
   },
@@ -228,7 +237,7 @@ const customOutput = await buildSchoolProCustomClassResultWorkbook({
   results: customResults,
   assessmentSchemes: [{ id: "scheme-1", components: [{ key: "ca", label: "CA", maxScore: 30 }, { key: "exam", label: "Exam", maxScore: 70 }] }],
   gradeScale: [{ min_score: 70, max_score: 100, label: "A", remark: "Excellent" }, { min_score: 60, max_score: 69, label: "B", remark: "Very Good" }],
-  schoolName: "IH Academy", schoolDetails: {school_name:"IH Academy",school_address:"12 School Road, Zaria",school_phone:"+2348000000000",school_email:"office@ihacademy.example",school_website:"ihacademy.example",school_motto:"Learning for excellence"}, fieldValuesByStudent:{"student-a":{total_marks_obtained:143,average_score:71.5,class_position:1},"student-b":{total_marks_obtained:140,average_score:70,class_position:2}}, className: "Basic 1 A", term: "First Term", session: "2026/2027",
+  schoolName: "IH Academy", schoolDetails: {school_name:"IH Academy",school_address:"12 School Road, Zaria",school_phone:"+2348000000000",school_email:"office@ihacademy.example",school_website:"ihacademy.example",school_motto:"Learning for excellence"}, fieldValuesByStudent:{"student-a":{total_marks_obtained:143,average_score:71.5,class_position:1},"student-b":{total_marks_obtained:140,average_score:70,class_position:2}}, subjectResultValuesByStudent:{"student-a":[{subject_id:"math-id",subject_average:72,subject_position:1,subject_class_average:70,grade_label:"A",subject_remark:"Excellent"},{subject_id:"english-id",subject_average:68,subject_position:2,subject_class_average:66,grade_label:"B",subject_remark:"Good"}],"student-b":[{subject_id:"math-id",subject_average:70,subject_position:2,subject_class_average:70,grade_label:"A",subject_remark:"Excellent"},{subject_id:"english-id",subject_average:65,subject_position:1,subject_class_average:66,grade_label:"B",subject_remark:"Good"}]}, className: "Basic 1 A", term: "First Term", session: "2026/2027",
 });
 const customReopened = new ExcelJS.Workbook();
 await customReopened.xlsx.load(customOutput.buffer);
@@ -254,6 +263,19 @@ assert.equal(customResultSheet.getCell("W5").value, 2);
 assert.equal(customResultSheet.getCell("X3").value, 71.5);
 assert.equal(customResultSheet.getCell("X5").value, 70);
 assert.equal(customResultSheet.getCell("B5").value, "Mathematics");
+assert.equal(customResultSheet.getCell("AA3").value, 72);
+assert.equal(customResultSheet.getCell("AB3").value, 1);
+assert.equal(customResultSheet.getCell("AC3").value, 70);
+assert.equal(customResultSheet.getCell("I3").value, "Excellent");
+assert.equal(customResultSheet.getCell("AA4").value, 68);
+assert.equal(customResultSheet.getCell("AB4").value, 2);
+assert.equal(customResultSheet.getCell("AC4").value, 66);
+assert.equal(customResultSheet.getCell("AA5").value, 70);
+assert.equal(customResultSheet.getCell("AB5").value, 2);
+assert.equal(customResultSheet.getCell("AC5").value, 70);
+assert.equal(customResultSheet.getCell("AA6").value, 65);
+assert.equal(customResultSheet.getCell("AB6").value, 1);
+assert.equal(customResultSheet.getCell("AC6").value, 66);
 assert.equal(customResultSheet.getCell("H3").value, "A");
 assert.equal(customResultSheet.getCell("I3").value, "Excellent");
 assert.equal(customResultSheet.getCell("H5").value, "A");

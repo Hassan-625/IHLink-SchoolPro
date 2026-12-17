@@ -50,6 +50,7 @@ export interface SchoolProCustomWorkbookOptions {
   schoolName: string;
   schoolDetails?: { school_name?: string; school_address?: string; school_phone?: string; school_email?: string; school_website?: string; school_motto?: string };
   fieldValuesByStudent?: Record<string, Record<string, unknown>>;
+  subjectResultValuesByStudent?: Record<string, Array<{ subject_id: string; subject_average?: number | string | null; subject_position?: number | string | null; subject_class_average?: number | string | null; grade_label?: string; subject_remark?: string }>>;
   className: string;
   term: string;
   session: string;

@@ -17,6 +17,8 @@ assert.doesNotMatch(resultPage, /buildSchoolProConsolidatedClassResultWorkbook/,
 assert.match(resultPage, /schoolpro_grade_scale.*is_active.*order\("position"\)/s, "Custom class workbook generation must load active school grading bands.");
 assert.match(resultPage, /gradeScale:gradeRows\.data\|\|\[\]/, "Custom class workbook generation must pass active school grading bands.");
 assert.match(resultPage, /schoolpro_branding.*school_id/s, "Result generation must load school branding identity.");
+assert.match(resultPage, /const emptyFields:Record<string,string>=Object\.fromEntries\(sources\.map/, "New school templates must start with blank field mappings.");
+assert.match(resultPage, /All cell mappings were cleared/, "Uploading a different workbook must clear old cell addresses before it can be saved.");
 assert.match(resultPage, /schoolpro_site_settings.*school_id/s, "Result generation must load the school contact and website details.");
 assert.match(resultPage, /schoolDetails:first\.schoolDetails/, "The consolidated custom workbook must receive the same school identity data as individual results.");
 assert.match(resultPage, /fieldValuesByStudent:Object\.fromEntries\(queued\.map/, "The consolidated workbook must receive each student’s validated result-summary fields.");

@@ -41,7 +41,8 @@ assert.match(bulk,/guardian_first_name/,"Separate guardian names must be combine
 assert.match(bulk,/if\(!raw\.some\(value=>String\(value\?\?""\)\.trim\(\)\)\)continue/,"Blank Excel formula rows must not be treated as student records.");
 assert.match(bulk,/Download Excel template/,"The Excel template download must be visible in the import panel.");
 const studentPage=readFileSync("src/pages/schoolpro/SchoolProStudents.tsx","utf8");
-assert.match(studentPage,/xl:col-span-2/,"The student roster must span the full desktop grid and retain mobile horizontal scrolling.");
+assert.match(studentPage,/grid min-w-0 grid-cols-1 gap-5/,"The student enrolment workspace must use the full page width.");
+assert.match(studentPage,/w-full min-w-0 overflow-x-auto overscroll-x-contain/,"The full-width student roster must retain mobile horizontal scrolling.");
 
 assert.match(bulk,/"Last Name"/,"The downloadable register must use Last Name consistently.");
 assert.match(bulk,/surname":"last_name"/,"Older spreadsheets headed Surname must remain compatible.");

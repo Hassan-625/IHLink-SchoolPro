@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
 
-const migration=fs.readFileSync('supabase/migrations/20261206080000_schoolpro_schoolwide_academic_analytics.sql','utf8');
+const migration=fs.readFileSync('supabase/migrations/20261217200000_schoolpro_academic_analytics_exclude_null_scores.sql','utf8');
 const page=fs.readFileSync('src/pages/schoolpro/SchoolProAcademicAnalytics.tsx','utf8');
 const app=fs.readFileSync('src/App.tsx','utf8');
 const shared=fs.readFileSync('src/pages/schoolpro/schoolShared.tsx','utf8');

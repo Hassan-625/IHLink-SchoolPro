@@ -405,7 +405,8 @@ export function SchoolProResultTemplates(){const navigate=useNavigate();const [v
       :"The interrupted upload was closed and its partial private files were removed. You can retry the class batch.");
     }
    }
-   if(!recovered)setBatchReviewQueue(queued);
+   // Never expose an in-memory preview as a persisted review queue when batch creation or upload failed.
+   setBatchReviewQueue([]);
    setError((err instanceof Error?err.message:"The class batch could not be persisted.")+(recovered?" The incomplete batch is marked failed; no official results were issued.":" Student previews remain available; the incomplete batch may need staff recovery."));
   }finally{setBatchRunning(false);}
  }

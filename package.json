@@ -63,6 +63,7 @@
     "test:schoolpro-parent-absence-error-recovery": "node scripts/test-schoolpro-parent-absence-error-recovery.mjs",
     "test:schoolpro-parent-meeting-error-recovery": "node scripts/test-schoolpro-parent-meeting-error-recovery.mjs",
     "test:schoolpro-parent-care-error-recovery": "node scripts/test-schoolpro-parent-care-error-recovery.mjs",
+    "test:schoolpro-admission-birth-certificate-handoff": "node scripts/test-schoolpro-admission-birth-certificate-handoff.mjs",
     "test:schoolpro-module-role-access": "node scripts/test-schoolpro-module-role-access.mjs"
   },
   "dependencies": {

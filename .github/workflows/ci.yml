@@ -122,6 +122,7 @@ jobs:
           node scripts/test-mobile-layout.mjs
           node scripts/test-operational-documents.mjs
           node scripts/test-full-report-print.mjs
+          npm run test:schoolpro-class-results-print-pagination
       - uses: actions/upload-artifact@v4
         if: always()
         with:

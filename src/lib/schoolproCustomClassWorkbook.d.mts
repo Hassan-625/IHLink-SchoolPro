@@ -49,6 +49,7 @@ export interface SchoolProCustomWorkbookOptions {
   assessmentSchemes: SchoolProCustomAssessmentScheme[];
   schoolName: string;
   schoolDetails?: { school_name?: string; school_address?: string; school_phone?: string; school_email?: string; school_website?: string; school_motto?: string };
+  fieldValuesByStudent?: Record<string, Record<string, unknown>>;
   className: string;
   term: string;
   session: string;

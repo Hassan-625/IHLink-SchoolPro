@@ -31,7 +31,7 @@ import { useSchoolProContext } from "@/hooks/useSchoolProContext";
 import { schoolSections } from "./schoolShared";
 
 type School={id:string;name:string};
-type Student={id:string;first_name:string;middle_name?:string|null;last_name:string;admission_number:string;class_id?:string|null;class_name:string;arm?:string|null;photo_storage_path?:string|null;gender?:string|null;date_of_birth?:string|null;class_level?:string|null};
+type Student={id:string;first_name:string;middle_name?:string|null;last_name:string;admission_number:string;class_id?:string|null;class_name:string;arm?:string|null;status?:string|null;photo_storage_path?:string|null;gender?:string|null;date_of_birth?:string|null;class_level?:string|null};
 type Component={key:string;label:string;maxScore:number};
 type Scheme={id:string;name:string;components:Component[]};
 type CustomField={id:string;label:string;cell:string;source:string;value:string;valueType?:'text'|'number'|'date'|'boolean';enabled?:boolean};
@@ -81,7 +81,7 @@ export function SchoolProResultTemplates(){const navigate=useNavigate();const [v
 
  const loadSchools=useCallback(async()=>{if(!supabase||!user||ctx.loading)return;if(ctx.schoolId){setSchools([{id:ctx.schoolId,name:ctx.schoolName}]);setSchoolId(ctx.schoolId);}else{setSchools([]);setSchoolId("");}},[user,ctx.loading,ctx.schoolId,ctx.schoolName]);
  const load=useCallback(async()=>{const request=++loadSequence.current;setSectionConfigReady(false);setFile(null);setLogoFile(null);if(!supabase||!schoolId){setStudents([]);setSchemes([]);setSavedTemplate(null);setTemplateLibrary([]);setSectionMappings([]);setAvailableSections([]);setSelectedLibraryTemplateId("");return;}const [a,b,c,d]=await Promise.all([
-  fetchSchoolRows(supabase.from("schoolpro_students").select("id,first_name,middle_name,last_name,admission_number,class_id,class_name,photo_storage_path,gender,date_of_birth").eq("school_id",schoolId).order("first_name").order("id")),
+  fetchSchoolRows(supabase.from("schoolpro_students").select("id,first_name,middle_name,last_name,admission_number,class_id,class_name,arm,status,photo_storage_path,gender,date_of_birth").eq("school_id",schoolId).order("first_name").order("id")),
   supabase.from("schoolpro_assessment_schemes").select("id,name,components").eq("school_id",schoolId).order("is_default",{ascending:false}),
   supabase.from("schoolpro_result_templates").select("*").eq("school_id",schoolId).maybeSingle(),
   supabase.from("schoolpro_result_template_library").select("*").eq("school_id",schoolId).eq("is_active",true).order("name")

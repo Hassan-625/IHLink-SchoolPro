@@ -61,7 +61,7 @@ export function SchoolProAdvancedReports(){
   const values=(report?.rows||[]).map(row=>row.published_scores?.[subject.id]).filter(v=>v!==null&&v!==undefined&&Number.isFinite(Number(v))).map(Number);
   return {id:subject.id,name:subject.name,count:values.length,average:values.length?values.reduce((a,b)=>a+b,0)/values.length:0,highest:values.length?Math.max(...values):0,lowest:values.length?Math.min(...values):0};
  }).sort((a,b)=>b.average-a.average),[report]);
- const scoreBands=useMemo(()=>bands.map(band=>({...band,count:assessed.filter(r=>Number(r.average)>=band.min&&Number(r.average)<=band.max).length})),[assessed]);
+ const scoreBands=useMemo(()=>bands.map(band=>({...band,count:assessed.filter(r=>Number(r.published_average)>=band.min&&Number(r.published_average)<=band.max).length})),[assessed]);
  const visibleRows=useMemo(()=>[...(report?.rows||[])].filter(row=>!query||[row.student_name,row.admission_number].join(' ').toLowerCase().includes(query.toLowerCase())).sort((a,b)=>Number(a.published_position??Number.MAX_SAFE_INTEGER)-Number(b.published_position??Number.MAX_SAFE_INTEGER)||a.student_name.localeCompare(b.student_name)),[report,query]);
  const selectedClass=classes.find(c=>c.id===classId);
  const reportLabel=[ctx.schoolName,selectedClass?.name,selectedClass?.arm,term,session,'Advanced Report'].filter(Boolean);

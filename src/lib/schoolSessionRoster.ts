@@ -6,7 +6,7 @@ export function resolveSchoolSessionRoster<T extends SessionRosterStudent>(
   students: T[],
   historyRows: SessionEnrollmentRow[],
   schoolHasAnyHistory: boolean,
-): (T & { current_class_id?: string | null; session_status?: string; class_level?: string; arm?: string; section?: string })[] {
+): (T & { current_class_id?: string | null; session_status?: string; class_level?: string; arm?: string | null; section?: string | null })[] {
   if (!historyRows.length) {
     return schoolHasAnyHistory ? [] : students.filter((student) => student.status === 'active');
   }

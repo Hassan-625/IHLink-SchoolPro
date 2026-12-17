@@ -63,3 +63,7 @@ begin
  return jsonb_build_object('schedule_id',schedule_id,'fee_structure_id',structure_id,'candidates_created',inserted_count);
 end;
 $$;
+
+-- Preserve the original RPC execution boundary after replacing its body.
+revoke all on function public.schoolpro_create_exam_schedule(uuid,text,text,text,numeric,date,uuid[]) from public,anon;
+grant execute on function public.schoolpro_create_exam_schedule(uuid,text,text,text,numeric,date,uuid[]) to authenticated;

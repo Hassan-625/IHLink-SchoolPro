@@ -4,7 +4,7 @@ import { calculateWorkbookFormulas } from "./excelFormulaCalculation.mjs";
 import { configureWorkbookPrintLayout } from "./workbookPrintLayout.mjs";
 
 const STUDENT_FIELDS = new Set([
-  "school_name", "student_name", "student_first_name", "student_middle_name",
+  "school_name", "school_address", "school_phone", "school_email", "school_website", "school_motto", "student_name", "student_first_name", "student_middle_name",
   "student_last_name", "admission_number", "class_name", "term", "session",
   "gender", "date_of_birth",
 ]);
@@ -23,7 +23,7 @@ function requiredText(value, label) {
 export async function buildSchoolProCustomClassResultWorkbook(options) {
   const {
     templateBuffer, templateConfig, roster, subjects, subjectRowMappings,
-    results, assessmentSchemes, gradeScale, schoolName, className, term, session,
+    results, assessmentSchemes, gradeScale, schoolName, schoolDetails, className, term, session,
   } = options || {};
   if (!templateBuffer) throw new Error("The saved custom workbook file is unavailable.");
   const config = templateConfig || {};
@@ -129,7 +129,12 @@ export async function buildSchoolProCustomClassResultWorkbook(options) {
   for (const student of roster) {
     const studentId = String(student.id);
     const values = {
-      school_name: schoolName,
+      school_name: schoolDetails?.school_name || schoolName,
+      school_address: schoolDetails?.school_address || "",
+      school_phone: schoolDetails?.school_phone || "",
+      school_email: schoolDetails?.school_email || "",
+      school_website: schoolDetails?.school_website || "",
+      school_motto: schoolDetails?.school_motto || "",
       student_name: [student.first_name, student.middle_name, student.last_name].filter(Boolean).join(" "),
       student_first_name: student.first_name ?? "",
       student_middle_name: student.middle_name ?? "",
@@ -155,7 +160,7 @@ export async function buildSchoolProCustomClassResultWorkbook(options) {
     assessmentComponentsBySubject,
     studentBlock: { startRow, endRow, ...(rowStride ? { rowStride } : {}) },
     studentFieldCells: supportedFieldCells,
-    studentContext: { schoolName, term, session },
+    studentContext: { ...(schoolDetails || {}), schoolName: schoolDetails?.school_name || schoolName, term, session },
     customFields,
     customFieldValuesByStudent,
   });

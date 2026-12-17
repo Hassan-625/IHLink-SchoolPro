@@ -15,7 +15,7 @@ assert.match(migration,/end_time>start_time/);
 assert.match(page,/Weekly Staff Work Schedule/);
 assert.match(page,/schoolpro_staff_weekly_work_schedules/);
 assert.match(page,/weekBounds/);
-assert.match(page,/canManage&&/);
+assert.match(page,/canManage&&/);\nassert.match(page,/hr_officer/);\nassert.match(page,/profiles/);
 assert.match(app,/\/schoolpro\/staff-weekly-schedule/);
 assert.match(permissions,/'staff-weekly-schedule':'dashboard'/);
 assert.match(operations,/\['Weekly Staff Work Schedule','schoolpro_staff_weekly_work_schedules','staff-weekly-schedule'\]/);

@@ -11,6 +11,8 @@ assert.match(resultPage, /Repeated student block \(for class-wide custom workboo
 assert.match(resultPage, /student_block:studentBlock/);
 assert.match(resultPage, /buildSchoolProCustomClassResultWorkbook/);
 assert.match(resultPage, /assignedTemplateConfig\.student_block/);
+assert.match(resultPage, /must define a repeated student block before class-wide generation/);
+assert.doesNotMatch(resultPage, /buildSchoolProConsolidatedClassResultWorkbook/, "Production class batches must not fall back to the inbuilt sample workbook.");
 assert.match(resultPage, /schoolpro_grade_scale.*is_active.*order\("position"\)/s, "Custom class workbook generation must load active school grading bands.");
 assert.match(resultPage, /gradeScale:gradeRows\.data\|\|\[\]/, "Custom class workbook generation must pass active school grading bands.");
 assert.match(resultPage, /schoolpro_branding.*school_id/s, "Result generation must load school branding identity.");

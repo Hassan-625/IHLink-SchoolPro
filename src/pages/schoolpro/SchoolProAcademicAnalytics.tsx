@@ -76,8 +76,8 @@ export function SchoolProAcademicAnalytics(){
     ['Pass threshold',data.passThreshold??'']
    ]);
    const classes=book.addWorksheet('Class Comparison');
-   classes.addRow(['Class','Section','Roster','Assessed','Published records','Average','Passed','Pass rate']);
-   for(const row of data.classes)classes.addRow([row.className,row.level||'',row.rosterCount,row.assessedCount,row.publishedSubjectRecords,row.averageScore??'',row.passedCount,row.passRate??'']);
+   classes.addRow(['Class','Section','Arm','Roster','Assessed','Published records','Average','Passed','Pass rate']);
+   for(const row of data.classes)classes.addRow([row.className,row.level||'',row.arm||'',row.rosterCount,row.assessedCount,row.publishedSubjectRecords,row.averageScore??'',row.passedCount,row.passRate??'']);
    const subjects=book.addWorksheet('Subject Comparison');
    subjects.addRow(['Subject','Students assessed','Published records','Average','Highest','Lowest','Classes']);
    for(const row of data.subjects)subjects.addRow([row.subjectName,row.assessedStudents,row.publishedRecords,row.averageScore??'',row.highestScore??'',row.lowestScore??'',row.classCount]);

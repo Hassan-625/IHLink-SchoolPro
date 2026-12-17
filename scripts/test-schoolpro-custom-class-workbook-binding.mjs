@@ -5,6 +5,7 @@ import { populateRosterSubjectRows } from "../src/lib/resultTemplateRosterBindin
 import { buildSchoolProCustomClassResultWorkbook } from "../src/lib/schoolproCustomClassWorkbook.mjs";
 import { repeatedBlockImageAnchor, storedWorkbookImageFormat } from "../src/lib/resultTemplateMediaLayout.mjs";
 import { configureWorkbookPrintLayout } from "../src/lib/workbookPrintLayout.mjs";
+import { expandWorksheetRowsForRoster } from "../src/lib/excelWorksheetRowExpansion.mjs";
 
 const resultPage = readFileSync(new URL("../src/pages/schoolpro/SchoolProResultTemplates.tsx", import.meta.url), "utf8");
 assert.match(resultPage, /Repeated student block \(for class-wide custom workbooks\)/);
@@ -393,3 +394,15 @@ assert.equal(configureWorkbookPrintLayout(printSheet,{orientation:"portrait",fit
 assert.equal(printSheet.pageSetup.orientation,"portrait");
 assert.equal(printSheet.pageSetup.fitToHeight,1);
 console.log("SchoolPro A4 print layout regression passed.");
+
+const blankTemplateSheet = new ExcelJS.Workbook().addWorksheet("Blank mapped rows");
+blankTemplateSheet.getCell("A1").value = "School Result";
+const blankBlockExpansion = expandWorksheetRowsForRoster(blankTemplateSheet, {
+  startRow: 10, endRow: 12, repeatCount: 2, rowStride: 3,
+});
+assert.equal(blankBlockExpansion.blocks.length, 2, "A configured blank student block must expand even when it extends below the last non-empty source row.");
+assert.equal(blankBlockExpansion.blocks[0].startRow, 10);
+assert.equal(blankBlockExpansion.blocks[1].startRow, 13);
+assert.equal(blankTemplateSheet.getRow(13).number, 13);
+console.log("SchoolPro blank mapped row-block expansion regression passed.");
+

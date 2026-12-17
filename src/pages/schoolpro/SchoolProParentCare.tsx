@@ -28,22 +28,28 @@ export function SchoolProParentCare({view='concerns'}:{view?:'concerns'|'health'
  const load=useCallback(async()=>{
   if(!supabase||!user||!ctx.schoolId){setChildren([]);setConcerns([]);setUpdates([]);setHealth([]);setLoading(false);return;}
   setLoading(true);setMessage('');
-  const links=await supabase.from('schoolpro_guardian_links').select('student_id').eq('school_id',ctx.schoolId).eq('guardian_user_id',user.id).eq('status','active');
-  if(links.error){setMessage(customerMessage(links.error.message));setLoading(false);return;}
-  const ids=(links.data||[]).map(x=>x.student_id);
-  if(!ids.length){setChildren([]);setConcerns([]);setUpdates([]);setHealth([]);setLoading(false);return;}
-  const [s,c,h]=await Promise.all([
-   supabase.from('schoolpro_students').select('id,first_name,middle_name,last_name,class_name').eq('school_id',ctx.schoolId).in('id',ids).order('first_name'),
-   supabase.from('schoolpro_parent_concerns').select('id,student_id,reference_code,category,subject,description,status,staff_summary,created_at,updated_at').eq('school_id',ctx.schoolId).eq('parent_user_id',user.id).order('created_at',{ascending:false}),
-   supabase.from('schoolpro_family_health_updates').select('id,student_id,title,parent_safe_summary,action_required,follow_up_at,published_at').eq('school_id',ctx.schoolId).in('student_id',ids).eq('published',true).order('published_at',{ascending:false})
-  ]);
-  const err=s.error||c.error||h.error;if(err)setMessage(customerMessage(err.message));
-  const childRows=(s.data||[]) as Child[];const concernRows=(c.data||[]) as Concern[];
-  setChildren(childRows);setConcerns(concernRows);setHealth((h.data||[]) as Health[]);
-  setChildId(current=>ids.includes(current)?current:ids[0]||'');
-  setSelectedConcern(current=>concernRows.some(x=>x.id===current)?current:concernRows[0]?.id||'');
-  if(concernRows.length){const u=await supabase.from('schoolpro_parent_concern_updates').select('id,concern_id,message,created_at,author_user_id').in('concern_id',concernRows.map(x=>x.id)).eq('parent_visible',true).order('created_at');if(u.error)setMessage(customerMessage(u.error.message));setUpdates((u.data||[]) as Update[]);}else setUpdates([]);
-  setLoading(false);
+  try {
+    const links=await supabase.from('schoolpro_guardian_links').select('student_id').eq('school_id',ctx.schoolId).eq('guardian_user_id',user.id).eq('status','active');
+    if(links.error){setMessage(customerMessage(links.error.message));setLoading(false);return;}
+    const ids=(links.data||[]).map(x=>x.student_id);
+    if(!ids.length){setChildren([]);setConcerns([]);setUpdates([]);setHealth([]);setLoading(false);return;}
+    const [s,c,h]=await Promise.all([
+     supabase.from('schoolpro_students').select('id,first_name,middle_name,last_name,class_name').eq('school_id',ctx.schoolId).in('id',ids).order('first_name'),
+     supabase.from('schoolpro_parent_concerns').select('id,student_id,reference_code,category,subject,description,status,staff_summary,created_at,updated_at').eq('school_id',ctx.schoolId).eq('parent_user_id',user.id).order('created_at',{ascending:false}),
+     supabase.from('schoolpro_family_health_updates').select('id,student_id,title,parent_safe_summary,action_required,follow_up_at,published_at').eq('school_id',ctx.schoolId).in('student_id',ids).eq('published',true).order('published_at',{ascending:false})
+    ]);
+    const err=s.error||c.error||h.error;if(err)setMessage(customerMessage(err.message));
+    const childRows=(s.data||[]) as Child[];const concernRows=(c.data||[]) as Concern[];
+    setChildren(childRows);setConcerns(concernRows);setHealth((h.data||[]) as Health[]);
+    setChildId(current=>ids.includes(current)?current:ids[0]||'');
+    setSelectedConcern(current=>concernRows.some(x=>x.id===current)?current:concernRows[0]?.id||'');
+    if(concernRows.length){const u=await supabase.from('schoolpro_parent_concern_updates').select('id,concern_id,message,created_at,author_user_id').in('concern_id',concernRows.map(x=>x.id)).eq('parent_visible',true).order('created_at');if(u.error)setMessage(customerMessage(u.error.message));setUpdates((u.data||[]) as Update[]);}else setUpdates([]);
+    setLoading(false);
+  }catch(error){
+   setMessage(customerMessage(error instanceof Error?error.message:'Could not load family care records. Please try again.'));
+  }finally{
+   setLoading(false);
+  }
  },[user?.id,ctx.schoolId]);
  useEffect(()=>{void load();},[load]);
  const childById=useMemo(()=>new Map(children.map(x=>[x.id,x])),[children]);

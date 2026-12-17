@@ -14,6 +14,8 @@ assert.match(resultPage, /assignedTemplateConfig\.student_block/);
 assert.match(resultPage, /must define a repeated student block before class-wide generation/);
 assert.match(resultPage, /isInbuiltSample/);
 assert.match(resultPage, /inbuilt sample cannot be saved or assigned as a production template/);
+assert.match(resultPage, /inbuilt sample is testing-only\. Upload and assign your own school workbook before generating production results/);
+assert.match(resultPage, /inbuilt sample is testing-only\. Upload and assign your own school workbook before generating a class batch/);
 assert.match(resultPage, /Preview inbuilt sample \(testing only\)/);
 assert.match(resultPage, /Open full class PDF \(one report per page\)/, "Administrators must be able to open the paginated class PDF directly from result generation.");
 assert.match(resultPage, /Open all classes and arms PDF/, "Administrators must be able to print every authorised class and arm in one paginated PDF.");

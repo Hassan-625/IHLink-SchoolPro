@@ -19,6 +19,7 @@ assert.match(resultPage, /gradeScale:gradeRows\.data\|\|\[\]/, "Custom class wor
 assert.match(resultPage, /schoolpro_branding.*school_id/s, "Result generation must load school branding identity.");
 assert.match(resultPage, /schoolpro_site_settings.*school_id/s, "Result generation must load the school contact and website details.");
 assert.match(resultPage, /schoolDetails:first\.schoolDetails/, "The consolidated custom workbook must receive the same school identity data as individual results.");
+assert.match(resultPage, /fieldValuesByStudent:Object\.fromEntries\(queued\.map/, "The consolidated workbook must receive each student’s validated result-summary fields.");
 assert.match(resultPage, /student_block:\{startRow:String\(t\.student_block\?\.startRow/);
 assert.match(resultPage, /Repeated student row stride must fit the configured block height/);
 
@@ -58,8 +59,8 @@ const plan = populateRosterSubjectRows({
   columns:{subject:"B",subject_code:"F",grade:"G",status:"H"},
   componentColumns:{ca:"C",exam:"D"},
   studentBlock:{startRow:3,endRow:4,rowStride:2},
-  studentFieldCells:{student_name:"A3",admission_number:"I3",school_name:"J3",school_address:"P3",school_phone:"Q3",term:"K3",session:"L3"},
-  studentContext:{schoolName:"IH Academy",schoolAddress:"12 School Road, Zaria",schoolPhone:"+2348000000000",term:"First Term",session:"2026/2027"},
+  studentFieldCells:{student_name:"A3",admission_number:"I3",school_name:"J3",school_address:"P3",school_phone:"Q3",total_marks_obtained:"R3",average_score:"S3",class_position:"T3",term:"K3",session:"L3"},
+  studentContext:{schoolName:"IH Academy",schoolAddress:"12 School Road, Zaria",schoolPhone:"+2348000000000",term:"First Term",session:"2026/2027",fieldValuesByStudent:{"student-a":{total_marks_obtained:143,average_score:71.5,class_position:1},"student-b":{total_marks_obtained:140,average_score:70,class_position:2}}},
   customFields:[
     {id:"house",label:"House",cell:"M3",source:"house",valueType:"text"},
     {id:"fee",label:"Fee",cell:"N3",source:"fee",valueType:"number"},
@@ -82,6 +83,12 @@ assert.equal(sheet.getCell("P3").value,"12 School Road, Zaria");
 assert.equal(sheet.getCell("Q3").value,"+2348000000000");
 assert.equal(sheet.getCell("P5").value,"12 School Road, Zaria");
 assert.equal(sheet.getCell("Q5").value,"+2348000000000");
+assert.equal(sheet.getCell("R3").value,143);
+assert.equal(sheet.getCell("S3").value,71.5);
+assert.equal(sheet.getCell("T3").value,1);
+assert.equal(sheet.getCell("R5").value,140);
+assert.equal(sheet.getCell("S5").value,70);
+assert.equal(sheet.getCell("T5").value,2);
 assert.equal(sheet.getCell("K3").value,"First Term");
 assert.equal(sheet.getCell("L3").value,"2026/2027");
 assert.equal(sheet.getCell("M3").value,"Blue");
@@ -208,16 +215,16 @@ const customOutput = await buildSchoolProCustomClassResultWorkbook({
   templateConfig: {
     sheet_name: "Class",
     student_block: { startRow: 3, endRow: 4, rowStride: 2 },
-    field_cells: { student_name: "A3", admission_number: "F3", school_name: "J3", school_address: "P3", school_phone: "Q3", school_email: "R3", school_website: "S3", school_motto: "T3" },
+    field_cells: { student_name: "A3", admission_number: "F3", school_name: "J3", school_address: "P3", school_phone: "Q3", school_email: "R3", school_website: "S3", school_motto: "T3", total_marks_obtained: "U3", average_score: "V3", class_position: "W3" },
     columns: { subject: "B", grade: "H", subject_remark: "I" },
     component_columns: { ca: "C", exam: "D" },
-    custom_fields: [{ id: "motto", label: "School motto", cell: "G3", source: "literal", value: "Nigeria Greater Tomorrow", valueType: "text" }],
+    custom_fields: [{ id: "motto", label: "School motto", cell: "G3", source: "literal", value: "Nigeria Greater Tomorrow", valueType: "text" }, {id:"average",label:"Average",cell:"X3",source:"average_score",valueType:"number"}],
   },
   roster, subjects, subjectRowMappings: { "math-id": 3, "english-id": 4 },
   results: customResults,
   assessmentSchemes: [{ id: "scheme-1", components: [{ key: "ca", label: "CA", maxScore: 30 }, { key: "exam", label: "Exam", maxScore: 70 }] }],
   gradeScale: [{ min_score: 70, max_score: 100, label: "A", remark: "Excellent" }, { min_score: 60, max_score: 69, label: "B", remark: "Very Good" }],
-  schoolName: "IH Academy", schoolDetails: {school_name:"IH Academy",school_address:"12 School Road, Zaria",school_phone:"+2348000000000",school_email:"office@ihacademy.example",school_website:"ihacademy.example",school_motto:"Learning for excellence"}, className: "Basic 1 A", term: "First Term", session: "2026/2027",
+  schoolName: "IH Academy", schoolDetails: {school_name:"IH Academy",school_address:"12 School Road, Zaria",school_phone:"+2348000000000",school_email:"office@ihacademy.example",school_website:"ihacademy.example",school_motto:"Learning for excellence"}, fieldValuesByStudent:{"student-a":{total_marks_obtained:143,average_score:71.5,class_position:1},"student-b":{total_marks_obtained:140,average_score:70,class_position:2}}, className: "Basic 1 A", term: "First Term", session: "2026/2027",
 });
 const customReopened = new ExcelJS.Workbook();
 await customReopened.xlsx.load(customOutput.buffer);
@@ -234,6 +241,14 @@ assert.equal(customResultSheet.getCell("R3").value, "office@ihacademy.example");
 assert.equal(customResultSheet.getCell("S3").value, "ihacademy.example");
 assert.equal(customResultSheet.getCell("T3").value, "Learning for excellence");
 assert.equal(customResultSheet.getCell("P5").value, "12 School Road, Zaria");
+assert.equal(customResultSheet.getCell("U3").value, 143);
+assert.equal(customResultSheet.getCell("V3").value, 71.5);
+assert.equal(customResultSheet.getCell("W3").value, 1);
+assert.equal(customResultSheet.getCell("U5").value, 140);
+assert.equal(customResultSheet.getCell("V5").value, 70);
+assert.equal(customResultSheet.getCell("W5").value, 2);
+assert.equal(customResultSheet.getCell("X3").value, 71.5);
+assert.equal(customResultSheet.getCell("X5").value, 70);
 assert.equal(customResultSheet.getCell("B5").value, "Mathematics");
 assert.equal(customResultSheet.getCell("H3").value, "A");
 assert.equal(customResultSheet.getCell("I3").value, "Excellent");

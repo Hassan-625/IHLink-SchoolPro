@@ -47,7 +47,7 @@ export function SchoolProParentMeetings({staff=false}:{staff?:boolean}){
    if(!ids.length){setChildren([]);setRows([]);setLoading(false);return;}
    const [s,m]=await Promise.all([
     supabase.from('schoolpro_students').select('id,first_name,middle_name,last_name,class_name').eq('school_id',ctx.schoolId).in('id',ids).order('first_name'),
-    supabase.from('schoolpro_parent_meeting_requests').select('id,student_id,parent_user_id,requested_with,topic,message,preferred_at,alternative_at,status,scheduled_at,staff_response,parent_follow_up,created_at').eq('school_id',ctx.schoolId).eq('parent_user_id',user.id).order('created_at',{ascending:false})
+    supabase.from('schoolpro_parent_meeting_requests').select('id,student_id,parent_user_id,requested_with,topic,message,preferred_at,alternative_at,status,scheduled_at,staff_response,parent_follow_up,created_at').eq('school_id',ctx.schoolId).eq('parent_user_id',user.id).in('student_id',ids).order('created_at',{ascending:false})
    ]);
    if(s.error||m.error)setNotice(customerMessage(s.error?.message||m.error?.message||'Could not load requests.'));
    setChildren((s.data||[]) as Student[]);setRows((m.data||[]) as Meeting[]);

@@ -33,6 +33,7 @@ create table public.schoolpro_grade_scale(
 );
 
 \ir ../supabase/migrations/20261206080000_schoolpro_schoolwide_academic_analytics.sql
+\ir ../supabase/migrations/20261217200000_schoolpro_academic_analytics_exclude_null_scores.sql
 
 insert into public.schoolpro_classes(id,school_id,name,arm,level) values
  ('22222222-2222-4222-8222-222222222221','11111111-1111-4111-8111-111111111111','Pre-Nursery','A','Nursery'),

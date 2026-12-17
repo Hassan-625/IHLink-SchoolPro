@@ -23,7 +23,9 @@ assert.doesNotMatch(resultPage, /buildSchoolProConsolidatedClassResultWorkbook/,
 assert.match(resultPage, /schoolpro_grade_scale.*is_active.*order\("position"\)/s, "Custom class workbook generation must load active school grading bands.");
 assert.match(resultPage, /gradeScale:gradeRows\.data\|\|\[\]/, "Custom class workbook generation must pass active school grading bands.");
 assert.match(resultPage, /schoolpro_branding.*school_id/s, "Result generation must load school branding identity.");
-assert.match(resultPage, /const emptyFields:Record<string,string>=Object\.fromEntries\(sources\.map/, "New school templates must start with blank field mappings.");
+assert.match(resultPage, /const emptyFields:Record<string,string>=Object\.fromEntries\(sources\.map/
+assert.match(resultPage,/overall_grade:"Overall grade".*overall_remark:"Overall remark".*form_master_remark:"Form Master remark".*principal_remark:"Principal remark"/,"The cell-mapping UI must expose overall result, teacher and principal remarks.");
+assert.match(resultPage,/total_marks_obtainable:"Total marks obtainable".*attendance_recorded:"Attendance days recorded".*times_present:"Days present".*times_absent:"Days absent"/,"The cell-mapping UI must expose total marks and attendance fields.");, "New school templates must start with blank field mappings.");
 assert.match(resultPage, /All cell mappings were cleared/, "Uploading a different workbook must clear old cell addresses before it can be saved.");
 assert.match(resultPage, /e\.target\.checked\?\(config\.field_cells\[key\]\|\|"A1"\):""/, "Field toggles must not silently reuse sample-template cell addresses.");
 assert.match(resultPage, /schoolpro_site_settings.*school_id/s, "Result generation must load the school contact and website details.");

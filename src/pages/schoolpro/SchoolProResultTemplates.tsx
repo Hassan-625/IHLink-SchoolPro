@@ -212,7 +212,7 @@ export function SchoolProResultTemplates(){const navigate=useNavigate();const [v
    const preview:Array<{cell:string;value:string;formula:boolean}>=[];
    sheet.eachRow((row:any)=>row.eachCell((cell:any)=>{if(preview.length<1000){const formula=isFormulaCell(cell);preview.push({cell:cell.address,value:workbookCellText(cell),formula});}}));
    const generatedBlob=new Blob([output],{type:XLSX_MIME});
-   const resultMeta={schoolId,classId:selected.class_id,studentId:targetStudentId,student:{...student},schoolName:schoolIdentity.school_name,schoolDetails:schoolIdentity,term,session,isPublished:resultRows.every((r:any)=>r.status==="published"),hasFormulaCells,formulaCalculationVerified:true,formulaCalculation:{...formulaCalculation,calculatedAt:new Date().toISOString(),resultSnapshot:resultRows.map((row:any)=>({student_id:row.student_id,subject_id:row.subject_id,ca_score:row.ca_score,exam_score:row.exam_score,total_score:row.total_score,status:row.status,locked:row.locked,assessment_scheme_id:row.assessment_scheme_id,assessment_scores:row.assessment_scores})).sort((a:any,b:any)=>a.subject_id.localeCompare(b.subject_id))},verificationBaseUrl:termQuery.data?.verification_base_url||"https://ihlink-schoolpro.onrender.com",template:{...template},templateAssignment:{id:classTemplateAssignment.id,template_id:classTemplateAssignment.template_id,updated_at:classTemplateAssignment.updated_at,template_config:{...classTemplateAssignment.template_config},subject_row_mappings:{...classTemplateAssignment.subject_row_mappings}}};
+   const resultMeta={schoolId,classId:selected.class_id,studentId:targetStudentId,student:{...student},schoolName:schoolIdentity.school_name,schoolDetails:schoolIdentity,term,session,isPublished:resultRows.every((r:any)=>r.status==="published"),hasFormulaCells,formulaCalculationVerified:true,fieldValues:values,formulaCalculation:{...formulaCalculation,calculatedAt:new Date().toISOString(),resultSnapshot:resultRows.map((row:any)=>({student_id:row.student_id,subject_id:row.subject_id,ca_score:row.ca_score,exam_score:row.exam_score,total_score:row.total_score,status:row.status,locked:row.locked,assessment_scheme_id:row.assessment_scheme_id,assessment_scores:row.assessment_scores})).sort((a:any,b:any)=>a.subject_id.localeCompare(b.subject_id))},verificationBaseUrl:termQuery.data?.verification_base_url||"https://ihlink-schoolpro.onrender.com",template:{...template},templateAssignment:{id:classTemplateAssignment.id,template_id:classTemplateAssignment.template_id,updated_at:classTemplateAssignment.updated_at,template_config:{...classTemplateAssignment.template_config},subject_row_mappings:{...classTemplateAssignment.subject_row_mappings}}};
    setGeneratedPreview(preview);
    setPendingWorkbook(generatedBlob);
    setPendingResultMeta(resultMeta);
@@ -352,6 +352,7 @@ export function SchoolProResultTemplates(){const navigate=useNavigate();const [v
       gradeScale:gradeRows.data||[],
       schoolName:first.schoolName,
       schoolDetails:first.schoolDetails,
+      fieldValuesByStudent:Object.fromEntries(queued.map(item=>[item.id,item.payload.meta.fieldValues||{}])),
       className:first.student.class_name,
       term:first.term,
       session:first.session

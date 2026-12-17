@@ -120,10 +120,17 @@ export function populateRosterSubjectRows({
     admission_number: student.admission_number ?? "",
     gender: student.gender ?? "",
     date_of_birth: student.date_of_birth ?? "",
-    school_name: studentContext.schoolName ?? student.school_name ?? "",
+    school_name: studentContext.schoolName ?? studentContext.school_name ?? student.school_name ?? "",
+    school_address: studentContext.schoolAddress ?? studentContext.school_address ?? "",
+    school_phone: studentContext.schoolPhone ?? studentContext.school_phone ?? "",
+    school_email: studentContext.schoolEmail ?? studentContext.school_email ?? "",
+    school_website: studentContext.schoolWebsite ?? studentContext.school_website ?? "",
+    school_motto: studentContext.schoolMotto ?? studentContext.school_motto ?? "",
+    class_arm: studentContext.classArm ?? studentContext.class_arm ?? student.arm ?? "",
     class_name: student.class_name ?? "",
     term: studentContext.term ?? student.term ?? "",
     session: studentContext.session ?? student.session ?? "",
+    ...(studentContext.fieldValuesByStudent?.[String(student.id)] || {}),
   });
   for (const studentPlan of plan.students) {
     const student = roster[studentPlan.index];
@@ -178,6 +185,7 @@ export function populateRosterSubjectRows({
       if (columns.status) writeInputCell(worksheet, columns.status + row, result.status ?? "", label + " result status");
       if (columns.subject_average) writeInputCell(worksheet, columns.subject_average + row, result.subject_average ?? "", label + " subject average");
       if (columns.subject_position) writeInputCell(worksheet, columns.subject_position + row, result.subject_position ?? "", label + " subject position");
+      if (columns.subject_class_average) writeInputCell(worksheet, columns.subject_class_average + row, result.subject_class_average ?? "", label + " subject class average");
       if (columns.subject_remark) writeInputCell(worksheet, columns.subject_remark + row, result.subject_remark ?? "", label + " subject remark");
     }
   }

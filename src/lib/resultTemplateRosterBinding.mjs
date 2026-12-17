@@ -126,6 +126,7 @@ export function populateRosterSubjectRows({
     school_email: studentContext.schoolEmail ?? studentContext.school_email ?? "",
     school_website: studentContext.schoolWebsite ?? studentContext.school_website ?? "",
     school_motto: studentContext.schoolMotto ?? studentContext.school_motto ?? "",
+    class_arm: studentContext.classArm ?? studentContext.class_arm ?? student.arm ?? "",
     class_name: student.class_name ?? "",
     term: studentContext.term ?? student.term ?? "",
     session: studentContext.session ?? student.session ?? "",

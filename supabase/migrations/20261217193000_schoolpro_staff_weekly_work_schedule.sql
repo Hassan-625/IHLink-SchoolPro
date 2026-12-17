@@ -32,14 +32,15 @@ create policy "SchoolPro staff weekly schedule scoped read"
  on public.schoolpro_staff_weekly_work_schedules for select to authenticated
  using (
   private.schoolpro_operationally_active(school_id)
-  and exists(select 1 from public.schoolpro_members m
+  and exists (
+   select 1 from public.schoolpro_members m
    where m.id=staff_member_id and m.school_id=schoolpro_staff_weekly_work_schedules.school_id
-    and m.status='active' and (m.user_id=(select auth.uid()) or exists(
-     select 1 from public.schoolpro_members manager
-     where manager.school_id=schoolpro_staff_weekly_work_schedules.school_id
-      and manager.user_id=(select auth.uid()) and manager.status='active'
-      and manager.role::text in ('proprietor','administrator','super_administrator','head_teacher','headmistress','principal','vice_principal')
-    )))
+    and m.status='active'
+    and (m.user_id=(select auth.uid()) or private.has_school_access(
+      schoolpro_staff_weekly_work_schedules.school_id,
+      ARRAY['proprietor'::public.school_member_role,'administrator'::public.school_member_role,'hr_officer'::public.school_member_role,'head_teacher'::public.school_member_role,'vice_principal'::public.school_member_role]
+    ))
+  )
  );
 drop policy if exists "SchoolPro management creates staff weekly schedules" on public.schoolpro_staff_weekly_work_schedules;
 create policy "SchoolPro management creates staff weekly schedules"
@@ -49,28 +50,22 @@ create policy "SchoolPro management creates staff weekly schedules"
   and created_by=(select auth.uid()) and updated_by=(select auth.uid())
   and exists(select 1 from public.schoolpro_members m
    where m.id=staff_member_id and m.school_id=schoolpro_staff_weekly_work_schedules.school_id and m.status='active')
-  and exists(select 1 from public.schoolpro_members manager
-   where manager.school_id=schoolpro_staff_weekly_work_schedules.school_id
-    and manager.user_id=(select auth.uid()) and manager.status='active'
-    and manager.role::text in ('proprietor','administrator','super_administrator','head_teacher','headmistress','principal','vice_principal'))
+  and private.has_school_access(schoolpro_staff_weekly_work_schedules.school_id,
+   ARRAY['proprietor'::public.school_member_role,'administrator'::public.school_member_role,'hr_officer'::public.school_member_role,'head_teacher'::public.school_member_role,'vice_principal'::public.school_member_role])
  );
 drop policy if exists "SchoolPro management updates staff weekly schedules" on public.schoolpro_staff_weekly_work_schedules;
 create policy "SchoolPro management updates staff weekly schedules"
  on public.schoolpro_staff_weekly_work_schedules for update to authenticated
  using (
   private.schoolpro_operationally_active(school_id)
-  and exists(select 1 from public.schoolpro_members manager
-   where manager.school_id=schoolpro_staff_weekly_work_schedules.school_id
-    and manager.user_id=(select auth.uid()) and manager.status='active'
-    and manager.role::text in ('proprietor','administrator','super_administrator','head_teacher','headmistress','principal','vice_principal'))
+  and private.has_school_access(schoolpro_staff_weekly_work_schedules.school_id,
+   ARRAY['proprietor'::public.school_member_role,'administrator'::public.school_member_role,'hr_officer'::public.school_member_role,'head_teacher'::public.school_member_role,'vice_principal'::public.school_member_role])
  )
  with check (
   private.schoolpro_operationally_active(school_id)
   and updated_by=(select auth.uid())
-  and exists(select 1 from public.schoolpro_members manager
-   where manager.school_id=schoolpro_staff_weekly_work_schedules.school_id
-    and manager.user_id=(select auth.uid()) and manager.status='active'
-    and manager.role::text in ('proprietor','administrator','super_administrator','head_teacher','headmistress','principal','vice_principal'))
+  and private.has_school_access(schoolpro_staff_weekly_work_schedules.school_id,
+   ARRAY['proprietor'::public.school_member_role,'administrator'::public.school_member_role,'hr_officer'::public.school_member_role,'head_teacher'::public.school_member_role,'vice_principal'::public.school_member_role])
   and exists(select 1 from public.schoolpro_members m
    where m.id=staff_member_id and m.school_id=schoolpro_staff_weekly_work_schedules.school_id and m.status='active')
  );
@@ -79,8 +74,6 @@ create policy "SchoolPro management deletes staff weekly schedules"
  on public.schoolpro_staff_weekly_work_schedules for delete to authenticated
  using (
   private.schoolpro_operationally_active(school_id)
-  and exists(select 1 from public.schoolpro_members manager
-   where manager.school_id=schoolpro_staff_weekly_work_schedules.school_id
-    and manager.user_id=(select auth.uid()) and manager.status='active'
-    and manager.role::text in ('proprietor','administrator','super_administrator','head_teacher','headmistress','principal','vice_principal'))
+  and private.has_school_access(schoolpro_staff_weekly_work_schedules.school_id,
+   ARRAY['proprietor'::public.school_member_role,'administrator'::public.school_member_role,'hr_officer'::public.school_member_role,'head_teacher'::public.school_member_role,'vice_principal'::public.school_member_role])
  );

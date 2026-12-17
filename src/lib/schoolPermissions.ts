@@ -10,7 +10,7 @@ const modules:Record<string,string>={
   'inventory':'inventory','discipline':'discipline','family-behaviour-management':'family-behaviour','care-management':'care-management','meeting-requests':'parent-meetings','consent-management':'parents','audit-logs':'roles','workspace-deletion':'dashboard','medical':'medical','first-aid':'first-aid-report','sickness-reports':'sickness-review','documents':'documents',
   'announcements':'announcements','roles-permissions':'roles','user-permissions':'roles',
   'settings':'branding','judge':'dashboard','staff-discipline':'dashboard','house-dashboard':'dashboard','notifications':'notifications','payroll':'payroll','calendar':'calendar',
-  'lesson-notes':'lesson-notes','scheme-of-work':'lesson-notes','staff-assessment':'staff-assessment-self','leave':'leave','promotions':'promotions','operations':'operations','games':'games','sports':'games',
+  'lesson-notes':'lesson-notes','scheme-of-work':'lesson-notes','staff-weekly-schedule':'dashboard','staff-assessment':'staff-assessment-self','leave':'leave','promotions':'promotions','operations':'operations','games':'games','sports':'games',
 };
 export function permissionForSchoolPath(href:string){
  const page=href.split(/[?#]/)[0].replace(/^\/schoolpro\//,'').split('/')[0];

@@ -9,7 +9,7 @@ import {useAuth} from '@/context/AuthContext';
 import {supabase} from '@/lib/supabase';
 import {customerMessage} from '@/lib/customerMessage';
 import {schoolSections} from './schoolShared';
-type Staff={id:string;user_id:string;role:string;position_title:string|null};
+type Staff={id:string;user_id:string;role:string;position_title:string|null;profile?:{first_name:string|null;last_name:string|null;email:string|null}[]|null};
 type Entry={id:string;session:string;week_start:string;week_end:string;staff_member_id:string;work_date:string;day_of_week:number;start_time:string;end_time:string;task_title:string;task_details:string;department:string;work_location:string;status:'scheduled'|'completed'|'cancelled';created_by:string};
 const input='mt-1 w-full min-w-0 rounded-xl border bg-white p-3 text-sm';
 const dayNames=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
@@ -18,7 +18,7 @@ const weekBounds=(date:string)=>{const d=new Date(date+'T12:00:00');const day=d.
 const roleKey=(v:string)=>v.trim().toLowerCase().replaceAll(' ','_');
 export function SchoolProStaffWeeklySchedule(){
  const {session}=useSchoolSession();const ctx=useSchoolProContext();const {user}=useAuth();
- const role=roleKey(ctx.role);const canManage=['proprietor','administrator','super_administrator','head_teacher','headmistress','principal','vice_principal'].includes(role);
+ const role=roleKey(ctx.role);const canManage=['proprietor','administrator','hr_officer'].includes(role);
  const [staff,setStaff]=useState<Staff[]>([]);const [rows,setRows]=useState<Entry[]>([]);
  const [week,setWeek]=useState(weekBounds(new Date().toISOString().slice(0,10)).start);
  const [staffId,setStaffId]=useState('');const [workDate,setWorkDate]=useState('');const [startTime,setStartTime]=useState('08:00');const [endTime,setEndTime]=useState('16:00');
@@ -30,11 +30,11 @@ export function SchoolProStaffWeeklySchedule(){
   setLoading(false);if(r.error){setError(customerMessage(r.error.message));setRows([]);}else setRows((r.data||[]) as Entry[]);
  },[ctx.schoolId,session,user,bounds.start]);
  useEffect(()=>{let active=true;if(!supabase||!ctx.schoolId){setLoading(false);return()=>{active=false};}
-  void supabase.from('schoolpro_members').select('id,user_id,role,position_title').eq('school_id',ctx.schoolId).eq('status','active').order('role').then(r=>{if(!active)return;if(r.error)setError(customerMessage(r.error.message));setStaff((r.data||[]) as Staff[]);});
+  void supabase.from('schoolpro_members').select('id,user_id,role,position_title,profile:profiles!schoolpro_members_user_id_fkey(first_name,last_name,email)').eq('school_id',ctx.schoolId).eq('status','active').order('role').then(r=>{if(!active)return;if(r.error)setError(customerMessage(r.error.message));setStaff((r.data||[]) as Staff[]);});
   return()=>{active=false};
  },[ctx.schoolId]);
  useEffect(()=>{void reload();},[reload]);
- const staffLabel=(id:string)=>{const m=staff.find(x=>x.id===id);return m?(m.position_title||m.role.replaceAll('_',' '))+' · '+m.user_id.slice(0,8):'Staff member';};
+ const staffLabel=(id:string)=>{const m=staff.find(x=>x.id===id);return m?[[m.profile?.[0]?.first_name,m.profile?.[0]?.last_name].filter(Boolean).join(' '),m.position_title||m.role.replaceAll('_',' '),m.profile?.[0]?.email].filter(Boolean).join(' · '):'Staff member';};
  const visible=rows;
  function reset(){setEditing('');setStaffId('');setWorkDate('');setStartTime('08:00');setEndTime('16:00');setTitle('');setDetails('');setDepartment('');setLocation('');}
  async function save(){if(!supabase||!ctx.schoolId||!session||busy)return;if(!staffId||!workDate||!title.trim()||!bounds.start||workDate<bounds.start||workDate>bounds.end||endTime<=startTime){setError('Choose a staff member and a date within this week, enter a task, and ensure the end time is later than the start time.');return;}
@@ -49,7 +49,7 @@ export function SchoolProStaffWeeklySchedule(){
   {error&&<p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}{message&&<p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">{message}</p>}
   <Card><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-bold">Work week</h2><p className="text-sm text-muted">{bounds.start} to {bounds.end}</p></div><div className="flex gap-2"><input aria-label="Choose week" type="date" className={input+' mt-0'} value={week} onChange={e=>setWeek(weekBounds(e.target.value).start)}/><Button size="sm" variant="secondary" disabled={loading} onClick={()=>void reload()} leftIcon={<RefreshCw className="h-4 w-4"/>}>Refresh</Button></div></div></Card>
   {canManage&&<Card><h2 className="font-bold">{editing?'Edit work assignment':'Assign weekly work'}</h2><div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-   <label className="text-sm font-semibold">Staff member<select className={input} value={staffId} onChange={e=>setStaffId(e.target.value)}><option value="">Select staff</option>{staff.map(m=><option key={m.id} value={m.id}>{m.position_title||m.role.replaceAll('_',' ')} · {m.user_id.slice(0,8)}</option>)}</select></label>
+   <label className="text-sm font-semibold">Staff member<select className={input} value={staffId} onChange={e=>setStaffId(e.target.value)}><option value="">Select staff</option>{staff.map(m=><option key={m.id} value={m.id}>{[m.profile?.[0]?.first_name,m.profile?.[0]?.last_name].filter(Boolean).join(' ')||m.position_title||m.role.replaceAll('_',' ')}</option>)}</select></label>
    <label className="text-sm font-semibold">Work date<input type="date" className={input} min={bounds.start} max={bounds.end} value={workDate} onChange={e=>setWorkDate(e.target.value)}/></label>
    <label className="text-sm font-semibold">Department / unit<input className={input} value={department} onChange={e=>setDepartment(e.target.value)} placeholder="e.g. Administration"/></label>
    <label className="text-sm font-semibold">Start time<input type="time" className={input} value={startTime} onChange={e=>setStartTime(e.target.value)}/></label>

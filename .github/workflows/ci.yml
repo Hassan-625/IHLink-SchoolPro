@@ -22,6 +22,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run test:schoolpro-staff-discipline
       - run: npm run test:schoolpro-staff-assessment
+      - run: npm run test:schoolpro-staff-weekly-work-schedule
       - run: npm run test:schoolpro-first-aid
       - run: npm run test:schoolpro-module-role-access
       - run: npm run test:schoolpro-student-register

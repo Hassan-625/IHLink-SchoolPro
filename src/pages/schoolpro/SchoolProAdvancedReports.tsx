@@ -32,6 +32,7 @@ export function SchoolProAdvancedReports(){
  const [loadedAt,setLoadedAt]=useState('');
 
  useEffect(()=>{if(workingSession&&!session)setSession(workingSession)},[workingSession,session]);
+ useEffect(()=>{setReport(null);setNotice('');setLoadedAt('');setQuery('')},[ctx.schoolId,classId,term,session]);
  const loadClasses=useCallback(async()=>{
   if(!supabase||!ctx.schoolId)return;
   const result=await supabase.from('schoolpro_classes').select('id,name,arm,level,archived_at').eq('school_id',ctx.schoolId).order('name').order('arm');

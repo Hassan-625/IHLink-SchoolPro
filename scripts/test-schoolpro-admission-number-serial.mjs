@@ -30,6 +30,10 @@ assert.match(migration, /for update/, 'number generation must lock the school se
 assert.match(migration, /set next_sequence = next_sequence \+ 1/, 'each generated number must advance the sequence atomically');
 assert.match(migration, /private\.has_school_access/, 'generation must remain restricted to authorized school leaders');
 
+assert.match(migration, /create or replace function private\\.schoolpro_assign_admission_number/, 'manual/imported numbers must initialize settings when the school has no sequence row');
+assert.match(migration, /greatest\\(v_existing_max \\+ 1, v_new_sequence \\+ 1, 1\\)/, 'first manually imported numbers must advance the initial sequence');
+assert.match(migration, /set next_sequence = greatest\\(next_sequence, v_new_sequence \\+ 1\\)/, 'subsequent manual/imported numbers must advance without rescanning all students');
+
 assert.match(settingsMigration, /The template must contain \{SEQ\} exactly once/);
 assert.match(settingsMigration, /greatest\(public\.schoolpro_admission_number_settings\.next_sequence, excluded\.next_sequence\)/, 'saving a template must never move the current sequence backwards');
 assert.match(settingsMigration, /create trigger schoolpro_assign_admission_number before insert on public\.schoolpro_students/, 'manual and imported numbers must advance the serial through the insert trigger');

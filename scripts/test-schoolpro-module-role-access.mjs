@@ -9,6 +9,7 @@ const remedial=readFileSync('src/pages/schoolpro/SchoolProRemedialLearning.tsx',
 const sickness=readFileSync('src/pages/schoolpro/SchoolProSicknessReports.tsx','utf8');
 const staffAssessment=readFileSync('src/pages/schoolpro/SchoolProStaffAssessment.tsx','utf8');
 const admissionOperations=readFileSync('src/pages/schoolpro/SchoolProAdmissionOperations.tsx','utf8');
+const operations=readFileSync('src/pages/schoolpro/SchoolProOperations.tsx','utf8');
 
 assert.match(migration,/when 'vice_principal' then array.*'lesson-notes'/,'vice principals must be able to review Schemes of Work');
 assert.match(migration,/when 'registrar' then array.*'admissions'/,'registrars must be able to finalize accepted admissions');
@@ -47,5 +48,6 @@ assert.match(remedial,/\['proprietor','administrator','vice_principal','head_tea
 assert.match(sickness,/const staffRoles=\['proprietor','administrator','vice_principal','head_teacher','nurse'\]/);
 assert.match(staffAssessment,/if\(!canAssess\)return 'My assessment'/);
 assert.match(admissionOperations,/finalize_schoolpro_enrollment/);
+assert.match(operations,/\['First Aid Register','schoolpro_first_aid_incidents','first-aid'\]/,'Operations launchpad incident count must query the same first-aid incident table used by the register.');
 
 console.log('SchoolPro module route, role-default, custom finance, and self-assessment access checks passed.');

@@ -8,7 +8,7 @@ Standalone multi-tenant school-management SaaS for Nigerian schools and educatio
 - **Frontend:** standalone repository
 - **Backend:** shared IHLink Supabase project
 - **Administration:** IHLink Command Center
-- **Deployment:** Vercel
+- **Production deployment:** Render
 
 ## Core capabilities
 
@@ -35,7 +35,7 @@ The frontend uses the shared IHLink authentication and application backend while
 - Tailwind CSS
 - React Router
 - Supabase
-- Vercel
+- Render
 
 ## Local development
 
@@ -73,7 +73,7 @@ Protected data is governed by Supabase Row Level Security and server-side workfl
 
 ## Deployment
 
-Production is deployed through the IHLink Vercel team. Production environment variables must be configured in Vercel and releases should be verified after deployment before being treated as live.
+Production is deployed on Render at `https://ihlink-schoolpro.onrender.com`. Configure production environment variables in the Render service. Merge changes to `main`, then verify the corresponding Render deployment is healthy and serving the expected commit before treating a release as live. Do not use Vercel as the SchoolPro production deployment target.
 
 ## Ownership
 

@@ -28,23 +28,26 @@ export function SchoolProParentCare({view='concerns'}:{view?:'concerns'|'health'
  const load=useCallback(async()=>{
   if(!supabase||!user||!ctx.schoolId){setChildren([]);setConcerns([]);setUpdates([]);setHealth([]);setLoading(false);return;}
   setLoading(true);setMessage('');
-  try {
-    const links=await supabase.from('schoolpro_guardian_links').select('student_id').eq('school_id',ctx.schoolId).eq('guardian_user_id',user.id).eq('status','active');
-    if(links.error){setMessage(customerMessage(links.error.message));setLoading(false);return;}
-    const ids=(links.data||[]).map(x=>x.student_id);
-    if(!ids.length){setChildren([]);setConcerns([]);setUpdates([]);setHealth([]);setLoading(false);return;}
-    const [s,c,h]=await Promise.all([
-     supabase.from('schoolpro_students').select('id,first_name,middle_name,last_name,class_name').eq('school_id',ctx.schoolId).in('id',ids).order('first_name'),
-     supabase.from('schoolpro_parent_concerns').select('id,student_id,reference_code,category,subject,description,status,staff_summary,created_at,updated_at').eq('school_id',ctx.schoolId).eq('parent_user_id',user.id).in('student_id',ids).order('created_at',{ascending:false}),
-     supabase.from('schoolpro_family_health_updates').select('id,student_id,title,parent_safe_summary,action_required,follow_up_at,published_at').eq('school_id',ctx.schoolId).in('student_id',ids).eq('published',true).order('published_at',{ascending:false})
-    ]);
-    const err=s.error||c.error||h.error;if(err)setMessage(customerMessage(err.message));
-    const childRows=(s.data||[]) as Child[];const concernRows=(c.data||[]) as Concern[];
-    setChildren(childRows);setConcerns(concernRows);setHealth((h.data||[]) as Health[]);
-    setChildId(current=>ids.includes(current)?current:ids[0]||'');
-    setSelectedConcern(current=>concernRows.some(x=>x.id===current)?current:concernRows[0]?.id||'');
-    if(concernRows.length){const u=await supabase.from('schoolpro_parent_concern_updates').select('id,concern_id,message,created_at,author_user_id').in('concern_id',concernRows.map(x=>x.id)).eq('parent_visible',true).order('created_at');if(u.error)setMessage(customerMessage(u.error.message));setUpdates((u.data||[]) as Update[]);}else setUpdates([]);
-    setLoading(false);
+  try{
+   const links=await supabase.from('schoolpro_guardian_links').select('student_id').eq('school_id',ctx.schoolId).eq('guardian_user_id',user.id).eq('status','active');
+   if(links.error){setMessage(customerMessage(links.error.message));return;}
+   const ids=(links.data||[]).map(x=>x.student_id);
+   if(!ids.length){setChildren([]);setConcerns([]);setUpdates([]);setHealth([]);return;}
+   const [s,c,h]=await Promise.all([
+    supabase.from('schoolpro_students').select('id,first_name,middle_name,last_name,class_name').eq('school_id',ctx.schoolId).in('id',ids).order('first_name'),
+    supabase.from('schoolpro_parent_concerns').select('id,student_id,reference_code,category,subject,description,status,staff_summary,created_at,updated_at').eq('school_id',ctx.schoolId).eq('parent_user_id',user.id).in('student_id',ids).order('created_at',{ascending:false}),
+    supabase.from('schoolpro_family_health_updates').select('id,student_id,title,parent_safe_summary,action_required,follow_up_at,published_at').eq('school_id',ctx.schoolId).in('student_id',ids).eq('published',true).order('published_at',{ascending:false})
+   ]);
+   const err=s.error||c.error||h.error;if(err){setMessage(customerMessage(err.message));return;}
+   const childRows=(s.data||[]) as Child[];const concernRows=(c.data||[]) as Concern[];
+   setChildren(childRows);setConcerns(concernRows);setHealth((h.data||[]) as Health[]);
+   setChildId(current=>ids.includes(current)?current:ids[0]||'');
+   setSelectedConcern(current=>concernRows.some(x=>x.id===current)?current:concernRows[0]?.id||'');
+   if(concernRows.length){
+    const u=await supabase.from('schoolpro_parent_concern_updates').select('id,concern_id,message,created_at,author_user_id').in('concern_id',concernRows.map(x=>x.id)).eq('parent_visible',true).order('created_at');
+    if(u.error)setMessage(customerMessage(u.error.message));
+    setUpdates((u.data||[]) as Update[]);
+   }else setUpdates([]);
   }catch(error){
    setMessage(customerMessage(error instanceof Error?error.message:'Could not load family care records. Please try again.'));
   }finally{
@@ -58,14 +61,29 @@ export function SchoolProParentCare({view='concerns'}:{view?:'concerns'|'health'
  const visibleHealth=health.filter(x=>!childId||x.student_id===childId);
  async function submitConcern(){
   if(!supabase||!user||!ctx.schoolId||!childId||subject.trim().length<4||description.trim().length<10||busy)return;
-  setBusy(true);const r=await supabase.from('schoolpro_parent_concerns').insert({school_id:ctx.schoolId,student_id:childId,parent_user_id:user.id,category,subject:subject.trim(),description:description.trim()}).select('id').single();
-  setBusy(false);if(r.error){setMessage(customerMessage(r.error.message));return;}
-  setSubject('');setDescription('');setMessage('Your concern has been submitted. Keep its reference number for follow-up.');await load();
+  setBusy(true);
+  try{
+   const r=await supabase.from('schoolpro_parent_concerns').insert({school_id:ctx.schoolId,student_id:childId,parent_user_id:user.id,category,subject:subject.trim(),description:description.trim()}).select('id').single();
+   if(r.error){setMessage(customerMessage(r.error.message));return;}
+   setSubject('');setDescription('');setMessage('Your concern has been submitted. Keep its reference number for follow-up.');await load();
+  }catch(error){
+   setMessage(customerMessage(error instanceof Error?error.message:'Could not submit your concern. Please try again.'));
+  }finally{
+   setBusy(false);
+  }
  }
  async function sendReply(){
   if(!supabase||!user||!ctx.schoolId||!currentConcern||reply.trim().length<1||busy)return;
-  setBusy(true);const r=await supabase.from('schoolpro_parent_concern_updates').insert({school_id:ctx.schoolId,concern_id:currentConcern.id,author_user_id:user.id,message:reply.trim(),parent_visible:true});
-  setBusy(false);if(r.error){setMessage(customerMessage(r.error.message));return;}setReply('');setMessage('Your follow-up message was sent.');await load();
+  setBusy(true);
+  try{
+   const r=await supabase.from('schoolpro_parent_concern_updates').insert({school_id:ctx.schoolId,concern_id:currentConcern.id,author_user_id:user.id,message:reply.trim(),parent_visible:true});
+   if(r.error){setMessage(customerMessage(r.error.message));return;}
+   setReply('');setMessage('Your follow-up message was sent.');await load();
+  }catch(error){
+   setMessage(customerMessage(error instanceof Error?error.message:'Could not send your follow-up message. Please try again.'));
+  }finally{
+   setBusy(false);
+  }
  }
  return <ModulePage product="schoolpro" sections={parentSections} title={view==='concerns'?"Student Care & Concerns":"Health Updates"} description={view==='concerns'?"Report a concern about a linked child and follow its status and replies from the school.":"View health and clinic updates that the school has explicitly published for your linked children."} userName={ctx.schoolName} userRole="Parent / Guardian" metrics={view==='concerns'?[{label:"Linked children",value:String(children.length)},{label:"Concerns submitted",value:String(visibleConcerns.length)}]:[{label:"Linked children",value:String(children.length)},{label:"Published health updates",value:String(visibleHealth.length)}]}>
   <div className="flex justify-end"><Button size="sm" variant="secondary" leftIcon={<RefreshCw className="h-4 w-4"/>} onClick={()=>void load()}>Refresh</Button></div>

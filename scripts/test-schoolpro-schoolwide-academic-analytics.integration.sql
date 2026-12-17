@@ -64,7 +64,8 @@ insert into public.schoolpro_results(id,school_id,student_id,subject_id,term,ses
  ('99999999-9999-4999-8999-999999999993','11111111-1111-4111-8111-111111111111','44444444-4444-4444-8444-444444444441','77777777-7777-4777-8777-777777777773','First Term','2026/2027',99,'draft',true),
  ('99999999-9999-4999-8999-999999999994','11111111-1111-4111-8111-111111111111','44444444-4444-4444-8444-444444444441','77777777-7777-4777-8777-777777777774','First Term','2026/2027',100,'published',false),
  ('99999999-9999-4999-8999-999999999995','11111111-1111-4111-8111-111111111111','44444444-4444-4444-8444-444444444442','77777777-7777-4777-8777-777777777771','First Term','2026/2027',40,'published',true),
- ('99999999-9999-4999-8999-999999999996','22222222-2222-4222-8222-222222222222','55555555-5555-4555-8555-555555555555','77777777-7777-4777-8777-777777777771','First Term','2026/2027',95,'published',true);
+ ('99999999-9999-4999-8999-999999999996','22222222-2222-4222-8222-222222222222','55555555-5555-4555-8555-555555555555','77777777-7777-4777-8777-777777777771','First Term','2026/2027',95,'published',true),
+ ('99999999-9999-4999-8999-999999999997','11111111-1111-4111-8111-111111111111','44444444-4444-4444-8444-444444444442','77777777-7777-4777-8777-777777777772','First Term','2026/2027',null,'published',true);
 
 do $priv$
 begin
@@ -84,7 +85,7 @@ begin
   report:=public.schoolpro_school_academic_analytics('11111111-1111-4111-8111-111111111111','First Term','2026/2027');
   if report #>> '{summary,rosterStudents}' <> '2' then raise exception 'wrong roster denominator: %',report #>> '{summary,rosterStudents}'; end if;
   if report #>> '{summary,assessedStudents}' <> '2' then raise exception 'wrong assessed count'; end if;
-  if report #>> '{summary,publishedSubjectRecords}' <> '3' then raise exception 'draft/unlocked rows were counted'; end if;
+  if report #>> '{summary,publishedSubjectRecords}' <> '3' then raise exception 'draft, unlocked or NULL-score rows were counted'; end if;
   if report #>> '{summary,passedStudents}' <> '1' or (report #>> '{summary,passRate}')::numeric <> 50 then raise exception 'wrong grade-scale pass rate'; end if;
   if report #>> '{classes,0,className}' <> 'Pre-Nursery' then raise exception 'historical session class was not respected'; end if;
   if report ? 'student_id' or report::text ilike '%admission_number%' then raise exception 'individual student data leaked'; end if;

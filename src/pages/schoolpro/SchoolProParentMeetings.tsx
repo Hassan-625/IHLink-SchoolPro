@@ -31,6 +31,7 @@ export function SchoolProParentMeetings({staff=false}:{staff?:boolean}){
  const load=useCallback(async()=>{
   if(!supabase||!user||!ctx.schoolId){setLoading(false);return;}
   setLoading(true);setNotice('');
+  try{
   if(staff&&!allowed){setRows([]);setChildren([]);setLoading(false);return;}
   if(staff){
    const [s,m]=await Promise.all([
@@ -52,7 +53,11 @@ export function SchoolProParentMeetings({staff=false}:{staff?:boolean}){
    setChildren((s.data||[]) as Student[]);setRows((m.data||[]) as Meeting[]);
    setChildId(current=>ids.includes(current)?current:ids[0]||'');
   }
-  setLoading(false);
+  }catch(error){
+   setNotice(customerMessage(error instanceof Error?error.message:'Could not load meeting requests. Please try again.'));
+  }finally{
+   setLoading(false);
+  }
  },[user?.id,ctx.schoolId,staff,allowed]);
  useEffect(()=>{void load();},[load]);
  const childMap=useMemo(()=>new Map(children.map(x=>[x.id,x])),[children]);

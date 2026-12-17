@@ -4,7 +4,7 @@ import { calculateWorkbookFormulas } from "./excelFormulaCalculation.mjs";
 import { configureWorkbookPrintLayout } from "./workbookPrintLayout.mjs";
 
 const STUDENT_FIELDS = new Set([
-  "school_name", "school_address", "school_phone", "school_email", "school_website", "school_motto", "student_name", "student_first_name", "student_middle_name",
+  "school_name", "school_address", "school_phone", "school_email", "school_website", "school_motto", "class_arm", "student_name", "student_first_name", "student_middle_name",
   "student_last_name", "admission_number", "class_name", "term", "session",
   "gender", "date_of_birth", "subjects_offered", "total_marks_obtained", "total_marks_obtainable",
   "average_score", "overall_grade", "overall_remark", "class_population", "class_position",

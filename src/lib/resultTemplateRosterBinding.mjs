@@ -184,6 +184,7 @@ export function populateRosterSubjectRows({
       if (columns.status) writeInputCell(worksheet, columns.status + row, result.status ?? "", label + " result status");
       if (columns.subject_average) writeInputCell(worksheet, columns.subject_average + row, result.subject_average ?? "", label + " subject average");
       if (columns.subject_position) writeInputCell(worksheet, columns.subject_position + row, result.subject_position ?? "", label + " subject position");
+      if (columns.subject_class_average) writeInputCell(worksheet, columns.subject_class_average + row, result.subject_class_average ?? "", label + " subject class average");
       if (columns.subject_remark) writeInputCell(worksheet, columns.subject_remark + row, result.subject_remark ?? "", label + " subject remark");
     }
   }

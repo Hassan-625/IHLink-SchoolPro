@@ -68,7 +68,8 @@
     "test:schoolpro-admission-number-serial": "node scripts/test-schoolpro-admission-number-serial.mjs",
     "test:schoolpro-sickness-report-audit": "node scripts/test-schoolpro-sickness-report-audit.mjs",
     "test:schoolpro-exam-fee-class-arms": "node scripts/test-schoolpro-exam-fee-class-arms.mjs",
-    "test:schoolpro-remedial-all-sections": "node scripts/test-schoolpro-remedial-all-sections.mjs"
+    "test:schoolpro-remedial-all-sections": "node scripts/test-schoolpro-remedial-all-sections.mjs",
+    "test:schoolpro-staff-weekly-work-schedule": "node scripts/test-schoolpro-staff-weekly-work-schedule.mjs"
   },
   "dependencies": {
     "@capacitor/app": "8.1.2",

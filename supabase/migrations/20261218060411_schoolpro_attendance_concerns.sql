@@ -618,6 +618,9 @@ language plpgsql
 security definer
 set search_path=''
 as $function$
+declare
+  v_admission_date date;
+  v_transfer_date date;
 begin
   if tg_op='UPDATE'
      and new.attendance_date is not distinct from old.attendance_date
@@ -639,6 +642,18 @@ begin
   ) then
     raise exception 'Attendance date must fall within a configured term in the selected academic session';
   end if;
+  select s.admission_date,s.transferred_out_at::date
+    into v_admission_date,v_transfer_date
+  from public.schoolpro_students s
+  where s.id=new.student_id and s.school_id=new.school_id;
+  if not found then
+    raise exception 'The student is not enrolled in this school';
+  end if;
+  if (v_admission_date is not null and new.attendance_date<v_admission_date)
+     or (v_transfer_date is not null and new.attendance_date>v_transfer_date) then
+    raise exception 'Attendance date must fall within the student enrollment period';
+  end if;
+
   if not private.schoolpro_is_instructional_day(
     new.school_id,new.session,new.class_id,new.attendance_date
   ) then

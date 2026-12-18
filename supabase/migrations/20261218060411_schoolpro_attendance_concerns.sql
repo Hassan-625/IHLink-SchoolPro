@@ -42,6 +42,7 @@ create table public.schoolpro_attendance_concerns (
   reviewed_by uuid,
   review_note text,
   resolved_at timestamptz,
+  resolved_by uuid,
   resolution_note text,
   last_triggered_at timestamptz not null default now(),
   created_at timestamptz not null default now(),
@@ -584,7 +585,7 @@ begin
   end if;
   if nullif(btrim(p_resolution_note),'') is null then raise exception 'A resolution note is required'; end if;
   update public.schoolpro_attendance_concerns
-     set status='resolved',resolved_at=now(),resolution_note=btrim(p_resolution_note),updated_at=now()
+     set status='resolved',resolved_at=now(),resolved_by=auth.uid(),resolution_note=btrim(p_resolution_note),updated_at=now()
    where id=v_concern.id;
   insert into public.schoolpro_attendance_concern_events(school_id,concern_id,actor_user_id,event_type,details)
   values(v_concern.school_id,v_concern.id,auth.uid(),'resolved',jsonb_build_object('resolution_note',btrim(p_resolution_note)));

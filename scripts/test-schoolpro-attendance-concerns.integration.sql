@@ -15,6 +15,17 @@ create table public.schoolpro_students(
  id uuid primary key,school_id uuid not null references public.schoolpro_schools(id),class_id uuid,
  admission_date date,transferred_out_at timestamptz
 );
+create table public.schoolpro_finance_settings(
+ school_id uuid primary key,block_results_for_attendance boolean not null default false,
+ minimum_attendance_percent numeric,block_results_when_owing boolean not null default false,allowed_outstanding numeric
+);
+create table public.schoolpro_invoices(
+ id uuid primary key default gen_random_uuid(),school_id uuid,student_id uuid,amount_due numeric,amount_paid numeric,
+ result_hold boolean,term text,session text,status text
+);
+create table public.schoolpro_result_access_overrides(
+ id uuid primary key default gen_random_uuid(),school_id uuid,student_id uuid,term text,session text,allowed boolean
+);
 create table public.schoolpro_result_term_settings(
  id uuid primary key default gen_random_uuid(),school_id uuid not null,session text not null,term text not null,
  term_start_date date,term_end_date date
@@ -51,7 +62,8 @@ create table public.schoolpro_attendance(
  id uuid primary key default gen_random_uuid(),school_id uuid not null,student_id uuid not null,class_id uuid not null,
  attendance_date date not null,status text not null,notes text,session text,term text
 );
-create function private.is_active_account() returns boolean language sql stable as $$ select auth.uid() is not null $$;
+create function private.is_active_account() returns boolean language sql stable as $ select auth.uid() is not null $;
+create function private.schoolpro_can_read_student(p_student uuid) returns boolean language sql stable as $ select true $;
 create function private.is_admin(public.user_role[]) returns boolean language sql stable as $$ select false $$;
 create function private.has_school_access(p_school uuid,p_roles public.school_member_role[])
 returns boolean language sql stable security definer set search_path=''
@@ -71,6 +83,9 @@ insert into auth.users(id) values
  ('10000000-0000-0000-0000-000000000004');
 insert into public.schoolpro_schools(id,owner_id) values
  ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001');
+insert into public.schoolpro_finance_settings(school_id,block_results_for_attendance,minimum_attendance_percent,block_results_when_owing,allowed_outstanding)
+values('20000000-0000-0000-0000-000000000001',true,75,false,0);
+
 insert into public.schoolpro_members(id,school_id,user_id,role) values
  ('30000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002','class_teacher'),
  ('30000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000003','administrator');
@@ -179,7 +194,8 @@ end
 $calendar_denominator_assert$;
 
 insert into public.schoolpro_guardian_links(id,school_id,student_id,guardian_user_id,status) values
- ('60000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000004','active');
+ ('60000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000004','active'),
+ ('60000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000004','active');
 
 do $assert_defaults$
 begin
@@ -215,6 +231,21 @@ begin
  end if;
 end
 $cumulative_summary_assert$;
+
+-- Family result access must use the submitted summary percentage (68.75% initially).
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000004',false);
+do $result_access_before_correction$
+declare v record;
+begin
+ select * into v from private.schoolpro_result_access(
+  '50000000-0000-0000-0000-000000000002','First Term','2026/2027'
+ );
+ if v.allowed is distinct from false then
+  raise exception 'Result access should be blocked below the configured 75 percent threshold';
+ end if;
+end
+$result_access_before_correction$;
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
 
 do $correction_gate_assert$
 begin
@@ -254,6 +285,21 @@ begin
  end if;
 end
 $cumulative_correction_assert$;
+
+-- The corrected 75% cumulative summary satisfies the configured result-release threshold.
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000004',false);
+do $result_access_after_correction$
+declare v record;
+begin
+ select * into v from private.schoolpro_result_access(
+  '50000000-0000-0000-0000-000000000002','First Term','2026/2027'
+ );
+ if v.allowed is distinct from true then
+  raise exception 'Result access should be allowed at the configured 75 percent threshold: %',row_to_json(v);
+ end if;
+end
+$result_access_after_correction$;
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
 
 do $daily_summary_overlap_assert$
 begin

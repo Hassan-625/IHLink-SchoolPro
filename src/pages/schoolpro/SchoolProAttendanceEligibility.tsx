@@ -15,8 +15,8 @@ import {schoolSections,status} from './schoolShared';
 type Student={id:string;first_name:string;middle_name?:string|null;last_name:string;admission_number:string;class_id:string;class_name:string};
 type Attendance={student_id:string;attendance_date:string;status:'present'|'absent'|'late'|'excused';notes?:string|null};
 type ClassRow={id:string;name:string;arm:string;form_teacher_id?:string|null};
-type Concern={id:string;student_id:string;concern_type:'repeated_lateness'|'unexplained_absence';observed_count:number;threshold:number;lookback_instructional_days:number;window_start:string;window_end:string;status:string;parent_notified_at:string|null;last_triggered_at:string};
-type ConcernSettings={late_threshold:number;late_lookback_instructional_days:number;unexplained_absence_threshold:number;unexplained_absence_lookback_instructional_days:number;guardian_notification_mode:'after_review'|'immediate'};
+type Concern={id:string;student_id:string;concern_type:'repeated_lateness'|'frequent_absence'|'unexplained_absence';observed_count:number;threshold:number;lookback_instructional_days:number;window_start:string;window_end:string;status:string;parent_notified_at:string|null;last_triggered_at:string};
+type ConcernSettings={late_threshold:number;late_lookback_instructional_days:number;absence_threshold:number;absence_lookback_instructional_days:number;unexplained_absence_threshold:number;unexplained_absence_lookback_instructional_days:number;guardian_notification_mode:'after_review'|'immediate'};
 const today=new Date().toISOString().slice(0,10);
 const name=(s:Student)=>[s.first_name,s.middle_name,s.last_name].filter(Boolean).join(' ');
 export function SchoolProAttendanceEligibility(){
@@ -27,7 +27,7 @@ export function SchoolProAttendanceEligibility(){
  const [start,setStart]=useState(today.slice(0,4)+'-01-01'),[end,setEnd]=useState(today),[loading,setLoading]=useState(false),[error,setError]=useState('');
  const [threshold,setThreshold]=useState(75),[enforcementEnabled,setEnforcementEnabled]=useState(false),[classDays,setClassDays]=useState<number|null>(null),[fullTermRange,setFullTermRange]=useState(false);
  const [concerns,setConcerns]=useState<Concern[]>([]);
- const [concernSettings,setConcernSettings]=useState<ConcernSettings>({late_threshold:3,late_lookback_instructional_days:10,unexplained_absence_threshold:2,unexplained_absence_lookback_instructional_days:10,guardian_notification_mode:'after_review'});
+ const [concernSettings,setConcernSettings]=useState<ConcernSettings>({late_threshold:3,late_lookback_instructional_days:10,absence_threshold:4,absence_lookback_instructional_days:10,unexplained_absence_threshold:2,unexplained_absence_lookback_instructional_days:10,guardian_notification_mode:'after_review'});
  const [settingsSaving,setSettingsSaving]=useState(false),[settingsMessage,setSettingsMessage]=useState('');
  const [resolutionNote,setResolutionNote]=useState('');
  const load=useCallback(async()=>{
@@ -43,7 +43,7 @@ export function SchoolProAttendanceEligibility(){
   const issue=cr.error||mr.error||sr.error||fr.error||tr.error;
   if(issue){setError(customerMessage(issue.message));setClasses([]);setStudents([]);setRecords([]);setLoading(false);return;}
   const [concernSettingsResult,concernsResult]=await Promise.all([
-   supabase.from('schoolpro_attendance_concern_settings').select('late_threshold,late_lookback_instructional_days,unexplained_absence_threshold,unexplained_absence_lookback_instructional_days,guardian_notification_mode').eq('school_id',ctx.schoolId).maybeSingle(),
+   supabase.from('schoolpro_attendance_concern_settings').select('late_threshold,late_lookback_instructional_days,absence_threshold,absence_lookback_instructional_days,unexplained_absence_threshold,unexplained_absence_lookback_instructional_days,guardian_notification_mode').eq('school_id',ctx.schoolId).maybeSingle(),
    classId?supabase.from('schoolpro_attendance_concerns').select('id,student_id,concern_type,observed_count,threshold,lookback_instructional_days,window_start,window_end,status,parent_notified_at,last_triggered_at').eq('school_id',ctx.schoolId).eq('class_id',classId).eq('session',session).neq('status','resolved').order('last_triggered_at',{ascending:false}):Promise.resolve({data:[],error:null})
   ]);
   if(concernSettingsResult.error||concernsResult.error){setError(customerMessage(concernSettingsResult.error?.message||concernsResult.error?.message||'Attendance concerns could not be loaded.'));setConcerns([]);}
@@ -78,6 +78,8 @@ export function SchoolProAttendanceEligibility(){
    school_id:ctx.schoolId,
    late_threshold:concernSettings.late_threshold,
    late_lookback_instructional_days:concernSettings.late_lookback_instructional_days,
+   absence_threshold:concernSettings.absence_threshold,
+   absence_lookback_instructional_days:concernSettings.absence_lookback_instructional_days,
    unexplained_absence_threshold:concernSettings.unexplained_absence_threshold,
    unexplained_absence_lookback_instructional_days:concernSettings.unexplained_absence_lookback_instructional_days,
    guardian_notification_mode:concernSettings.guardian_notification_mode,
@@ -125,6 +127,8 @@ export function SchoolProAttendanceEligibility(){
    <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
     <label className="text-sm">Late arrivals to trigger concern<input type="number" min="1" max="100" className="mt-1 w-full rounded-lg border p-2" value={concernSettings.late_threshold} onChange={e=>setConcernSettings(v=>({...v,late_threshold:Number(e.target.value)}))}/></label>
     <label className="text-sm">Late-arrival lookback (instructional days)<input type="number" min="1" max="180" className="mt-1 w-full rounded-lg border p-2" value={concernSettings.late_lookback_instructional_days} onChange={e=>setConcernSettings(v=>({...v,late_lookback_instructional_days:Number(e.target.value)}))}/></label>
+    <label className="text-sm">Absences to trigger frequent-absence concern<input type="number" min="1" max="100" className="mt-1 w-full rounded-lg border p-2" value={concernSettings.absence_threshold} onChange={e=>setConcernSettings(v=>({...v,absence_threshold:Number(e.target.value)}))}/></label>
+    <label className="text-sm">Frequent-absence lookback (instructional days)<input type="number" min="1" max="180" className="mt-1 w-full rounded-lg border p-2" value={concernSettings.absence_lookback_instructional_days} onChange={e=>setConcernSettings(v=>({...v,absence_lookback_instructional_days:Number(e.target.value)}))}/></label>
     <label className="text-sm">Unexplained absences to trigger concern<input type="number" min="1" max="100" className="mt-1 w-full rounded-lg border p-2" value={concernSettings.unexplained_absence_threshold} onChange={e=>setConcernSettings(v=>({...v,unexplained_absence_threshold:Number(e.target.value)}))}/></label>
     <label className="text-sm">Absence lookback (instructional days)<input type="number" min="1" max="180" className="mt-1 w-full rounded-lg border p-2" value={concernSettings.unexplained_absence_lookback_instructional_days} onChange={e=>setConcernSettings(v=>({...v,unexplained_absence_lookback_instructional_days:Number(e.target.value)}))}/></label>
     <label className="text-sm">Parent/guardian notification<select className="mt-1 w-full rounded-lg border p-2" value={concernSettings.guardian_notification_mode} onChange={e=>setConcernSettings(v=>({...v,guardian_notification_mode:e.target.value as ConcernSettings['guardian_notification_mode']}))}><option value="after_review">After school review (recommended)</option><option value="immediate">Immediately when threshold is reached</option></select></label>
@@ -133,12 +137,12 @@ export function SchoolProAttendanceEligibility(){
   </Card>}
   <Card>
    <h2 className="font-bold">Active attendance concerns</h2>
-   <p className="mt-1 text-sm text-muted">Repeated lateness and unexplained absences are tracked separately. Form Masters and designated school authorities can review concerns; parent notifications follow the school's configured policy.</p>
+   <p className="mt-1 text-sm text-muted">Repeated lateness, frequent absences (with or without reasons), and unexplained absences are tracked as separate concerns. Form Masters and designated school authorities can review concerns; parent notifications follow the school's configured policy.</p>
    {concerns.length? <div className="mt-3 space-y-3">{concerns.map(concern=>{
     const student=students.find(s=>s.id===concern.student_id);
     return <div key={concern.id} className="rounded-lg border p-3">
      <div className="flex flex-wrap items-center justify-between gap-2"><strong>{student?name(student):'Student record'}</strong>{status(concern.status==='parent_notified'?'Parent notified':concern.status==='under_review'?'Under review':'Needs review',concern.status==='parent_notified'?'emerald':'amber')}</div>
-     <p className="mt-1 text-sm">{concern.concern_type==='repeated_lateness'?'Repeated late arrivals':'Unexplained absences'}: {concern.observed_count} of {concern.threshold} required in the last {concern.lookback_instructional_days} instructional days.</p>
+     <p className="mt-1 text-sm">{concern.concern_type==='repeated_lateness'?'Repeated late arrivals':concern.concern_type==='frequent_absence'?'Frequent absences':'Unexplained absences'}: {concern.observed_count} of {concern.threshold} required in the last {concern.lookback_instructional_days} instructional days.</p>
      <p className="text-xs text-muted">Dates: {concern.window_start} to {concern.window_end} · Parent notification: {concern.parent_notified_at?'sent':'pending'}</p>
      <div className="mt-2 flex flex-wrap gap-2">
       {!concern.parent_notified_at&&<Button size="sm" variant="secondary" onClick={()=>void notifyGuardian(concern)}>Notify parent after review</Button>}

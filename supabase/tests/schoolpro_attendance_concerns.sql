@@ -39,7 +39,8 @@ begin
 
   fn:=pg_get_functiondef('public.schoolpro_attendance_calendar_summary(uuid,text,text,uuid,uuid,date,date)'::regprocedure);
   if position('eligible_dates date[]' in fn)=0
-     or position('array_append(v_open_dates,v_day)' in fn)=0 then
+     or position('array_append(v_open_dates,v_day)' in fn)=0
+     or position('schoolpro_enrollment_history' in fn)=0 then
     raise exception 'Calendar summary must return the exact eligible instructional dates for reports';
   end if;
 
@@ -48,6 +49,7 @@ begin
      or position('term_start_date' in fn)=0
      or position('admission_date' in fn)=0
      or position('transferred_out_at' in fn)=0
+     or position('schoolpro_enrollment_history' in fn)=0
      or position('non-instructional school day' in fn)=0 then
     raise exception 'Daily attendance validation must use the same timetable and calendar exception rules as term summaries';
   end if;

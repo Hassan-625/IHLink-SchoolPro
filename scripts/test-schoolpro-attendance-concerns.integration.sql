@@ -565,10 +565,10 @@ begin
  end if;
  if (select count(*) from public.schoolpro_notifications
      where user_id in ('10000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000003')
-       and kind='attendance_concern')<>3 then
-  raise exception 'Form Master and school authorities were not notified (count %, members %)',
-   (select count(*) from public.schoolpro_notifications where user_id in ('10000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000003') and kind='attendance_concern'),
-   (select jsonb_agg(jsonb_build_object('user_id',user_id,'role',role,'status',status)) from public.schoolpro_members where school_id='20000000-0000-0000-0000-000000000001');
+       and kind='attendance_concern'
+       and event_key like 'attendance-concern:'||cid::text||':staff:%')<>3 then
+  raise exception 'Form Master and school authorities were not notified for the repeated-lateness concern (count %)',
+   (select count(*) from public.schoolpro_notifications where user_id in ('10000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000003') and kind='attendance_concern' and event_key like 'attendance-concern:'||cid::text||':staff:%');
  end if;
  if exists(select 1 from public.schoolpro_notifications where user_id='10000000-0000-0000-0000-000000000004' and kind='attendance_concern') then
   raise exception 'Guardian was notified before school review in after_review mode';

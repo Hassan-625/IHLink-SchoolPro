@@ -613,7 +613,7 @@ begin
     raise exception 'Only the proprietor or school administrator can configure instructional weekdays';
   end if;
   if p_instructional_days is null or cardinality(p_instructional_days)=0
-     or exists(select 1 from pg_catalog.unnest(p_instructional_days) d where d<1 or d>7)
+     or exists(select 1 from pg_catalog.unnest(p_instructional_days) d where d is null or d<1 or d>7)
      or cardinality(p_instructional_days)<>(select count(distinct d) from pg_catalog.unnest(p_instructional_days) d) then
     raise exception 'Choose at least one unique instructional weekday from Monday through Sunday';
   end if;

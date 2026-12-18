@@ -525,6 +525,7 @@ set search_path=''
 as $function$
 declare
   v_exception_type text;
+  v_weekday_count integer;
 begin
   if not exists(select 1 from public.schoolpro_instructional_calendar_settings s
     where s.school_id=p_school and s.session=p_session and s.is_configured) then
@@ -566,6 +567,11 @@ begin
         and t.weekday=extract(isodow from p_day)::smallint);
   end if;
 
+  select count(*)::integer into v_weekday_count from public.schoolpro_instructional_weekdays w
+  where w.school_id=p_school and w.session=p_session;
+  if v_weekday_count<>7 then
+    raise exception 'The configured weekly instructional pattern must define all seven weekdays';
+  end if;
   return exists(select 1 from public.schoolpro_instructional_weekdays w
     where w.school_id=p_school and w.session=p_session
       and w.iso_weekday=extract(isodow from p_day)::smallint and w.is_instructional);
@@ -659,6 +665,12 @@ begin
     else
       v_source:='configured_weekdays';
     end if;
+  end if;
+
+  if v_source='configured_weekdays' and
+     (select count(*) from public.schoolpro_instructional_weekdays w
+      where w.school_id=p_school and w.session=p_session)<>7 then
+    raise exception 'The configured weekly instructional pattern must define all seven weekdays';
   end if;
 
   if v_period_end<v_period_start or v_enrollment_end<v_enrollment_start then

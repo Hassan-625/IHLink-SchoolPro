@@ -8,6 +8,7 @@ type ExceptionType='public_holiday'|'school_holiday'|'emergency_closure'|'make_u
 type CalendarException={id:string;calendar_date:string;exception_type:ExceptionType;title:string;notes:string|null};
 type AttendanceImpact='ordinary'|'instructional_activity'|'school_closure'|'make_up_instructional_day';
 type CalendarEvent={id:string;title:string;event_date:string;end_date:string|null;event_type:string|null;details:string|null;class_id:string|null;attendance_impact:AttendanceImpact};
+const WEEKDAY_LABELS=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
 const exceptionLabels:Record<ExceptionType,string>={
  public_holiday:'Public holiday',
  school_holiday:'School holiday',
@@ -25,19 +26,25 @@ export function SchoolAcademicCalendar({schoolId,canEdit=true,selectedSession}:{
  const [form,setForm]=useState({session:'',term:'First Term',start:'',end:''});
  const [busy,setBusy]=useState(false),[message,setMessage]=useState('');
  const [exceptions,setExceptions]=useState<CalendarException[]>([]),[events,setEvents]=useState<CalendarEvent[]>([]),[eventImpacts,setEventImpacts]=useState<Record<string,AttendanceImpact>>({});
+ const [instructionalWeekdays,setInstructionalWeekdays]=useState<boolean[]>([true,true,true,true,true,false,false]),[weekdaysConfigured,setWeekdaysConfigured]=useState(false);
  const [exceptionForm,setExceptionForm]=useState<{type:ExceptionType;title:string;notes:string;start:string;end:string}>({type:'school_holiday',title:'',notes:'',start:'',end:''});
  const load=useCallback(async()=>{
   if(!supabase||!schoolId)return;
   const activeSession=form.session||selectedSession;
-  if(!activeSession){setRows([]);setExceptions([]);setEvents([]);return;}
-  const [a,b,c,d]=await Promise.all([
+  if(!activeSession){setRows([]);setExceptions([]);setEvents([]);setWeekdaysConfigured(false);return;}
+  const [a,b,c,d,e,f]=await Promise.all([
    supabase.from('schoolpro_result_term_settings').select('id,session,term,term_start_date,term_end_date').eq('school_id',schoolId).eq('session',activeSession).order('term_start_date'),
    supabase.rpc('schoolpro_current_academic_period',{p_school:schoolId}),
    supabase.from('schoolpro_instructional_calendar_exceptions').select('id,calendar_date,exception_type,title,notes').eq('school_id',schoolId).eq('session',activeSession).order('calendar_date'),
-   supabase.from('schoolpro_calendar_events').select('id,title,event_date,end_date,event_type,details,class_id,attendance_impact').eq('school_id',schoolId).or('session.is.null,session.eq.'+activeSession).order('event_date')
+   supabase.from('schoolpro_calendar_events').select('id,title,event_date,end_date,event_type,details,class_id,attendance_impact').eq('school_id',schoolId).or('session.is.null,session.eq.'+activeSession).order('event_date'),
+   supabase.from('schoolpro_instructional_calendar_settings').select('is_configured').eq('school_id',schoolId).eq('session',activeSession).maybeSingle(),
+   supabase.from('schoolpro_instructional_weekdays').select('iso_weekday,is_instructional').eq('school_id',schoolId).eq('session',activeSession).order('iso_weekday')
   ]);
-  if(a.error||b.error||c.error||d.error){setMessage('The academic calendar could not be loaded. Check calendar access and migration status.');return;}
+  if(a.error||b.error||c.error||d.error||e.error||f.error){setMessage('The academic calendar could not be loaded. Check calendar access and migration status.');return;}
   setRows(a.data||[]);setPeriod(b.data);setExceptions((c.data||[]) as CalendarException[]);setEvents((d.data||[]) as CalendarEvent[]);setEventImpacts({});
+  const weekdayRows=(f.data||[]) as Array<{iso_weekday:number;is_instructional:boolean}>;
+  setWeekdaysConfigured(!!e.data?.is_configured&&weekdayRows.length===7);
+  setInstructionalWeekdays(weekdayRows.length===7?Array.from({length:7},(_,i)=>!!weekdayRows.find(w=>w.iso_weekday===i+1)?.is_instructional):[true,true,true,true,true,false,false]);
  },[schoolId,selectedSession,form.session]);
  useEffect(()=>{if(selectedSession)setForm({session:selectedSession,term:'First Term',start:'',end:''});},[selectedSession]);
  useEffect(()=>{setRows([]);setPeriod(null);void load();},[load]);
@@ -48,6 +55,19 @@ export function SchoolAcademicCalendar({schoolId,canEdit=true,selectedSession}:{
    if(r.error){setMessage('Check the session and dates. Academic terms must not overlap.');return;}
    setMessage('Academic calendar saved. Current periods will change automatically on these dates.');await load();
   }catch{setMessage('The calendar could not be saved. Try again.');}finally{setBusy(false);}
+ }
+ async function saveInstructionalWeekdays(){
+  if(!supabase||busy||!canEdit||!activeSession)return;
+  const selected=instructionalWeekdays.map((enabled,index)=>enabled?index+1:null).filter((day):day is number=>day!==null);
+  if(!selected.length){setMessage('Select at least one instructional weekday.');return;}
+  setBusy(true);setMessage('');
+  try{
+   const result=await (supabase as any).rpc('schoolpro_save_instructional_weekdays',{
+    p_school:schoolId,p_session:activeSession,p_instructional_days:selected
+   });
+   if(result.error){setMessage(result.error.message||'The weekly instructional pattern could not be saved.');return;}
+   setMessage('Weekly instructional pattern saved for this session.');await load();
+  }catch{setMessage('The weekly instructional pattern could not be saved.');}finally{setBusy(false);}
  }
  async function saveException(){
   if(!supabase||busy||!form.session||!exceptionForm.title.trim()||!exceptionForm.start||!exceptionForm.end)return;
@@ -108,6 +128,14 @@ export function SchoolAcademicCalendar({schoolId,canEdit=true,selectedSession}:{
    <div className="sm:col-span-2"><Button disabled={busy||!activeSession||!exceptionForm.title.trim()||!exceptionForm.start||!exceptionForm.end} onClick={()=>void saveException()}>{busy?'Saving…':'Save calendar exception'}</Button></div>
   </div>}
   <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[620px] text-left text-sm"><thead><tr className="border-b"><th className="p-2">Date</th><th className="p-2">Type</th><th className="p-2">Title / reason</th><th className="p-2">Notes</th><th className="p-2">Action</th></tr></thead><tbody>{exceptions.map(row=><tr key={row.id} className="border-b"><td className="p-2 whitespace-nowrap">{row.calendar_date}</td><td className="p-2">{exceptionLabels[row.exception_type]}</td><td className="p-2">{row.title}</td><td className="p-2">{row.notes||'—'}</td><td className="p-2">{canEdit&&<Button size="sm" variant="secondary" disabled={busy} onClick={()=>void removeException(row)}>Remove</Button>}</td></tr>)}</tbody></table>{!exceptions.length&&<p className="p-3 text-sm text-slate-500">No holiday or make-up-day exceptions are configured for this session.</p>}</div>
+ </section>
+ <section className="mb-5 min-w-0 rounded-xl border p-4">
+  <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold">Weekly instructional days</h2><span className="text-xs text-slate-500">{weekdaysConfigured?'Configured':'Not configured'}</span></div>
+  <p className="mt-1 text-sm text-slate-600">Class-specific timetable entries take priority, followed by a school-wide timetable. This weekly pattern is the explicit fallback when neither timetable is configured. The suggested Monday–Friday selection is only a draft until an administrator saves it.</p>
+  <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+   {WEEKDAY_LABELS.map((day,index)=><label key={day} className="flex items-center gap-2 rounded-lg border p-3 text-sm"><input type="checkbox" disabled={!canEdit||busy} checked={instructionalWeekdays[index]} onChange={e=>setInstructionalWeekdays(v=>v.map((value,i)=>i===index?e.target.checked:value))}/>{day}</label>)}
+  </div>
+  {canEdit&&<div className="mt-3 flex flex-wrap items-center gap-3"><Button disabled={busy||!instructionalWeekdays.some(Boolean)} onClick={()=>void saveInstructionalWeekdays()}>{busy?'Saving…':'Save weekly pattern'}</Button><span className="text-xs text-slate-500">Saved pattern: {instructionalWeekdays.filter(Boolean).length} instructional days per week.</span></div>}
  </section>
  <section className="mb-5 min-w-0 rounded-xl border p-4">
   <h2 className="text-lg font-bold">Events and instructional-day impact</h2>

@@ -597,6 +597,21 @@ $function$;
 revoke all on function private.schoolpro_is_instructional_day(uuid,text,uuid,date) from public,anon;
 grant execute on function private.schoolpro_is_instructional_day(uuid,text,uuid,date) to authenticated;
 
+create or replace function private.schoolpro_can_manage_instructional_calendar(p_school uuid)
+returns boolean language sql stable security definer set search_path=''
+as $function$
+  select auth.uid() is not null and private.is_active_account() and (
+    private.is_admin(array['super_admin']::public.user_role[])
+    or exists(select 1 from public.schoolpro_schools s
+      where s.id=p_school and s.owner_id=auth.uid())
+    or exists(select 1 from public.schoolpro_members m
+      where m.school_id=p_school and m.user_id=auth.uid()
+        and m.status='active' and m.role in ('proprietor','administrator'))
+  );
+$function$;
+revoke all on function private.schoolpro_can_manage_instructional_calendar(uuid) from public,anon;
+grant execute on function private.schoolpro_can_manage_instructional_calendar(uuid) to authenticated;
+
 create or replace function public.schoolpro_save_instructional_weekdays(
   p_school uuid,p_session text,p_instructional_days smallint[]
 )

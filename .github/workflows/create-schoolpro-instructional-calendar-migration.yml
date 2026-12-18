@@ -1,7 +1,5 @@
 # Workflow bootstrap trigger: generate the migration on this branch only.
-# Triggered to obtain a fresh CLI-generated timestamp for the calendar extension.
 name: Create SchoolPro instructional calendar migration
-
 on:
   push:
     branches:
@@ -9,14 +7,11 @@ on:
     paths:
       - .github/workflows/create-schoolpro-instructional-calendar-migration.yml
   workflow_dispatch:
-
 permissions:
   contents: write
-
 concurrency:
   group: schoolpro-instructional-calendar-migration
   cancel-in-progress: false
-
 jobs:
   create-migration:
     runs-on: ubuntu-latest
@@ -26,12 +21,10 @@ jobs:
         with:
           ref: ${{ github.ref_name }}
           persist-credentials: true
-
       - name: Install stable Supabase CLI
         uses: supabase/setup-cli@v3
         with:
           version: 3.7.0
-
       - name: Create timestamped migration with Supabase CLI
         id: migration
         shell: bash
@@ -39,8 +32,8 @@ jobs:
           set -euo pipefail
           supabase --version
           output="$(supabase migration new schoolpro_instructional_calendar)"
-          printf '%s\\n' "$output"
-          migration_file="$(printf '%s\\n' "$output" | sed -n 's/^Created new migration at //p' | tail -n 1)"
+          printf '%s\n' "$output"
+          migration_file="$(printf '%s\n' "$output" | sed -n 's/^Created new migration at //p' | tail -n 1)"
           if [ -z "$migration_file" ] || [ ! -f "$migration_file" ]; then
             echo "Supabase CLI did not report a generated migration file."
             exit 1
@@ -52,7 +45,6 @@ jobs:
           test -s "$migration_file"
           echo "Generated file: $migration_file"
           echo "file=$migration_file" >> "$GITHUB_OUTPUT"
-
       - name: Commit generated migration
         shell: bash
         run: |

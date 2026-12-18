@@ -313,7 +313,7 @@ begin
   -- A session without all seven configured weekdays is not attendance-ready.
   perform pg_temp.assert_schoolpro_attendance_insert_rejected(
     v_school,v_class_one,v_student_one,v_owner,date '2027-09-06','2027/2028',
-    'Configure all seven instructional weekdays');
+    'Configure the weekly instructional pattern before calculating attendance');
 
   -- A different school's calendar must not inherit this school's readiness.
   perform pg_temp.assert_schoolpro_attendance_insert_rejected(

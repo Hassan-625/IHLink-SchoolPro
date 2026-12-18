@@ -65,45 +65,55 @@ create index schoolpro_attendance_concern_events_lookup_idx
   on public.schoolpro_attendance_concern_events(concern_id,created_at);
 
 alter table public.schoolpro_attendance_concern_settings enable row level security;
+create or replace function private.schoolpro_can_read_attendance_concern(p_school uuid,p_class uuid,p_student uuid)
+returns boolean language sql stable security definer set search_path=''
+as $function$
+  select auth.uid() is not null and private.is_active_account() and (
+    private.has_school_access(p_school,array['proprietor','administrator','vice_principal','head_teacher','discipline_master']::public.school_member_role[])
+    or exists (
+      select 1 from public.schoolpro_classes c
+      join public.schoolpro_members m on m.id=c.form_teacher_id and m.school_id=c.school_id
+      where c.id=p_class and c.school_id=p_school and c.archived_at is null
+        and m.user_id=auth.uid() and m.status='active'
+        and m.role::text in ('teacher','class_teacher')
+    )
+    or exists (
+      select 1 from public.schoolpro_guardian_links gl
+      where gl.school_id=p_school and gl.student_id=p_student
+        and gl.guardian_user_id=auth.uid() and gl.status='active'
+    )
+  );
+$function$;
+revoke all on function private.schoolpro_can_read_attendance_concern(uuid,uuid,uuid) from public,anon;
+grant execute on function private.schoolpro_can_read_attendance_concern(uuid,uuid,uuid) to authenticated;
+
+
 alter table public.schoolpro_attendance_concerns enable row level security;
 alter table public.schoolpro_attendance_concern_events enable row level security;
 
-create policy "Attendance concern settings school read"
+create policy "Attendance concern settings leaders read"
   on public.schoolpro_attendance_concern_settings for select to authenticated
-  using (private.has_school_access(school_id));
+  using (private.has_school_access(school_id, array['proprietor','administrator']::public.school_member_role[]));
 create policy "Attendance concern settings leaders manage"
   on public.schoolpro_attendance_concern_settings for all to authenticated
   using (private.has_school_access(school_id, array['proprietor','administrator']::public.school_member_role[]))
   with check (private.has_school_access(school_id, array['proprietor','administrator']::public.school_member_role[]));
 
-create policy "Attendance concerns school and linked guardians read"
+create policy "Attendance concerns assigned staff and linked guardians read"
   on public.schoolpro_attendance_concerns for select to authenticated
-  using (
-    private.has_school_access(school_id)
-    or exists (
-      select 1 from public.schoolpro_guardian_links gl
-      where gl.school_id=schoolpro_attendance_concerns.school_id
-        and gl.student_id=schoolpro_attendance_concerns.student_id
-        and gl.guardian_user_id=auth.uid() and gl.status='active'
-    )
-  );
+  using (private.schoolpro_can_read_attendance_concern(school_id,class_id,student_id));
 create policy "Attendance concern leaders update"
   on public.schoolpro_attendance_concerns for update to authenticated
   using (private.has_school_access(school_id, array['proprietor','administrator']::public.school_member_role[]))
   with check (private.has_school_access(school_id, array['proprietor','administrator']::public.school_member_role[]));
 
-create policy "Attendance concern events school and linked guardians read"
+create policy "Attendance concern events assigned staff and linked guardians read"
   on public.schoolpro_attendance_concern_events for select to authenticated
-  using (
-    private.has_school_access(school_id)
-    or exists (
-      select 1 from public.schoolpro_attendance_concerns c
-      join public.schoolpro_guardian_links gl
-        on gl.school_id=c.school_id and gl.student_id=c.student_id
-      where c.id=schoolpro_attendance_concern_events.concern_id
-        and gl.guardian_user_id=auth.uid() and gl.status='active'
-    )
-  );
+  using (exists (
+    select 1 from public.schoolpro_attendance_concerns c
+    where c.id=schoolpro_attendance_concern_events.concern_id
+      and private.schoolpro_can_read_attendance_concern(c.school_id,c.class_id,c.student_id)
+  ));
 
 revoke all on public.schoolpro_attendance_concern_settings from public,anon;
 revoke all on public.schoolpro_attendance_concerns from public,anon;

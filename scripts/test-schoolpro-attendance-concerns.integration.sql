@@ -608,6 +608,28 @@ begin
 end
 $unexplained_assert$;
 
+-- Adding a reason later reconciles an open unexplained-absence concern without erasing its audit history.
+update public.schoolpro_attendance
+set notes='Parent supplied an explanation after the school follow-up'
+where student_id='50000000-0000-0000-0000-000000000001'
+  and attendance_date=date '2026-09-26';
+
+do $reason_correction_assert$
+begin
+ if not exists(select 1 from public.schoolpro_attendance_concerns
+  where student_id='50000000-0000-0000-0000-000000000001'
+    and concern_type='unexplained_absence' and status='resolved'
+    and observed_count=1 and resolution_note like 'Automatically closed%') then
+  raise exception 'Adding an absence reason did not reconcile the open unexplained-absence concern';
+ end if;
+ if not exists(select 1 from public.schoolpro_attendance_concern_events
+  where event_type='attendance_reconciled'
+    and details->>'concern_type'='unexplained_absence') then
+  raise exception 'Attendance correction did not preserve a concern reconciliation audit event';
+ end if;
+end
+$reason_correction_assert$;
+
 -- Parent notification is blocked until the Form Master records the school review.
 do $review_gate_assert$
 begin

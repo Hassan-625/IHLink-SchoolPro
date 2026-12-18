@@ -91,6 +91,24 @@ grant execute on function private.schoolpro_can_read_attendance_concern(uuid,uui
 alter table public.schoolpro_attendance_concerns enable row level security;
 alter table public.schoolpro_attendance_concern_events enable row level security;
 
+insert into public.schoolpro_attendance_concern_settings(school_id)
+select s.id from public.schoolpro_schools s
+on conflict (school_id) do nothing;
+
+create or replace function private.schoolpro_seed_attendance_concern_settings()
+returns trigger language plpgsql security definer set search_path=''
+as $function$
+begin
+  insert into public.schoolpro_attendance_concern_settings(school_id)
+  values(new.id) on conflict (school_id) do nothing;
+  return new;
+end;
+$function$;
+revoke all on function private.schoolpro_seed_attendance_concern_settings() from public,anon,authenticated;
+create trigger schoolpro_seed_attendance_concern_settings
+after insert on public.schoolpro_schools
+for each row execute function private.schoolpro_seed_attendance_concern_settings();
+
 create policy "Attendance concern settings leaders read"
   on public.schoolpro_attendance_concern_settings for select to authenticated
   using (private.has_school_access(school_id, array['proprietor','administrator']::public.school_member_role[]));
@@ -175,7 +193,6 @@ declare
   v_lookback integer;
   v_count integer;
   v_start date;
-  v_mode text;
 begin
   if tg_op='DELETE' then
     v_school:=old.school_id; v_student:=old.student_id; v_class:=old.class_id;
@@ -189,7 +206,7 @@ begin
 
   select * into v_settings from public.schoolpro_attendance_concern_settings
    where school_id=v_school and enabled=true;
-  if not found then return coalesce(new,old); end if;
+  if not found then return null; end if;
 
   select c.form_teacher_id into v_form_master
     from public.schoolpro_classes c where c.id=v_class and c.school_id=v_school;
@@ -268,7 +285,9 @@ begin
       v_school,v_concern,'staff_escalation_sent',jsonb_build_object('recipient_group','form_master_and_school_authorities')
     );
 
-    if v_settings.guardian_notification_mode='immediate' then
+    if v_settings.guardian_notification_mode='immediate'
+       and exists(select 1 from public.schoolpro_guardian_links gl
+         where gl.school_id=v_school and gl.student_id=v_student and gl.status='active') then
       insert into public.schoolpro_notifications(school_id,user_id,title,message,kind,href,event_key)
       select v_school,gl.guardian_user_id,
         case when v_type='repeated_lateness' then 'Attendance punctuality concern' else 'Attendance absence concern' end,
@@ -310,6 +329,11 @@ begin
         and m.user_id=auth.uid() and m.status='active'
     )
   ) then raise exception 'You are not authorised to review this attendance concern'; end if;
+
+  if not exists(select 1 from public.schoolpro_guardian_links gl
+    where gl.school_id=v_concern.school_id and gl.student_id=v_concern.student_id and gl.status='active') then
+    raise exception 'No active parent or guardian account is linked to this student';
+  end if;
 
   insert into public.schoolpro_notifications(school_id,user_id,title,message,kind,href,event_key)
   select v_concern.school_id,gl.guardian_user_id,

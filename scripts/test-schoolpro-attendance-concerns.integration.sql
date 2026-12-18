@@ -72,9 +72,15 @@ returns boolean language sql stable security definer set search_path=''
 as $$
  select exists(select 1 from public.schoolpro_members m where m.school_id=p_school
   and m.user_id=auth.uid() and m.status='active' and m.role=any(select unnest(p_roles)::text))
-$;
-create function private.schoolpro_valid_session(p_session text) returns boolean language sql stable as $
- select p_session ~ '^[0-9]{4}/[0-9]{4}
+$$;
+create function private.schoolpro_valid_session(p_session text)
+returns boolean language sql stable as $$
+ select p_session ~ '^[0-9]{4}/[0-9]{4}$'
+$$;
+create function private.schoolpro_can_manage_instructional_calendar(p_school uuid)
+returns boolean language sql stable as $$
+ select private.has_school_access(p_school,array['proprietor','administrator']::public.school_member_role[])
+$$;
 grant select,insert,update,delete on all tables in schema public to authenticated;
 grant execute on all functions in schema private to authenticated;
 \ir ../supabase/migrations/20261218060411_schoolpro_attendance_concerns.sql

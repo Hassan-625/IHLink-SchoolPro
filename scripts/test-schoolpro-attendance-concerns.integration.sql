@@ -306,6 +306,59 @@ end
 $result_access_after_correction$;
 select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
 
+-- A later emergency calendar correction invalidates the submitted denominator until Form Master reconciliation.
+insert into public.schoolpro_instructional_calendar_exceptions(school_id,session,calendar_date,exception_type)
+values('20000000-0000-0000-0000-000000000001','2026/2027',date '2026-10-05','school_holiday');
+
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000004',false);
+do $calendar_change_blocks_result$
+declare v record;
+begin
+ select * into v from private.schoolpro_result_access(
+  '50000000-0000-0000-0000-000000000002','First Term','2026/2027'
+ );
+ if v.allowed is distinct from false or position('calendar changed' in coalesce(v.reason,''))=0 then
+  raise exception 'Result release must stop when the calendar invalidates a submitted cumulative summary: %',row_to_json(v);
+ end if;
+end
+$calendar_change_blocks_result$;
+
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
+select public.schoolpro_save_attendance_period_summary(
+ '20000000-0000-0000-0000-000000000001',
+ '40000000-0000-0000-0000-000000000002',
+ '50000000-0000-0000-0000-000000000002',
+ '2026/2027','First Term',11,1,1,2,'Reconciled after the school added an additional holiday to the calendar.'
+);
+
+do $calendar_change_reconciled$
+begin
+ if not exists(select 1 from public.schoolpro_attendance_period_summaries
+  where student_id='50000000-0000-0000-0000-000000000002' and term='First Term'
+    and revision=3 and open_days=15 and attendance_percentage=80.00) then
+  raise exception 'Cumulative summary was not reconciled to the revised calendar';
+ end if;
+ if (select count(*) from public.schoolpro_attendance_period_summary_events
+     where event_type in ('submitted','corrected'))<>3 then
+  raise exception 'Calendar-driven cumulative correction audit event is missing';
+ end if;
+end
+$calendar_change_reconciled$;
+
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000004',false);
+do $result_access_after_calendar_reconciliation$
+declare v record;
+begin
+ select * into v from private.schoolpro_result_access(
+  '50000000-0000-0000-0000-000000000002','First Term','2026/2027'
+ );
+ if v.allowed is distinct from true then
+  raise exception 'Result access should resume after calendar and cumulative totals reconcile: %',row_to_json(v);
+ end if;
+end
+$result_access_after_calendar_reconciliation$;
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
+
 do $daily_summary_overlap_assert$
 begin
  begin

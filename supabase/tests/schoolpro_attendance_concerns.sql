@@ -77,7 +77,9 @@ begin
      or position('schoolpro_is_instructional_day' in fn)=0
      or position('nullif(btrim(a.notes)' in fn)=0
      or position('schoolpro_guardian_links' in fn)=0
-     or position('schoolpro_notifications' in fn)=0 then
+     or position('schoolpro_notifications' in fn)=0
+     or position('attendance_reconciled' in fn)=0
+     or position('Automatically closed after an attendance correction' in fn)=0 then
     raise exception 'Attendance concern evaluator does not apply configured thresholds and notification routing';
   end if;
 

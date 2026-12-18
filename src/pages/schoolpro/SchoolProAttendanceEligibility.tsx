@@ -16,7 +16,7 @@ type Student={id:string;first_name:string;middle_name?:string|null;last_name:str
 type Attendance={student_id:string;attendance_date:string;status:'present'|'absent'|'late'|'excused';notes?:string|null};
 type ClassRow={id:string;name:string;arm:string;form_teacher_id?:string|null};
 type Concern={id:string;student_id:string;concern_type:'repeated_lateness'|'frequent_absence'|'unexplained_absence';observed_count:number;threshold:number;lookback_instructional_days:number;window_start:string;window_end:string;status:string;parent_notified_at:string|null;last_triggered_at:string};
-type CalendarDaySummary={open_days:number;calendar_source:string;period_start:string;period_end:string;enrollment_start:string;enrollment_end:string};
+type CalendarDaySummary={open_days:number;calendar_source:string;period_start:string;period_end:string;enrollment_start:string;enrollment_end:string;eligible_dates:string[]};
 type TermSetting={term:string;term_start_date:string;term_end_date:string};
 type CumulativeSummary={id:string;student_id:string;period_start:string;period_end:string;present_days:number;late_days:number;absent_days:number;excused_days:number;open_days:number;attendance_percentage:number;punctuality_percentage:number|null;status:string;revision:number;correction_note:string|null};
 type SummaryDraft={present_days:string;late_days:string;absent_days:string;excused_days:string};
@@ -190,7 +190,7 @@ export function SchoolProAttendanceEligibility(){
   setResolutionNote('');setSettingsMessage('Attendance concern resolved with an audit note.');await load();
  }
  const report=useMemo(()=>students.filter(s=>s.class_id===classId).map(s=>{
-  const own=records.filter(r=>r.student_id===s.id);
+  const own=records.filter(r=>r.student_id===s.id&&calendarDays[s.id]?.eligible_dates?.includes(r.attendance_date));
   const saved=savedSummaries[s.id];
   const present=saved?.present_days??own.filter(r=>r.status==='present').length;
   const late=saved?.late_days??own.filter(r=>r.status==='late').length;

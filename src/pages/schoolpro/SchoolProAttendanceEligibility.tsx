@@ -23,16 +23,23 @@ export function SchoolProAttendanceEligibility(){
  const admin=profile?.role==='super_admin'||['proprietor','administrator','super_administrator','super_admin'].includes(role);
  const [classes,setClasses]=useState<ClassRow[]>([]),[classId,setClassId]=useState(''),[students,setStudents]=useState<Student[]>([]),[records,setRecords]=useState<Attendance[]>([]);
  const [start,setStart]=useState(today.slice(0,4)+'-01-01'),[end,setEnd]=useState(today),[loading,setLoading]=useState(false),[error,setError]=useState('');
+ const [threshold,setThreshold]=useState(75),[enforcementEnabled,setEnforcementEnabled]=useState(false),[classDays,setClassDays]=useState<number|null>(null),[fullTermRange,setFullTermRange]=useState(false);
  const load=useCallback(async()=>{
   if(!supabase||!ctx.schoolId||!session||!user)return;
   setLoading(true);setError('');
-  const [cr,mr,sr]=await Promise.all([
+  const [cr,mr,sr,fr,tr]=await Promise.all([
    supabase.from('schoolpro_classes').select('id,name,arm,form_teacher_id').eq('school_id',ctx.schoolId).is('archived_at',null).order('name'),
    supabase.from('schoolpro_members').select('id,role').eq('school_id',ctx.schoolId).eq('user_id',user.id).eq('status','active').maybeSingle(),
-   fetchSchoolRows(supabase.from('schoolpro_students').select('id,first_name,middle_name,last_name,admission_number,class_id,class_name,status').eq('school_id',ctx.schoolId).order('first_name'))
+   fetchSchoolRows(supabase.from('schoolpro_students').select('id,first_name,middle_name,last_name,admission_number,class_id,class_name,status').eq('school_id',ctx.schoolId).order('first_name')),
+   supabase.from('schoolpro_finance_settings').select('block_results_for_attendance,minimum_attendance_percent').eq('school_id',ctx.schoolId).maybeSingle(),
+   supabase.from('schoolpro_result_term_settings').select('term_start_date,term_end_date,class_days').eq('school_id',ctx.schoolId).eq('session',session).eq('term_start_date',start).eq('term_end_date',end).maybeSingle()
   ]);
-  const issue=cr.error||mr.error||sr.error;
+  const issue=cr.error||mr.error||sr.error||fr.error||tr.error;
   if(issue){setError(customerMessage(issue.message));setClasses([]);setStudents([]);setRecords([]);setLoading(false);return;}
+  setThreshold(Number(fr.data?.minimum_attendance_percent??75));
+  setEnforcementEnabled(!!fr.data?.block_results_for_attendance);
+  setClassDays(tr.data?.class_days?Number(tr.data.class_days):null);
+  setFullTermRange(!!tr.data);
   const member=mr.data as {id:string;role:string}|null;
   const assigned=member&&['teacher','class_teacher'].includes(member.role)?(cr.data||[]).filter((x:ClassRow)=>x.form_teacher_id===member.id):[];
   const allowed=admin?(cr.data||[]):assigned;
@@ -51,23 +58,25 @@ export function SchoolProAttendanceEligibility(){
  const report=useMemo(()=>students.filter(s=>s.class_id===classId).map(s=>{
   const own=records.filter(r=>r.student_id===s.id);
   const present=own.filter(r=>r.status==='present').length,late=own.filter(r=>r.status==='late').length,absent=own.filter(r=>r.status==='absent').length,excused=own.filter(r=>r.status==='excused').length;
-  const counted=present+late+absent,rate=counted?((present+late)/counted)*100:null;
-  return {student:s,present,late,absent,excused,counted,rate,below:rate!==null&&rate<75};
- }),[students,classId,records]);
+  const counted=present+late+absent,excusedDays=new Set(own.filter(r=>r.status==='excused').map(r=>r.attendance_date)).size;
+  const expectedDays=classDays!==null?Math.max(classDays,new Set(own.map(r=>r.attendance_date)).size)-excusedDays:counted;
+  const rate=expectedDays>0?((present+late)/expectedDays)*100:fullTermRange?0:null;
+  return {student:s,present,late,absent,excused,counted,rate,below:rate!==null&&rate<threshold};
+ }),[students,classId,records,classDays,threshold,fullTermRange]);
  const below=report.filter(x=>x.below).length,eligible=report.filter(x=>x.rate!==null&&!x.below).length,unrecorded=report.filter(x=>x.rate===null).length;
  const userName=profile?[profile.first_name,profile.last_name].filter(Boolean).join(' ')||profile.email:'School User';
- return <ModulePage product="schoolpro" sections={schoolSections} title="Attendance Eligibility (75%)" description="Monitor attendance against the 75% threshold for the selected academic session and date range. This report flags attendance risk; it does not automatically block examinations or promotion." userName={userName} userRole="School Educator" metrics={[{label:'Class size',value:String(report.length)},{label:'At / above 75%',value:String(eligible)},{label:'Below 75%',value:String(below),tone:below?'text-rose-600':undefined},{label:'No records',value:String(unrecorded)}]}>
+ return <ModulePage product="schoolpro" sections={schoolSections} title={`Attendance Eligibility (${threshold}%)`} description={`Monitor attendance against the school's configured ${threshold}% threshold. Result-release enforcement is ${enforcementEnabled?'enabled':'disabled'} in Fees & Finance; this report does not block examinations or promotion.`} userName={userName} userRole="School Educator" metrics={[{label:'Class size',value:String(report.length)},{label:`At / above ${threshold}%`,value:String(eligible)},{label:`Below ${threshold}%`,value:String(below),tone:below?'text-rose-600':undefined},{label:'No records',value:String(unrecorded)}]}>
   {error&&<p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
   <Card><div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
    <label className="text-sm font-semibold">Class<select className="mt-1 w-full rounded-lg border p-2.5" value={classId} onChange={e=>setClassId(e.target.value)}>{classes.map(c=><option key={c.id} value={c.id}>{c.name} {c.arm}</option>)}</select></label>
    <label className="text-sm font-semibold">From<input type="date" className="mt-1 w-full rounded-lg border p-2.5" value={start} max={end} onChange={e=>setStart(e.target.value)}/></label>
    <label className="text-sm font-semibold">To<input type="date" className="mt-1 w-full rounded-lg border p-2.5" value={end} min={start} max={today} onChange={e=>setEnd(e.target.value)}/></label>
    <div className="flex items-end"><Button className="w-full" variant="secondary" disabled={loading||!classId||!start||!end} onClick={()=>void load()} leftIcon={<RefreshCw className="h-4 w-4"/>}>{loading?'Refreshing…':'Refresh report'}</Button></div>
-  </div><p className="mt-3 text-xs text-muted">Session: {session||'Not selected'}. Present and Late count as attendance. Absent counts against attendance. Excused entries are excluded from the denominator. Students with no recorded attendance are shown separately and are not automatically classified as below 75%.</p></Card>
-  <Card padding="none" className="overflow-hidden"><div className="flex flex-wrap items-center justify-between gap-3 border-b p-4"><div className="flex items-center gap-2"><CalendarCheck2 className="h-5 w-5"/><h2 className="font-bold">Student attendance eligibility</h2></div>{status('Threshold: 75%','amber')}</div>
-   <div className="overflow-x-auto"><table className="w-full min-w-[820px] text-left text-sm"><thead className="bg-gray-50"><tr>{['Student','Admission No.','Present','Late','Absent','Excused','Attendance rate','Assessment'].map(x=><th key={x} className="p-3 text-xs uppercase text-muted">{x}</th>)}</tr></thead><tbody>{report.map(x=><tr key={x.student.id} className="border-t"><td className="p-3 font-semibold">{name(x.student)}</td><td className="p-3">{x.student.admission_number}</td><td className="p-3 tabular-nums">{x.present}</td><td className="p-3 tabular-nums">{x.late}</td><td className="p-3 tabular-nums">{x.absent}</td><td className="p-3 tabular-nums">{x.excused}</td><td className="p-3 font-semibold tabular-nums">{x.rate===null?'—':x.rate.toFixed(1)+'%'}</td><td className="p-3">{x.rate===null?status('Insufficient records','gray'):x.below?status('Below 75%','rose'):status('Meets threshold','emerald')}</td></tr>)}</tbody></table></div>
+  </div><p className="mt-3 text-xs text-muted">Session: {session||'Not selected'}. Present and Late count as attendance. Absent counts against attendance. Excused entries are excluded from the denominator. Where term school days are configured, students with no recorded attendance are assessed as 0%; otherwise, no records are shown separately.</p></Card>
+  <Card padding="none" className="overflow-hidden"><div className="flex flex-wrap items-center justify-between gap-3 border-b p-4"><div className="flex items-center gap-2"><CalendarCheck2 className="h-5 w-5"/><h2 className="font-bold">Student attendance eligibility</h2></div>{status(`Threshold: ${threshold}%`,'amber')}</div>
+   <div className="overflow-x-auto"><table className="w-full min-w-[820px] text-left text-sm"><thead className="bg-gray-50"><tr>{['Student','Admission No.','Present','Late','Absent','Excused','Attendance rate','Assessment'].map(x=><th key={x} className="p-3 text-xs uppercase text-muted">{x}</th>)}</tr></thead><tbody>{report.map(x=><tr key={x.student.id} className="border-t"><td className="p-3 font-semibold">{name(x.student)}</td><td className="p-3">{x.student.admission_number}</td><td className="p-3 tabular-nums">{x.present}</td><td className="p-3 tabular-nums">{x.late}</td><td className="p-3 tabular-nums">{x.absent}</td><td className="p-3 tabular-nums">{x.excused}</td><td className="p-3 font-semibold tabular-nums">{x.rate===null?'—':x.rate.toFixed(1)+'%'}</td><td className="p-3">{x.rate===null?status('Insufficient records','gray'):x.below?status(`Below ${threshold}%`,'rose'):status('Meets threshold','emerald')}</td></tr>)}</tbody></table></div>
    {!report.length&&<div className="p-10 text-center text-sm text-muted"><Users className="mx-auto mb-2 h-8 w-8"/>{classes.length?'No active students are enrolled in this class for the selected session.':'No classes are assigned to your account.'}</div>}
   </Card>
-  <Card><h2 className="font-bold">How the threshold is calculated</h2><p className="mt-2 text-sm text-muted">Attendance rate = (Present + Late) ÷ (Present + Late + Absent) × 100. Excused records are excluded. The report uses saved attendance entries only, for the selected session and date range. Missing register days are not assumed to be absences.</p></Card>
+  <Card><h2 className="font-bold">How the threshold is calculated</h2><p className="mt-2 text-sm text-muted">Attendance rate = (Present + Late) ÷ expected school days, excluding excused days. For a full term date range, expected days use the configured term school-day count (or the greater recorded-day count); this matches the result-release attendance rule. For a custom partial date range, the report uses recorded non-excused days only. Missing register days are not assumed to be present.</p></Card>
  </ModulePage>;
 }

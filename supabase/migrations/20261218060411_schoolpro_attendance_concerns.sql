@@ -700,8 +700,7 @@ create or replace function private.schoolpro_can_manage_instructional_calendar(p
 returns boolean language sql stable security definer set search_path=''
 as $function$
   select auth.uid() is not null and private.is_active_account() and (
-    private.is_admin(array['super_admin']::public.user_role[])
-    or exists(select 1 from public.schoolpro_schools s
+    exists(select 1 from public.schoolpro_schools s
       where s.id=p_school and s.owner_id=auth.uid())
     or exists(select 1 from public.schoolpro_members m
       where m.school_id=p_school and m.user_id=auth.uid()

@@ -7,6 +7,8 @@ create table public.schoolpro_attendance_concern_settings (
   school_id uuid not null references public.schoolpro_schools(id) on delete cascade,
   late_threshold integer not null default 3 check (late_threshold between 1 and 100),
   late_lookback_instructional_days integer not null default 10 check (late_lookback_instructional_days between 1 and 180),
+  absence_threshold integer not null default 4 check (absence_threshold between 1 and 100),
+  absence_lookback_instructional_days integer not null default 10 check (absence_lookback_instructional_days between 1 and 180),
   unexplained_absence_threshold integer not null default 2 check (unexplained_absence_threshold between 1 and 100),
   unexplained_absence_lookback_instructional_days integer not null default 10 check (unexplained_absence_lookback_instructional_days between 1 and 180),
   guardian_notification_mode text not null default 'after_review'
@@ -26,7 +28,7 @@ create table public.schoolpro_attendance_concerns (
   class_id uuid not null references public.schoolpro_classes(id) on delete cascade,
   session text not null,
   term text not null default '',
-  concern_type text not null check (concern_type in ('repeated_lateness','unexplained_absence')),
+  concern_type text not null check (concern_type in ('repeated_lateness','frequent_absence','unexplained_absence')),
   threshold integer not null check (threshold > 0),
   observed_count integer not null check (observed_count >= threshold),
   lookback_instructional_days integer not null check (lookback_instructional_days > 0),
@@ -183,8 +185,10 @@ declare
   v_settings public.schoolpro_attendance_concern_settings%rowtype;
   v_form_master uuid;
   v_late_count integer;
+  v_absence_count integer;
   v_absent_count integer;
   v_late_start date;
+  v_absence_start date;
   v_absent_start date;
   v_window_end date;
   v_concern uuid;
@@ -222,6 +226,17 @@ begin
      order by a.attendance_date desc limit v_settings.late_lookback_instructional_days
   ) recent;
 
+  select count(*) filter(where recent.status='absent'),
+         min(recent.attendance_date) filter(where recent.status='absent')
+    into v_absence_count,v_absence_start
+  from (
+    select a.status,a.attendance_date
+      from public.schoolpro_attendance a
+     where a.school_id=v_school and a.student_id=v_student
+       and a.session=v_session and a.attendance_date<=v_window_end
+     order by a.attendance_date desc limit v_settings.absence_lookback_instructional_days
+  ) recent;
+
   select count(*) filter(where recent.status='absent' and nullif(btrim(recent.notes),'') is null),
          min(recent.attendance_date) filter(where recent.status='absent' and nullif(btrim(recent.notes),'') is null)
     into v_absent_count,v_absent_start
@@ -235,6 +250,8 @@ begin
 
   for v_type,v_threshold,v_lookback,v_count,v_start in
     select 'repeated_lateness',v_settings.late_threshold,v_settings.late_lookback_instructional_days,v_late_count,v_late_start
+    union all
+    select 'frequent_absence',v_settings.absence_threshold,v_settings.absence_lookback_instructional_days,v_absence_count,v_absence_start
     union all
     select 'unexplained_absence',v_settings.unexplained_absence_threshold,v_settings.unexplained_absence_lookback_instructional_days,v_absent_count,v_absent_start
   loop
@@ -263,7 +280,7 @@ begin
 
     insert into public.schoolpro_notifications(school_id,user_id,title,message,kind,href,event_key)
     select v_school,recipient.user_id,
-      case when v_type='repeated_lateness' then 'Repeated late arrival concern' else 'Unexplained absence concern' end,
+      case when v_type='repeated_lateness' then 'Repeated late arrival concern' when v_type='frequent_absence' then 'Frequent absence concern' else 'Unexplained absence concern' end,
       'Attendance follow-up is required for a student in your school. Review the Attendance module for dates and details.',
       'attendance_concern','/schoolpro/attendance',
       'attendance-concern:'||v_concern::text||':staff:'||recipient.user_id::text
@@ -290,7 +307,7 @@ begin
          where gl.school_id=v_school and gl.student_id=v_student and gl.status='active') then
       insert into public.schoolpro_notifications(school_id,user_id,title,message,kind,href,event_key)
       select v_school,gl.guardian_user_id,
-        case when v_type='repeated_lateness' then 'Attendance punctuality concern' else 'Attendance absence concern' end,
+        case when v_type='repeated_lateness' then 'Attendance punctuality concern' when v_type='frequent_absence' then 'Frequent absence concern' else 'Unexplained absence concern' end,
         'The school has recorded a repeated attendance concern. Please contact the school for details and follow-up.',
         'attendance_concern','/schoolpro/parent-care',
         'attendance-concern:'||v_concern::text||':guardian:'||gl.guardian_user_id::text
@@ -330,6 +347,8 @@ begin
     )
   ) then raise exception 'You are not authorised to review this attendance concern'; end if;
 
+  if v_concern.parent_notified_at is not null then return true; end if;
+
   if not exists(select 1 from public.schoolpro_guardian_links gl
     where gl.school_id=v_concern.school_id and gl.student_id=v_concern.student_id and gl.status='active') then
     raise exception 'No active parent or guardian account is linked to this student';
@@ -337,7 +356,7 @@ begin
 
   insert into public.schoolpro_notifications(school_id,user_id,title,message,kind,href,event_key)
   select v_concern.school_id,gl.guardian_user_id,
-    case when v_concern.concern_type='repeated_lateness' then 'Attendance punctuality concern' else 'Attendance absence concern' end,
+    case when v_concern.concern_type='repeated_lateness' then 'Attendance punctuality concern' when v_concern.concern_type='frequent_absence' then 'Frequent absence concern' else 'Unexplained absence concern' end,
     'The school has reviewed an attendance concern. Please contact the school for details and follow-up.',
     'attendance_concern','/schoolpro/parent-care',
     'attendance-concern:'||v_concern.id::text||':guardian:'||gl.guardian_user_id::text

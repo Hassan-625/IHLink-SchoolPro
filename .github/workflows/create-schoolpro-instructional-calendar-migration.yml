@@ -32,7 +32,7 @@ jobs:
           set -euo pipefail
           supabase --version
           before="$(find supabase/migrations -maxdepth 1 -type f -name '*_schoolpro_instructional_calendar.sql' -printf '%f\n' | sort)"
-          output="$(supabase migration new schoolpro_instructional_calendar)"
+          output="$(supabase migration new schoolpro_instructional_calendar 2>&1)"
           printf '%s\n' "$output"
           migration_file="$(printf '%s\n' "$output" | tr -d '\r' | awk -F' at ' '/Created new migration at / {print $NF}' | tail -n 1)"
           if [ -z "$migration_file" ] || [ ! -f "$migration_file" ]; then

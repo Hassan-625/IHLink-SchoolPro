@@ -1,0 +1,344 @@
+-- Configurable attendance-concern monitoring and audited staff/guardian escalation.
+-- Late attendance counts as attended; it remains a separate punctuality signal.
+-- Guardian notification defaults to after school review, not automatic messaging.
+
+create table public.schoolpro_attendance_concern_settings (
+  id uuid primary key default gen_random_uuid(),
+  school_id uuid not null references public.schoolpro_schools(id) on delete cascade,
+  late_threshold integer not null default 3 check (late_threshold between 1 and 100),
+  late_lookback_instructional_days integer not null default 10 check (late_lookback_instructional_days between 1 and 180),
+  unexplained_absence_threshold integer not null default 2 check (unexplained_absence_threshold between 1 and 100),
+  unexplained_absence_lookback_instructional_days integer not null default 10 check (unexplained_absence_lookback_instructional_days between 1 and 180),
+  guardian_notification_mode text not null default 'after_review'
+    check (guardian_notification_mode in ('after_review','immediate')),
+  enabled boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  created_by uuid,
+  updated_by uuid,
+  constraint schoolpro_attendance_concern_settings_school_key unique (school_id)
+);
+
+create table public.schoolpro_attendance_concerns (
+  id uuid primary key default gen_random_uuid(),
+  school_id uuid not null references public.schoolpro_schools(id) on delete cascade,
+  student_id uuid not null references public.schoolpro_students(id) on delete cascade,
+  class_id uuid not null references public.schoolpro_classes(id) on delete cascade,
+  session text not null,
+  term text,
+  concern_type text not null check (concern_type in ('repeated_lateness','unexplained_absence')),
+  threshold integer not null check (threshold > 0),
+  observed_count integer not null check (observed_count >= threshold),
+  lookback_instructional_days integer not null check (lookback_instructional_days > 0),
+  window_start date not null,
+  window_end date not null,
+  status text not null default 'open'
+    check (status in ('open','under_review','parent_notified','resolved')),
+  assigned_member_id uuid references public.schoolpro_members(id) on delete set null,
+  parent_notified_at timestamptz,
+  resolved_at timestamptz,
+  resolution_note text,
+  last_triggered_at timestamptz not null default now(),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint schoolpro_attendance_concerns_window_check check (window_end >= window_start)
+);
+
+create unique index schoolpro_attendance_concerns_active_key
+  on public.schoolpro_attendance_concerns(school_id,student_id,session,coalesce(term,''),concern_type)
+  where status <> 'resolved';
+create index schoolpro_attendance_concerns_school_status_idx
+  on public.schoolpro_attendance_concerns(school_id,status,last_triggered_at desc);
+create index schoolpro_attendance_concerns_student_idx
+  on public.schoolpro_attendance_concerns(student_id,session,concern_type);
+
+create table public.schoolpro_attendance_concern_events (
+  id uuid primary key default gen_random_uuid(),
+  school_id uuid not null references public.schoolpro_schools(id) on delete cascade,
+  concern_id uuid not null references public.schoolpro_attendance_concerns(id) on delete cascade,
+  actor_user_id uuid,
+  event_type text not null,
+  details jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+create index schoolpro_attendance_concern_events_lookup_idx
+  on public.schoolpro_attendance_concern_events(concern_id,created_at);
+
+alter table public.schoolpro_attendance_concern_settings enable row level security;
+alter table public.schoolpro_attendance_concerns enable row level security;
+alter table public.schoolpro_attendance_concern_events enable row level security;
+
+create policy "Attendance concern settings school read"
+  on public.schoolpro_attendance_concern_settings for select to authenticated
+  using (private.has_school_access(school_id));
+create policy "Attendance concern settings leaders manage"
+  on public.schoolpro_attendance_concern_settings for all to authenticated
+  using (private.has_school_access(school_id, array['proprietor','administrator']::public.school_member_role[]))
+  with check (private.has_school_access(school_id, array['proprietor','administrator']::public.school_member_role[]));
+
+create policy "Attendance concerns school and linked guardians read"
+  on public.schoolpro_attendance_concerns for select to authenticated
+  using (
+    private.has_school_access(school_id)
+    or exists (
+      select 1 from public.schoolpro_guardian_links gl
+      where gl.school_id=schoolpro_attendance_concerns.school_id
+        and gl.student_id=schoolpro_attendance_concerns.student_id
+        and gl.guardian_user_id=auth.uid() and gl.status='active'
+    )
+  );
+create policy "Attendance concern leaders update"
+  on public.schoolpro_attendance_concerns for update to authenticated
+  using (private.has_school_access(school_id, array['proprietor','administrator']::public.school_member_role[]))
+  with check (private.has_school_access(school_id, array['proprietor','administrator']::public.school_member_role[]));
+
+create policy "Attendance concern events school and linked guardians read"
+  on public.schoolpro_attendance_concern_events for select to authenticated
+  using (
+    private.has_school_access(school_id)
+    or exists (
+      select 1 from public.schoolpro_attendance_concerns c
+      join public.schoolpro_guardian_links gl
+        on gl.school_id=c.school_id and gl.student_id=c.student_id
+      where c.id=schoolpro_attendance_concern_events.concern_id
+        and gl.guardian_user_id=auth.uid() and gl.status='active'
+    )
+  );
+
+revoke all on public.schoolpro_attendance_concern_settings from public,anon;
+revoke all on public.schoolpro_attendance_concerns from public,anon;
+revoke all on public.schoolpro_attendance_concern_events from public,anon;
+grant select,insert,update,delete on public.schoolpro_attendance_concern_settings to authenticated;
+grant select,update on public.schoolpro_attendance_concerns to authenticated;
+grant select on public.schoolpro_attendance_concern_events to authenticated;
+
+create or replace function private.schoolpro_touch_attendance_concern_row()
+returns trigger language plpgsql set search_path=''
+as $function$
+begin
+  if tg_op='UPDATE' then
+    new.school_id:=old.school_id;
+    new.created_at:=old.created_at;
+    new.created_by:=old.created_by;
+  else
+    new.created_by:=auth.uid();
+  end if;
+  new.updated_at:=now();
+  new.updated_by:=auth.uid();
+  return new;
+end;
+$function$;
+revoke all on function private.schoolpro_touch_attendance_concern_row() from public,anon,authenticated;
+
+create trigger schoolpro_attendance_concern_settings_touch
+before insert or update on public.schoolpro_attendance_concern_settings
+for each row execute function private.schoolpro_touch_attendance_concern_row();
+
+create or replace function private.schoolpro_record_attendance_concern_event(
+  p_school uuid,p_concern uuid,p_type text,p_details jsonb default '{}'::jsonb
+) returns void language sql security definer set search_path=''
+as $function$
+  insert into public.schoolpro_attendance_concern_events(school_id,concern_id,actor_user_id,event_type,details)
+  values(p_school,p_concern,auth.uid(),p_type,coalesce(p_details,'{}'::jsonb));
+$function$;
+revoke all on function private.schoolpro_record_attendance_concern_event(uuid,uuid,text,jsonb) from public,anon,authenticated;
+
+create or replace function private.schoolpro_evaluate_attendance_concerns()
+returns trigger language plpgsql security definer set search_path=''
+as $function$
+declare
+  v_school uuid;
+  v_student uuid;
+  v_class uuid;
+  v_session text;
+  v_term text;
+  v_settings public.schoolpro_attendance_concern_settings%rowtype;
+  v_form_master uuid;
+  v_late_count integer;
+  v_absent_count integer;
+  v_late_start date;
+  v_absent_start date;
+  v_window_end date;
+  v_concern uuid;
+  v_type text;
+  v_threshold integer;
+  v_lookback integer;
+  v_count integer;
+  v_start date;
+  v_mode text;
+begin
+  if tg_op='DELETE' then
+    v_school:=old.school_id; v_student:=old.student_id; v_class:=old.class_id;
+    v_session:=old.session; v_term:=old.term; v_window_end:=old.attendance_date;
+  else
+    v_school:=new.school_id; v_student:=new.student_id; v_class:=new.class_id;
+    v_session:=new.session; v_term:=new.term; v_window_end:=new.attendance_date;
+  end if;
+  if v_session is null or v_session='' then return coalesce(new,old); end if;
+
+  select * into v_settings from public.schoolpro_attendance_concern_settings
+   where school_id=v_school and enabled=true;
+  if not found then return coalesce(new,old); end if;
+
+  select c.form_teacher_id into v_form_master
+    from public.schoolpro_classes c where c.id=v_class and c.school_id=v_school;
+
+  select count(*) filter(where recent.status='late'),
+         min(recent.attendance_date) filter(where recent.status='late')
+    into v_late_count,v_late_start
+  from (
+    select a.status,a.attendance_date
+      from public.schoolpro_attendance a
+     where a.school_id=v_school and a.student_id=v_student
+       and a.session=v_session and a.attendance_date<=v_window_end
+     order by a.attendance_date desc limit v_settings.late_lookback_instructional_days
+  ) recent;
+
+  select count(*) filter(where recent.status='absent' and nullif(btrim(recent.notes),'') is null),
+         min(recent.attendance_date) filter(where recent.status='absent' and nullif(btrim(recent.notes),'') is null)
+    into v_absent_count,v_absent_start
+  from (
+    select a.status,a.notes,a.attendance_date
+      from public.schoolpro_attendance a
+     where a.school_id=v_school and a.student_id=v_student
+       and a.session=v_session and a.attendance_date<=v_window_end
+     order by a.attendance_date desc limit v_settings.unexplained_absence_lookback_instructional_days
+  ) recent;
+
+  for v_type,v_threshold,v_lookback,v_count,v_start in
+    select 'repeated_lateness',v_settings.late_threshold,v_settings.late_lookback_instructional_days,v_late_count,v_late_start
+    union all
+    select 'unexplained_absence',v_settings.unexplained_absence_threshold,v_settings.unexplained_absence_lookback_instructional_days,v_absent_count,v_absent_start
+  loop
+    if coalesce(v_count,0)<v_threshold or v_start is null then continue; end if;
+
+    insert into public.schoolpro_attendance_concerns(
+      school_id,student_id,class_id,session,term,concern_type,threshold,observed_count,
+      lookback_instructional_days,window_start,window_end,assigned_member_id,last_triggered_at
+    ) values (
+      v_school,v_student,v_class,v_session,v_term,v_type,v_threshold,v_count,
+      v_lookback,v_start,v_window_end,v_form_master,now()
+    )
+    on conflict (school_id,student_id,session,coalesce(term,''),concern_type) where status <> 'resolved'
+    do update set observed_count=excluded.observed_count,threshold=excluded.threshold,
+      lookback_instructional_days=excluded.lookback_instructional_days,
+      window_start=excluded.window_start,window_end=excluded.window_end,
+      class_id=excluded.class_id,assigned_member_id=excluded.assigned_member_id,
+      last_triggered_at=now(),updated_at=now()
+    returning id into v_concern;
+
+    perform private.schoolpro_record_attendance_concern_event(
+      v_school,v_concern,'threshold_met',
+      jsonb_build_object('concern_type',v_type,'count',v_count,'threshold',v_threshold,
+        'lookback_instructional_days',v_lookback,'window_start',v_start,'window_end',v_window_end)
+    );
+
+    insert into public.schoolpro_notifications(school_id,user_id,title,message,kind,href,event_key)
+    select v_school,recipient.user_id,
+      case when v_type='repeated_lateness' then 'Repeated late arrival concern' else 'Unexplained absence concern' end,
+      'Attendance follow-up is required for a student in your school. Review the Attendance module for dates and details.',
+      'attendance_concern','/schoolpro/attendance',
+      'attendance-concern:'||v_concern::text||':staff:'||recipient.user_id::text
+    from (
+      select s.owner_id as user_id from public.schoolpro_schools s
+       where s.id=v_school and s.owner_id is not null
+      union
+      select m.user_id from public.schoolpro_members m
+       where m.school_id=v_school and m.status='active'
+         and m.role::text in ('proprietor','administrator','vice_principal','head_teacher','discipline_master')
+      union
+      select fm.user_id from public.schoolpro_members fm
+       where fm.id=v_form_master and fm.school_id=v_school and fm.status='active'
+    ) recipient
+    where recipient.user_id is not null
+    on conflict (school_id,user_id,event_key) where event_key is not null do nothing;
+
+    perform private.schoolpro_record_attendance_concern_event(
+      v_school,v_concern,'staff_escalation_sent',jsonb_build_object('recipient_group','form_master_and_school_authorities')
+    );
+
+    if v_settings.guardian_notification_mode='immediate' then
+      insert into public.schoolpro_notifications(school_id,user_id,title,message,kind,href,event_key)
+      select v_school,gl.guardian_user_id,
+        case when v_type='repeated_lateness' then 'Attendance punctuality concern' else 'Attendance absence concern' end,
+        'The school has recorded a repeated attendance concern. Please contact the school for details and follow-up.',
+        'attendance_concern','/schoolpro/parent-care',
+        'attendance-concern:'||v_concern::text||':guardian:'||gl.guardian_user_id::text
+      from public.schoolpro_guardian_links gl
+      where gl.school_id=v_school and gl.student_id=v_student and gl.status='active'
+      on conflict (school_id,user_id,event_key) where event_key is not null do nothing;
+
+      update public.schoolpro_attendance_concerns
+         set parent_notified_at=coalesce(parent_notified_at,now()),status='parent_notified',updated_at=now()
+       where id=v_concern and parent_notified_at is null;
+      perform private.schoolpro_record_attendance_concern_event(v_school,v_concern,'guardian_notification_sent',jsonb_build_object('mode','immediate'));
+    end if;
+  end loop;
+  return coalesce(new,old);
+end;
+$function$;
+
+revoke all on function private.schoolpro_evaluate_attendance_concerns() from public,anon,authenticated;
+create trigger schoolpro_attendance_evaluate_concerns
+after insert or update of status,notes or delete on public.schoolpro_attendance
+for each row execute function private.schoolpro_evaluate_attendance_concerns();
+
+create or replace function public.schoolpro_notify_attendance_concern_guardians(p_concern uuid)
+returns boolean language plpgsql security definer set search_path=''
+as $function$
+declare v_concern public.schoolpro_attendance_concerns%rowtype;
+begin
+  select * into v_concern from public.schoolpro_attendance_concerns where id=p_concern for update;
+  if not found then raise exception 'Attendance concern was not found'; end if;
+  if not (
+    private.has_school_access(v_concern.school_id,array['proprietor','administrator']::public.school_member_role[])
+    or exists (
+      select 1 from public.schoolpro_classes c
+      join public.schoolpro_members m on m.id=c.form_teacher_id and m.school_id=c.school_id
+      where c.id=v_concern.class_id and c.school_id=v_concern.school_id
+        and m.user_id=auth.uid() and m.status='active'
+    )
+  ) then raise exception 'You are not authorised to review this attendance concern'; end if;
+
+  insert into public.schoolpro_notifications(school_id,user_id,title,message,kind,href,event_key)
+  select v_concern.school_id,gl.guardian_user_id,
+    case when v_concern.concern_type='repeated_lateness' then 'Attendance punctuality concern' else 'Attendance absence concern' end,
+    'The school has reviewed an attendance concern. Please contact the school for details and follow-up.',
+    'attendance_concern','/schoolpro/parent-care',
+    'attendance-concern:'||v_concern.id::text||':guardian:'||gl.guardian_user_id::text
+  from public.schoolpro_guardian_links gl
+  where gl.school_id=v_concern.school_id and gl.student_id=v_concern.student_id and gl.status='active'
+  on conflict (school_id,user_id,event_key) where event_key is not null do nothing;
+
+  update public.schoolpro_attendance_concerns
+     set parent_notified_at=coalesce(parent_notified_at,now()),status='parent_notified',updated_at=now()
+   where id=v_concern.id;
+  insert into public.schoolpro_attendance_concern_events(school_id,concern_id,actor_user_id,event_type,details)
+  values(v_concern.school_id,v_concern.id,auth.uid(),'guardian_notification_sent',jsonb_build_object('mode','after_review'));
+  return true;
+end;
+$function$;
+revoke all on function public.schoolpro_notify_attendance_concern_guardians(uuid) from public,anon;
+grant execute on function public.schoolpro_notify_attendance_concern_guardians(uuid) to authenticated;
+
+create or replace function public.schoolpro_resolve_attendance_concern(p_concern uuid,p_resolution_note text)
+returns boolean language plpgsql security definer set search_path=''
+as $function$
+declare v_concern public.schoolpro_attendance_concerns%rowtype;
+begin
+  select * into v_concern from public.schoolpro_attendance_concerns where id=p_concern for update;
+  if not found then raise exception 'Attendance concern was not found'; end if;
+  if not private.has_school_access(v_concern.school_id,array['proprietor','administrator']::public.school_member_role[]) then
+    raise exception 'Only school leaders can resolve an attendance concern';
+  end if;
+  if nullif(btrim(p_resolution_note),'') is null then raise exception 'A resolution note is required'; end if;
+  update public.schoolpro_attendance_concerns
+     set status='resolved',resolved_at=now(),resolution_note=btrim(p_resolution_note),updated_at=now()
+   where id=v_concern.id;
+  insert into public.schoolpro_attendance_concern_events(school_id,concern_id,actor_user_id,event_type,details)
+  values(v_concern.school_id,v_concern.id,auth.uid(),'resolved',jsonb_build_object('resolution_note',btrim(p_resolution_note)));
+  return true;
+end;
+$function$;
+revoke all on function public.schoolpro_resolve_attendance_concern(uuid,text) from public,anon;
+grant execute on function public.schoolpro_resolve_attendance_concern(uuid,text) to authenticated;

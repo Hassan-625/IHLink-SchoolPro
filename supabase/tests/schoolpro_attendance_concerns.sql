@@ -50,6 +50,13 @@ begin
     raise exception 'Attendance concern evaluator does not apply configured thresholds and notification routing';
   end if;
 
+  if not exists(select 1 from pg_policies where schemaname='public'
+    and tablename='schoolpro_attendance_concern_events'
+    and policyname='Attendance concern events assigned staff read'
+    and qual like '%schoolpro_can_read_attendance_concern_events%') then
+    raise exception 'Internal attendance concern events are not restricted by the staff-only policy';
+  end if;
+
   fn:=pg_get_functiondef('private.schoolpro_can_read_attendance_concern_events(uuid,uuid)'::regprocedure);
   if position('form_teacher_id' in fn)=0 or position('discipline_master' in fn)=0
      or position('guardian_user_id' in fn)>0 then

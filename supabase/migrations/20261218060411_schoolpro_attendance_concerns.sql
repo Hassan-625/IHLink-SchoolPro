@@ -268,8 +268,8 @@ begin
   limit 1;
   if not found or v_term_start is null or v_term_end is null then return null; end if;
 
-  select s.admission_date,s.transferred_out_at::date,s.class_id
-    into v_admission_date,v_transfer_date,v_current_class
+  select s.admission_date,s.transferred_out_at::date
+    into v_admission_date,v_transfer_date
   from public.schoolpro_students s
   where s.id=v_student and s.school_id=v_school;
   if not found then return null; end if;
@@ -673,8 +673,8 @@ begin
   ) then
     raise exception 'Attendance date must fall within a configured term in the selected academic session';
   end if;
-  select s.admission_date,s.transferred_out_at::date
-    into v_admission_date,v_transfer_date
+  select s.admission_date,s.transferred_out_at::date,s.class_id
+    into v_admission_date,v_transfer_date,v_current_class
   from public.schoolpro_students s
   where s.id=new.student_id and s.school_id=new.school_id;
   if not found then

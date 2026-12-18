@@ -260,11 +260,16 @@ $form_master_settings_visibility$;
 select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000004',false);
 do $guardian_audit_visibility$
 begin
- if not private.schoolpro_can_read_attendance_concern(
+ if private.schoolpro_can_read_attendance_concern_row(
    '20000000-0000-0000-0000-000000000001',
    '40000000-0000-0000-0000-000000000001',
-   '50000000-0000-0000-0000-000000000001'
- ) then raise exception 'Linked guardian should see the concern summary'; end if;
+   '50000000-0000-0000-0000-000000000001',false
+ ) then raise exception 'Linked guardian must not see an attendance concern before school review and notification'; end if;
+ if not private.schoolpro_can_read_attendance_concern_row(
+   '20000000-0000-0000-0000-000000000001',
+   '40000000-0000-0000-0000-000000000001',
+   '50000000-0000-0000-0000-000000000001',true
+ ) then raise exception 'Linked guardian should see the concern after notification'; end if;
  if private.schoolpro_can_read_attendance_concern_events(
    '20000000-0000-0000-0000-000000000001',
    '40000000-0000-0000-0000-000000000001'
@@ -653,6 +658,11 @@ begin
   where event_type='guardian_notification_sent' and details->>'mode'='after_review') then
   raise exception 'Guardian notification audit event is missing';
  end if;
+ if not private.schoolpro_can_read_attendance_concern_row(
+   '20000000-0000-0000-0000-000000000001',
+   '40000000-0000-0000-0000-000000000001',
+   '50000000-0000-0000-0000-000000000001',true
+ ) then raise exception 'Parent portal visibility did not activate after notification'; end if;
 end
 $guardian_assert$;
 

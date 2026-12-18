@@ -33,19 +33,25 @@ jobs:
           version: 3.7.0
 
       - name: Create timestamped migration with Supabase CLI
+        id: migration
         shell: bash
         run: |
           set -euo pipefail
           supabase --version
-          supabase migration new schoolpro_instructional_calendar
-          files=($(git ls-files --others --exclude-standard 'supabase/migrations/*_schoolpro_instructional_calendar.sql'))
-          if [ "${#files[@]}" -ne 1 ] || [ ! -f "${files[0]}" ]; then
-            echo "Expected exactly one newly generated instructional-calendar migration file."
-            printf 'Found: %s\\n' "${files[@]}"
+          output="$(supabase migration new schoolpro_instructional_calendar)"
+          printf '%s\\n' "$output"
+          migration_file="$(printf '%s\\n' "$output" | sed -n 's/^Created new migration at //p' | tail -n 1)"
+          if [ -z "$migration_file" ] || [ ! -f "$migration_file" ]; then
+            echo "Supabase CLI did not report a generated migration file."
             exit 1
           fi
-          test -s "${files[0]}"
-          echo "Generated file: ${files[0]}"
+          case "$migration_file" in
+            supabase/migrations/[0-9]*_schoolpro_instructional_calendar.sql) ;;
+            *) echo "Unexpected migration path: $migration_file"; exit 1 ;;
+          esac
+          test -s "$migration_file"
+          echo "Generated file: $migration_file"
+          echo "file=$migration_file" >> "$GITHUB_OUTPUT"
 
       - name: Commit generated migration
         shell: bash
@@ -53,7 +59,7 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add supabase/migrations/*_schoolpro_instructional_calendar.sql
+          git add "${{ steps.migration.outputs.file }}"
           if git diff --cached --quiet; then
             echo "No migration file was generated."
             exit 1

@@ -79,7 +79,8 @@ insert into public.schoolpro_classes(id,school_id,form_teacher_id) values
  ('40000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001');
 insert into public.schoolpro_students(id,school_id,class_id) values
  ('50000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001'),
- ('50000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000002');
+ ('50000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000002'),
+ ('50000000-0000-0000-0000-000000000003','20000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000002');
 insert into public.schoolpro_result_term_settings(school_id,session,term,term_start_date,term_end_date)
 values('20000000-0000-0000-0000-000000000001','2026/2027','First Term',date '2026-09-07',date '2026-12-21');
 insert into public.schoolpro_result_term_settings(school_id,session,term,term_start_date,term_end_date)
@@ -107,8 +108,11 @@ update public.schoolpro_students
 set admission_date=date '2026-09-14',transferred_out_at='2026-10-06 12:00:00+01'
 where id='50000000-0000-0000-0000-000000000001';
 update public.schoolpro_students
-set admission_date=date '2026-09-14',transferred_out_at=null
+set admission_date=date '2026-09-14',transferred_out_at='2026-10-06 12:00:00+01'
 where id='50000000-0000-0000-0000-000000000002';
+update public.schoolpro_students
+set admission_date=date '2026-09-14',transferred_out_at=null
+where id='50000000-0000-0000-0000-000000000003';
 
 do $calendar_denominator_assert$
 declare v record;
@@ -165,10 +169,10 @@ begin
   select * into v from public.schoolpro_attendance_class_calendar_summary(
    '20000000-0000-0000-0000-000000000001','2026/2027',
    '40000000-0000-0000-0000-000000000002',
-   array['50000000-0000-0000-0000-000000000002'::uuid],
+   array['50000000-0000-0000-0000-000000000003'::uuid],
    date '2026-09-07',date '2027-01-08'
   );
-  if v.open_days<>21 or v.calendar_source<>'configured_weekdays' then
+  if v.open_days<>75 or v.calendar_source<>'configured_weekdays' then
     raise exception 'Batch summary must add instructional days across terms; got %, source %',v.open_days,v.calendar_source;
   end if;
 end

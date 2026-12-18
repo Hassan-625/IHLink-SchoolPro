@@ -32,6 +32,12 @@ assert.match(page,/p_session:session/);
 assert.match(page,/value\.schoolId!==ctx\.schoolId/);
 assert.match(page,/requestVersion\.current/);
 assert.match(page,/Only published, locked result rows are counted/i);
+assert.match(page,/Print \/ Save PDF/);
+assert.match(page,/window\.print\(\)/);
+assert.match(page,/schoolpro-academic-analytics-print/);
+assert.match(page,/@media print/);
+assert.match(page,/page-break-inside:avoid/);
+assert.match(page,/ctx\.schoolName\|\|'School'.*Academic Analytics/);
 assert.match(page,/No active school grade scale is configured/i);
 assert.doesNotMatch(page,/admission_number|student_name|student_id/i);
 

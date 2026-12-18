@@ -6,6 +6,8 @@ import {SchoolAcademicSessionManager} from '@/components/SchoolAcademicSessionMa
 
 type ExceptionType='public_holiday'|'school_holiday'|'emergency_closure'|'make_up_instructional';
 type CalendarException={id:string;calendar_date:string;exception_type:ExceptionType;title:string;notes:string|null};
+type AttendanceImpact='ordinary'|'instructional_activity'|'school_closure'|'make_up_instructional_day';
+type CalendarEvent={id:string;title:string;event_date:string;end_date:string|null;event_type:string|null;details:string|null;class_id:string|null;attendance_impact:AttendanceImpact};
 const exceptionLabels:Record<ExceptionType,string>={
  public_holiday:'Public holiday',
  school_holiday:'School holiday',
@@ -22,19 +24,20 @@ export function SchoolAcademicCalendar({schoolId,canEdit=true,selectedSession}:{
  const [rows,setRows]=useState<any[]>([]),[period,setPeriod]=useState<any>(null);
  const [form,setForm]=useState({session:'',term:'First Term',start:'',end:''});
  const [busy,setBusy]=useState(false),[message,setMessage]=useState('');
- const [exceptions,setExceptions]=useState<CalendarException[]>([]);
+ const [exceptions,setExceptions]=useState<CalendarException[]>([]),[events,setEvents]=useState<CalendarEvent[]>([]),[eventImpacts,setEventImpacts]=useState<Record<string,AttendanceImpact>>({});
  const [exceptionForm,setExceptionForm]=useState<{type:ExceptionType;title:string;notes:string;start:string;end:string}>({type:'school_holiday',title:'',notes:'',start:'',end:''});
  const load=useCallback(async()=>{
   if(!supabase||!schoolId)return;
   const activeSession=form.session||selectedSession;
-  if(!activeSession){setRows([]);setExceptions([]);return;}
-  const [a,b,c]=await Promise.all([
+  if(!activeSession){setRows([]);setExceptions([]);setEvents([]);return;}
+  const [a,b,c,d]=await Promise.all([
    supabase.from('schoolpro_result_term_settings').select('id,session,term,term_start_date,term_end_date').eq('school_id',schoolId).eq('session',activeSession).order('term_start_date'),
    supabase.rpc('schoolpro_current_academic_period',{p_school:schoolId}),
-   supabase.from('schoolpro_instructional_calendar_exceptions').select('id,calendar_date,exception_type,title,notes').eq('school_id',schoolId).eq('session',activeSession).order('calendar_date')
+   supabase.from('schoolpro_instructional_calendar_exceptions').select('id,calendar_date,exception_type,title,notes').eq('school_id',schoolId).eq('session',activeSession).order('calendar_date'),
+   supabase.from('schoolpro_calendar_events').select('id,title,event_date,end_date,event_type,details,class_id,attendance_impact').eq('school_id',schoolId).eq('session',activeSession).order('event_date')
   ]);
-  if(a.error||b.error||c.error){setMessage('The academic calendar could not be loaded. Check calendar access and migration status.');return;}
-  setRows(a.data||[]);setPeriod(b.data);setExceptions((c.data||[]) as CalendarException[]);
+  if(a.error||b.error||c.error||d.error){setMessage('The academic calendar could not be loaded. Check calendar access and migration status.');return;}
+  setRows(a.data||[]);setPeriod(b.data);setExceptions((c.data||[]) as CalendarException[]);setEvents((d.data||[]) as CalendarEvent[]);setEventImpacts({});
  },[schoolId,selectedSession,form.session]);
  useEffect(()=>{if(selectedSession)setForm({session:selectedSession,term:'First Term',start:'',end:''});},[selectedSession]);
  useEffect(()=>{setRows([]);setPeriod(null);void load();},[load]);
@@ -58,6 +61,16 @@ export function SchoolAcademicCalendar({schoolId,canEdit=true,selectedSession}:{
    setMessage(`${exceptionLabels[exceptionForm.type]} saved for ${dates.length} date${dates.length===1?'':'s'}.`);
    setExceptionForm(v=>({...v,title:'',notes:'',start:'',end:''}));await load();
   }catch{setMessage('Calendar exception could not be saved.');}finally{setBusy(false);}
+ }
+ async function saveEventImpact(row:CalendarEvent){
+  if(!supabase||busy||!canEdit)return;
+  const attendance_impact=eventImpacts[row.id]??row.attendance_impact;
+  setBusy(true);setMessage('');
+  try{
+   const result=await supabase.from('schoolpro_calendar_events').update({attendance_impact}).eq('id',row.id).eq('school_id',schoolId).select('id').maybeSingle();
+   if(result.error||!result.data){setMessage(result.error?.message||'The event classification could not be saved.');return;}
+   setMessage('Event attendance impact saved. Attendance reports will use this classification.');await load();
+  }catch{setMessage('The event classification could not be saved.');}finally{setBusy(false);}
  }
  async function removeException(row:CalendarException){
   if(!supabase||busy)return;
@@ -95,5 +108,23 @@ export function SchoolAcademicCalendar({schoolId,canEdit=true,selectedSession}:{
    <div className="sm:col-span-2"><Button disabled={busy||!activeSession||!exceptionForm.title.trim()||!exceptionForm.start||!exceptionForm.end} onClick={()=>void saveException()}>{busy?'Saving…':'Save calendar exception'}</Button></div>
   </div>}
   <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[620px] text-left text-sm"><thead><tr className="border-b"><th className="p-2">Date</th><th className="p-2">Type</th><th className="p-2">Title / reason</th><th className="p-2">Notes</th><th className="p-2">Action</th></tr></thead><tbody>{exceptions.map(row=><tr key={row.id} className="border-b"><td className="p-2 whitespace-nowrap">{row.calendar_date}</td><td className="p-2">{exceptionLabels[row.exception_type]}</td><td className="p-2">{row.title}</td><td className="p-2">{row.notes||'—'}</td><td className="p-2">{canEdit&&<Button size="sm" variant="secondary" disabled={busy} onClick={()=>void removeException(row)}>Remove</Button>}</td></tr>)}</tbody></table>{!exceptions.length&&<p className="p-3 text-sm text-slate-500">No holiday or make-up-day exceptions are configured for this session.</p>}</div>
- </section></>;
+ </section>
+ <section className="mb-5 min-w-0 rounded-xl border p-4">
+  <h2 className="text-lg font-bold">Events and instructional-day impact</h2>
+  <p className="mt-1 text-sm text-slate-600">Recurring weekly school days come from the class timetable or configured weekday pattern. Ordinary events such as PTA, sports, assembly and parent meetings do not change the denominator unless an authorized administrator explicitly classifies their attendance impact.</p>
+  <div className="mt-3 space-y-3">
+   {events.map(row=><div key={row.id} className="flex flex-wrap items-center gap-3 rounded-lg border p-3">
+    <div className="min-w-48 flex-1"><p className="font-medium">{row.title}</p><p className="text-xs text-slate-500">{row.event_date} · {row.class_id?'Class event':'School-wide event'}</p></div>
+    <label className="min-w-52 text-sm">Attendance impact<select disabled={!canEdit||busy} className="mt-1 w-full rounded border p-2" value={eventImpacts[row.id]??row.attendance_impact??'ordinary'} onChange={e=>setEventImpacts(v=>({...v,[row.id]:e.target.value as AttendanceImpact}))}>
+     <option value="ordinary">Ordinary event — no calendar change</option>
+     <option value="instructional_activity">Instructional activity — counts as open</option>
+     <option value="school_closure">School closure — exclude date</option>
+     <option value="make_up_instructional_day">Make-up instructional day — count date</option>
+    </select></label>
+    {canEdit&&<Button size="sm" variant="secondary" disabled={busy||(eventImpacts[row.id]??row.attendance_impact)===(row.attendance_impact??'ordinary')} onClick={()=>void saveEventImpact(row)}>Save impact</Button>}
+   </div>)}
+   {!events.length&&<p className="text-sm text-slate-500">No dated calendar events are recorded for this session. Add recurring lesson days through the class timetable; add one-off closures and make-up days in the calendar exceptions above.</p>}
+  </div>
+ </section>
+ </>;
 }

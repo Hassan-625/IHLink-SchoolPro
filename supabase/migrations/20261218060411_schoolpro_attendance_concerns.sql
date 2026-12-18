@@ -1116,7 +1116,7 @@ begin
       expected_days:=v_summary.open_days;
       attended_days:=v_summary.present_days+v_summary.late_days;
     else
-      select count(distinct a.class_id)::integer,min(a.class_id)
+      select count(distinct a.class_id)::integer,(array_agg(distinct a.class_id))[1]
         into v_class_count,v_class
       from public.schoolpro_attendance a
       where a.school_id=s.school_id and a.student_id=s.id

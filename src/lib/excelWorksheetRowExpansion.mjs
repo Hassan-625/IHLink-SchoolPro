@@ -93,7 +93,7 @@ export function expandWorksheetRowsForRoster(worksheet, options = {}) {
   }
   const insertedRows = (repeatCount - 1) * rowStride;
   const insertionRow = endRow + 1;
-  if (endRow > worksheet.rowCount || insertionRow + insertedRows - 1 > MAX_EXCEL_ROWS) {
+  if (endRow > MAX_EXCEL_ROWS || insertionRow + insertedRows - 1 > MAX_EXCEL_ROWS) {
     throw new Error("The expanded class workbook exceeds Excel's worksheet row limit.");
   }
   if (!insertedRows) return { startRow, endRow, rowStride, insertedRows: 0, blocks: [{ startRow, endRow }] };

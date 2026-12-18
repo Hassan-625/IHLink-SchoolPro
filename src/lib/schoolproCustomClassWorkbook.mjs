@@ -4,9 +4,13 @@ import { calculateWorkbookFormulas } from "./excelFormulaCalculation.mjs";
 import { configureWorkbookPrintLayout } from "./workbookPrintLayout.mjs";
 
 const STUDENT_FIELDS = new Set([
-  "school_name", "student_name", "student_first_name", "student_middle_name",
+  "school_name", "school_address", "school_phone", "school_email", "school_website", "school_motto", "class_arm", "student_name", "student_first_name", "student_middle_name",
   "student_last_name", "admission_number", "class_name", "term", "session",
-  "gender", "date_of_birth",
+  "gender", "date_of_birth", "subjects_offered", "total_marks_obtained", "total_marks_obtainable",
+  "average_score", "overall_grade", "overall_remark", "class_population", "class_position",
+  "attendance_recorded", "times_present", "times_absent", "times_on_leave", "form_master_remark",
+  "principal_remark", "principal_name", "next_term_begins", "term_ending", "class_days",
+  "verification_url", "age", "class_teacher_name", "report_number",
 ]);
 
 function requiredText(value, label) {
@@ -23,7 +27,7 @@ function requiredText(value, label) {
 export async function buildSchoolProCustomClassResultWorkbook(options) {
   const {
     templateBuffer, templateConfig, roster, subjects, subjectRowMappings,
-    results, assessmentSchemes, gradeScale, schoolName, className, term, session,
+    results, assessmentSchemes, gradeScale, schoolName, schoolDetails, fieldValuesByStudent, subjectResultValuesByStudent, className, term, session,
   } = options || {};
   if (!templateBuffer) throw new Error("The saved custom workbook file is unavailable.");
   const config = templateConfig || {};
@@ -129,7 +133,12 @@ export async function buildSchoolProCustomClassResultWorkbook(options) {
   for (const student of roster) {
     const studentId = String(student.id);
     const values = {
-      school_name: schoolName,
+      school_name: schoolDetails?.school_name || schoolName,
+      school_address: schoolDetails?.school_address || "",
+      school_phone: schoolDetails?.school_phone || "",
+      school_email: schoolDetails?.school_email || "",
+      school_website: schoolDetails?.school_website || "",
+      school_motto: schoolDetails?.school_motto || "",
       student_name: [student.first_name, student.middle_name, student.last_name].filter(Boolean).join(" "),
       student_first_name: student.first_name ?? "",
       student_middle_name: student.middle_name ?? "",
@@ -137,6 +146,7 @@ export async function buildSchoolProCustomClassResultWorkbook(options) {
       admission_number: student.admission_number ?? "",
       class_name: student.class_name ?? className,
       term, session, gender: student.gender ?? "", date_of_birth: student.date_of_birth ?? "",
+      ...(fieldValuesByStudent?.[studentId] || {}),
     };
     customFieldValuesByStudent[studentId] = {};
     for (const field of customFields) {
@@ -148,14 +158,19 @@ export async function buildSchoolProCustomClassResultWorkbook(options) {
     }
   }
 
+  const subjectResultValueMap = new Map();
+  for (const [studentId, values] of Object.entries(subjectResultValuesByStudent || {})) {
+    for (const value of Array.isArray(values) ? values : []) subjectResultValueMap.set(String(studentId) + "|" + String(value.subject_id), value);
+  }
+  const classResultRows = validatedResults.map(row => ({ ...row, ...(subjectResultValueMap.get(String(row.student_id) + "|" + String(row.subject_id)) || {}) }));
   const plan = populateRosterSubjectRows({
-    worksheet, roster, subjects, subjectRowMappings, results: validatedResults,
+    worksheet, roster, subjects, subjectRowMappings, results: classResultRows,
     columns: config.columns || {},
     componentColumns,
     assessmentComponentsBySubject,
     studentBlock: { startRow, endRow, ...(rowStride ? { rowStride } : {}) },
     studentFieldCells: supportedFieldCells,
-    studentContext: { schoolName, term, session },
+    studentContext: { ...(schoolDetails || {}), schoolName: schoolDetails?.school_name || schoolName, term, session, fieldValuesByStudent: fieldValuesByStudent || {} },
     customFields,
     customFieldValuesByStudent,
   });

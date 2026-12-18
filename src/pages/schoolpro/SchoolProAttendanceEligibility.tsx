@@ -40,7 +40,6 @@ export function SchoolProAttendanceEligibility(){
    supabase.from('schoolpro_members').select('id,role').eq('school_id',ctx.schoolId).eq('user_id',user.id).eq('status','active').maybeSingle(),
    fetchSchoolRows(supabase.from('schoolpro_students').select('id,first_name,middle_name,last_name,admission_number,class_id,class_name,status').eq('school_id',ctx.schoolId).order('first_name')),
    supabase.from('schoolpro_finance_settings').select('block_results_for_attendance,minimum_attendance_percent').eq('school_id',ctx.schoolId).maybeSingle(),
-   Promise.resolve({data:null,error:null})
   ]);
   const issue=cr.error||mr.error||sr.error||fr.error;
   if(issue){setError(customerMessage(issue.message));setClasses([]);setStudents([]);setRecords([]);setLoading(false);return;}
@@ -121,9 +120,9 @@ export function SchoolProAttendanceEligibility(){
   const rate=expectedDays!==null&&expectedDays>0?((present+late)/expectedDays)*100:null;
   return {student:s,present,late,absent,excused,unexplainedAbsent,expectedDays,rate,below:rate!==null&&rate<threshold};
  }),[students,classId,records,calendarDays,threshold]);
- const below=report.filter(x=>x.below).length,eligible=report.filter(x=>x.rate!==null&&!x.below).length,unrecorded=report.filter(x=>x.rate===null).length,withUnexplained=report.filter(x=>x.unexplainedAbsent>0).length;
+ const below=report.filter(x=>x.below).length,eligible=report.filter(x=>x.rate!==null&&!x.below).length,notCalculable=report.filter(x=>x.rate===null).length,withUnexplained=report.filter(x=>x.unexplainedAbsent>0).length;
  const userName=profile?[profile.first_name,profile.last_name].filter(Boolean).join(' ')||profile.email:'School User';
- return <ModulePage product="schoolpro" sections={schoolSections} title={`Attendance Eligibility (${threshold}%)`} description={`Monitor attendance against the school's configured ${threshold}% threshold. Result-release enforcement is ${enforcementEnabled?'enabled':'disabled'} in Fees & Finance; this report does not block examinations or promotion.`} userName={userName} userRole="School Educator" metrics={[{label:'Class size',value:String(report.length)},{label:`At / above ${threshold}%`,value:String(eligible)},{label:`Below ${threshold}%`,value:String(below),tone:below?'text-rose-600':undefined},{label:'No records',value:String(unrecorded)},{label:'Unexplained absence cases',value:String(withUnexplained),tone:withUnexplained?'text-rose-600':undefined}]}>
+ return <ModulePage product="schoolpro" sections={schoolSections} title={`Attendance Eligibility (${threshold}%)`} description={`Monitor attendance against the school's configured ${threshold}% threshold. Result-release enforcement is ${enforcementEnabled?'enabled':'disabled'} in Fees & Finance; this report does not block examinations or promotion.`} userName={userName} userRole="School Educator" metrics={[{label:'Class size',value:String(report.length)},{label:`At / above ${threshold}%`,value:String(eligible)},{label:`Below ${threshold}%`,value:String(below),tone:below?'text-rose-600':undefined},{label:'Not calculable',value:String(notCalculable)},{label:'Unexplained absence cases',value:String(withUnexplained),tone:withUnexplained?'text-rose-600':undefined}]}>
   {error&&<p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
   <Card><div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
    <label className="text-sm font-semibold">Class<select className="mt-1 w-full rounded-lg border p-2.5" value={classId} onChange={e=>setClassId(e.target.value)}>{classes.map(c=><option key={c.id} value={c.id}>{c.name} {c.arm}</option>)}</select></label>

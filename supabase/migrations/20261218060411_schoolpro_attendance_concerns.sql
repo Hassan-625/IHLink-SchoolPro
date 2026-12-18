@@ -941,7 +941,11 @@ begin
   if auth.uid() is null or not private.is_active_account() then
     raise exception 'An active signed-in school account is required';
   end if;
-  if p_present_days<0 or p_late_days<0 or p_absent_days<0 or p_excused_days<0 then
+  if p_school is null or p_class is null or p_student is null or nullif(btrim(p_session),'') is null or nullif(btrim(p_term),'') is null then
+    raise exception 'School, class, student, session and term are required';
+  end if;
+  if p_present_days is null or p_late_days is null or p_absent_days is null or p_excused_days is null
+     or p_present_days<0 or p_late_days<0 or p_absent_days<0 or p_excused_days<0 then
     raise exception 'Attendance day totals cannot be negative';
   end if;
   if not exists(select 1 from public.schoolpro_classes c

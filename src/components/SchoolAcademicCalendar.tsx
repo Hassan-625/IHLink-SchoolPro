@@ -28,9 +28,9 @@ export function SchoolAcademicCalendar({schoolId,canEdit=true,selectedSession}:{
  const [exceptions,setExceptions]=useState<CalendarException[]>([]),[events,setEvents]=useState<CalendarEvent[]>([]),[eventImpacts,setEventImpacts]=useState<Record<string,AttendanceImpact>>({});
  const [instructionalWeekdays,setInstructionalWeekdays]=useState<boolean[]>([true,true,true,true,true,false,false]),[weekdaysConfigured,setWeekdaysConfigured]=useState(false);
  const [exceptionForm,setExceptionForm]=useState<{type:ExceptionType;title:string;notes:string;start:string;end:string}>({type:'school_holiday',title:'',notes:'',start:'',end:''});
+ const activeSession=form.session||selectedSession;
  const load=useCallback(async()=>{
   if(!supabase||!schoolId)return;
-  const activeSession=form.session||selectedSession;
   if(!activeSession){setRows([]);setExceptions([]);setEvents([]);setWeekdaysConfigured(false);return;}
   const [a,b,c,d,e,f]=await Promise.all([
    supabase.from('schoolpro_result_term_settings').select('id,session,term,term_start_date,term_end_date').eq('school_id',schoolId).eq('session',activeSession).order('term_start_date'),

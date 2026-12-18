@@ -9,7 +9,7 @@ import {supabase} from '@/lib/supabase';
 import {useSchoolProContext} from '@/hooks/useSchoolProContext';
 
 const initialForm:any={
- first_name:'',last_name:'',gender:'',date_of_birth:'',guardian_name:'',guardian_contact:'',guardian_email:'',class_id:'',class_applied:'',previous_school:'',notes:'',
+ first_name:'',middle_name:'',last_name:'',gender:'',date_of_birth:'',guardian_name:'',guardian_contact:'',guardian_email:'',class_id:'',class_applied:'',previous_school:'',notes:'',
  admission_date:'',residential_address:'',city:'',state_of_origin:'',local_government_area:'',nationality:'',
  emergency_contact_name:'',emergency_contact_relationship:'',emergency_contact_phone:'',
  second_guardian_name:'',second_guardian_relationship:'',second_guardian_phone:'',second_guardian_email:'',
@@ -20,7 +20,7 @@ const initialForm:any={
  blood_group:'',recurrent_illnesses:'',immunization_status:'',emergency_notes:''
 };
 const identityFields:[string,string,string?][]=[
- ['first_name','First name'],['last_name','Last name'],['gender','Gender'],['date_of_birth','Date of birth','date'],['admission_date','Proposed admission date','date']
+ ['first_name','First name'],['middle_name','Middle name'],['last_name','Last name'],['gender','Gender'],['date_of_birth','Date of birth','date'],['admission_date','Proposed admission date','date']
 ];
 const guardianFields:[string,string,string?][]=[
  ['guardian_name','Parent / guardian full name'],['guardian_contact','Parent / guardian phone','tel'],['guardian_email','Parent / guardian email','email'],
@@ -61,7 +61,7 @@ export function SchoolProAdmissions(){
   try{
    const applicationNumber='APP-'+Date.now().toString().slice(-8);
    const profile=Object.fromEntries(Object.entries(form).map(([key,value])=>[key,typeof value==='string'?(value.trim()||null):value]));
-   const payload={...profile,class_id:selectedClass.id,class_applied:selectedClass.name+(selectedClass.arm?' '+selectedClass.arm:''),school_id:ctx.schoolId,applicant_name:[form.first_name.trim(),form.last_name.trim()].join(' '),application_number:applicationNumber,status:'pending'};
+   const payload={...profile,class_id:selectedClass.id,class_applied:selectedClass.name+(selectedClass.arm?' '+selectedClass.arm:''),school_id:ctx.schoolId,applicant_name:[form.first_name.trim(),form.middle_name.trim(),form.last_name.trim()].filter(Boolean).join(' '),application_number:applicationNumber,status:'pending'};
    const r=await supabase.from('schoolpro_admissions').insert(payload);
    if(r.error)throw r.error;
    setNotice('Application registered: '+applicationNumber+'. Continue in the Admissions Officer Workspace to review requirements, documents, screening and offers.');

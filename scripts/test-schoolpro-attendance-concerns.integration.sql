@@ -441,10 +441,42 @@ begin
 end
 $daily_summary_overlap_assert$;
 
--- Legacy/non-instructional attendance rows must not consume an instructional-day lookback slot.
+-- The daily register rejects timetable non-days, holidays and closures, but accepts a make-up instructional event.
+do $daily_calendar_guard$
+begin
+ begin
+  insert into public.schoolpro_attendance(school_id,student_id,class_id,attendance_date,status,session,term)
+  values('20000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001',
+   '40000000-0000-0000-0000-000000000001',date '2026-09-14','present','2026/2027','First Term');
+  raise exception 'ASSERT: attendance was accepted on a day outside the class timetable';
+ exception when others then
+  if sqlerrm like 'ASSERT:%' then raise; end if;
+  if position('non-instructional school day' in sqlerrm)=0 then raise; end if;
+ end;
+ begin
+  insert into public.schoolpro_attendance(school_id,student_id,class_id,attendance_date,status,session,term)
+  values('20000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001',
+   '40000000-0000-0000-0000-000000000001',date '2026-10-01','present','2026/2027','First Term');
+  raise exception 'ASSERT: attendance was accepted on a public holiday';
+ exception when others then
+  if sqlerrm like 'ASSERT:%' then raise; end if;
+  if position('non-instructional school day' in sqlerrm)=0 then raise; end if;
+ end;
+ begin
+  insert into public.schoolpro_attendance(school_id,student_id,class_id,attendance_date,status,session,term)
+  values('20000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001',
+   '40000000-0000-0000-0000-000000000001',date '2026-10-02','present','2026/2027','First Term');
+  raise exception 'ASSERT: attendance was accepted on an emergency closure';
+ exception when others then
+  if sqlerrm like 'ASSERT:%' then raise; end if;
+  if position('non-instructional school day' in sqlerrm)=0 then raise; end if;
+ end;
+end
+$daily_calendar_guard$;
+
 insert into public.schoolpro_attendance(school_id,student_id,class_id,attendance_date,status,session,term)
 values('20000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001',
- '40000000-0000-0000-0000-000000000001',date '2026-09-13','late','2026/2027','First Term');
+ '40000000-0000-0000-0000-000000000001',date '2026-09-20','present','2026/2027','First Term');
 insert into public.schoolpro_attendance(school_id,student_id,class_id,attendance_date,status,session,term)
 select '20000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001',
  '40000000-0000-0000-0000-000000000001',date '2026-09-15'+n,'late','2026/2027','First Term'
@@ -470,11 +502,6 @@ begin
 end
 $late_assert$;
 
--- A reasoned absence on a non-instructional weekday must not enter the lookback.
-insert into public.schoolpro_attendance(school_id,student_id,class_id,attendance_date,status,notes,session,term)
-values('20000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001',
- '40000000-0000-0000-0000-000000000001',date '2026-09-25','absent','Parent supplied reason','2026/2027','First Term');
-
 -- Four absences with reasons on instructional days still trigger the separate frequent-absence concern.
 insert into public.schoolpro_attendance(school_id,student_id,class_id,attendance_date,status,notes,session,term)
 select '20000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001',
@@ -493,11 +520,6 @@ begin
  end if;
 end
 $frequent_assert$;
-
--- A blank-reason absence on an emergency closure is excluded from the instructional-day lookback.
-insert into public.schoolpro_attendance(school_id,student_id,class_id,attendance_date,status,session,term)
-values('20000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001',
- '40000000-0000-0000-0000-000000000001',date '2026-10-02','absent','2026/2027','First Term');
 
 -- Two blank-reason absences on instructional days separately trigger the unexplained-absence concern.
 insert into public.schoolpro_attendance(school_id,student_id,class_id,attendance_date,status,session,term)
@@ -604,4 +626,4 @@ begin
 end
 $school_timetable_assert$;
 
-\echo 'PASS: calendar-based concern lookbacks, cumulative Form Master entry/correction, derived percentages, daily/summary exclusion, timetable/calendar rules, review gate, guardian escalation and audit.'
+\echo 'PASS: timetable-validated daily register, calendar-based concern lookbacks, cumulative Form Master entry/correction, derived percentages, daily/summary exclusion, timetable/calendar rules, review gate, guardian escalation and audit.'

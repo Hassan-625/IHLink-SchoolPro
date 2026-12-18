@@ -1,4 +1,5 @@
 name: SchoolPro CI
+# Attendance calendar, cumulative summary and guardian-review regression coverage.
 on:
   push:
     branches: [main]

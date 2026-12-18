@@ -428,7 +428,7 @@ begin
   select * into v_concern from public.schoolpro_attendance_concerns where id=p_concern for update;
   if not found then raise exception 'Attendance concern was not found'; end if;
   if not (
-    private.is_admin(array['super_admin']::public.user_role[]) or private.has_school_access(v_concern.school_id,array['proprietor','administrator']::public.school_member_role[])
+    private.is_admin(array['super_admin']::public.user_role[]) or private.has_school_access(v_concern.school_id,array['proprietor','administrator','vice_principal','head_teacher','discipline_master']::public.school_member_role[])
     or exists (
       select 1 from public.schoolpro_classes c
       join public.schoolpro_members m on m.id=c.form_teacher_id and m.school_id=c.school_id

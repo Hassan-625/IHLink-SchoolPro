@@ -20,7 +20,7 @@ const date=(v:string)=>new Date(v).toLocaleString('en-NG',{dateStyle:'medium',ti
 const concernCategories=['academic','attendance','bullying','safety','behaviour','wellbeing','transport','other'];
 const concernStatus:Record<string,string>={submitted:'amber',under_review:'gray',action_required:'rose',resolved:'emerald',closed:'gray'};
 const attendanceConcernLabel:Record<AttendanceConcern['concern_type'],string>={repeated_lateness:'Repeated late arrivals',frequent_absence:'Frequent absences',unexplained_absence:'Unexplained absences'};
-const attendanceConcernStatus:Record<string,string>={open:'amber',under_review:'gray',parent_notified:'blue',resolved:'emerald'};
+const attendanceConcernStatus:Record<string,string>={open:'amber',under_review:'gray',parent_notified:'emerald',resolved:'emerald'};
 const shortDate=(v:string)=>new Date(v+'T00:00:00').toLocaleDateString('en-NG',{dateStyle:'medium'});
 
 export function SchoolProParentCare({view='concerns'}:{view?:'concerns'|'health'}){

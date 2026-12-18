@@ -616,7 +616,7 @@ begin
   insert into public.schoolpro_instructional_weekdays(
     school_id,session,iso_weekday,is_instructional,created_by,updated_by
   )
-  select p_school,p_session,d,d=any(p_instructional_days),auth.uid(),auth.uid()
+  select p_school,p_session,d::smallint,d::smallint=any(p_instructional_days),auth.uid(),auth.uid()
   from pg_catalog.generate_series(1,7) as d;
 
   return true;

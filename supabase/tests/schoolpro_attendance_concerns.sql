@@ -68,6 +68,31 @@ begin
     raise exception 'Concern resolution must require a note and school-leader authorization';
   end if;
 
+  foreach t in array array['schoolpro_attendance_period_summaries','schoolpro_attendance_period_summary_events'] loop
+    if not (select relrowsecurity from pg_class where oid=('public.'||t)::regclass) then
+      raise exception 'RLS is not enabled on %',t;
+    end if;
+    if has_table_privilege('authenticated','public.'||t,'INSERT')
+       or has_table_privilege('authenticated','public.'||t,'UPDATE')
+       or has_table_privilege('authenticated','public.'||t,'DELETE') then
+      raise exception 'Cumulative attendance tables must be read-only through direct client access: %',t;
+    end if;
+  end loop;
+
+  fn:=pg_get_functiondef('public.schoolpro_save_attendance_period_summary(uuid,uuid,uuid,text,text,integer,integer,integer,integer,text)'::regprocedure);
+  if position('schoolpro_attendance_calendar_summary' in fn)=0
+     or position('calendar-derived' in fn)=0
+     or position('schoolpro_attendance' in fn)=0
+     or position('correction_note' in fn)=0 then
+    raise exception 'Form Master cumulative submission must derive open days, reject daily overlap and audit corrections';
+  end if;
+
+  fn:=pg_get_functiondef('private.schoolpro_enforce_no_attendance_summary_overlap()'::regprocedure);
+  if position('schoolpro_attendance_period_summaries' in fn)=0
+     or position('attendance_date' in fn)=0 then
+    raise exception 'Daily attendance must reject overlap with active cumulative summaries';
+  end if;
+
   if not exists(select 1 from pg_policy where polrelid='public.schoolpro_attendance_concerns'::regclass and polcmd='r')
      or not exists(select 1 from pg_policy where polrelid='public.schoolpro_attendance_concerns'::regclass and polcmd='w') then
     raise exception 'Attendance concern read/update RLS policies are missing';

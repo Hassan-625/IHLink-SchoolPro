@@ -906,8 +906,23 @@ set search_path=''
 as $function$
 declare
   v_student uuid;
+  v_student_row record;
   v_term record;
-  v_part record;
+  v_calendar_cache jsonb:='{}'::jsonb;
+  v_term_cache jsonb;
+  v_term_open_dates date[];
+  v_student_dates date[];
+  v_day date;
+  v_class_timetable_count integer;
+  v_school_timetable_count integer;
+  v_source text;
+  v_term_period_start date;
+  v_term_period_end date;
+  v_term_enrollment_start date;
+  v_term_enrollment_end date;
+  v_admission_date date;
+  v_transfer_date date;
+  v_current_class uuid;
   v_total integer;
   v_sources text[];
   v_period_start date;
@@ -919,19 +934,85 @@ begin
   if p_from is null or p_to is null or p_to<p_from then
     raise exception 'Choose a valid attendance reporting date range';
   end if;
-
   if not exists(select 1 from public.schoolpro_classes c
     where c.id=p_class and c.school_id=p_school and c.archived_at is null) then
     raise exception 'The selected class was not found or is not accessible';
   end if;
 
+  -- Build each class/session/term calendar once, then reuse it for every student.
+  for v_term in
+    select t.term,t.term_start_date,t.term_end_date
+    from public.schoolpro_result_term_settings t
+    where t.school_id=p_school and t.session=p_session
+      and t.term_start_date is not null and t.term_end_date is not null
+      and t.term_end_date>=p_from and t.term_start_date<=p_to
+    order by t.term_start_date
+  loop
+    v_term_period_start:=greatest(p_from,v_term.term_start_date);
+    v_term_period_end:=least(p_to,v_term.term_end_date);
+
+    select count(*)::integer into v_class_timetable_count
+    from public.schoolpro_timetable_entries t
+    where t.school_id=p_school and t.session=p_session and t.class_id=p_class;
+    if v_class_timetable_count>0 then
+      v_source:='class_timetable';
+    else
+      select count(*)::integer into v_school_timetable_count
+      from public.schoolpro_timetable_entries t
+      where t.school_id=p_school and t.session=p_session and t.class_id is null;
+      if v_school_timetable_count>0 then
+        v_source:='school_timetable';
+      else
+        v_source:='configured_weekdays';
+        if not exists(select 1 from public.schoolpro_instructional_calendar_settings s
+          where s.school_id=p_school and s.session=p_session and s.is_configured)
+          or (select count(*) from public.schoolpro_instructional_weekdays w
+              where w.school_id=p_school and w.session=p_session)<>7 then
+          raise exception 'Configure the weekly instructional pattern or add a class/school timetable before calculating attendance';
+        end if;
+      end if;
+    end if;
+
+    v_term_open_dates:=array[]::date[];
+    for v_day in
+      select g.day::date
+      from pg_catalog.generate_series(v_term_period_start,v_term_period_end,interval '1 day') as g(day)
+    loop
+      if private.schoolpro_is_instructional_day(p_school,p_session,p_class,v_day) then
+        v_term_open_dates:=array_append(v_term_open_dates,v_day);
+      end if;
+    end loop;
+
+    v_calendar_cache:=v_calendar_cache||jsonb_build_object(
+      v_term.term,
+      jsonb_build_object(
+        'calendar_source',v_source,
+        'period_start',v_term_period_start,
+        'period_end',v_term_period_end,
+        'open_dates',to_jsonb(v_term_open_dates)
+      )
+    );
+  end loop;
+
   for v_student in
     select distinct x.student_id
     from pg_catalog.unnest(coalesce(p_student_ids,array[]::uuid[])) as x(student_id)
   loop
-    if not exists(select 1 from public.schoolpro_students s
-      where s.id=v_student and s.school_id=p_school) then
-      continue;
+    select s.admission_date,s.transferred_out_at::date,s.class_id
+      into v_admission_date,v_transfer_date,v_current_class
+    from public.schoolpro_students s
+    where s.id=v_student and s.school_id=p_school;
+    if not found then
+      raise exception 'A selected student was not found or is not accessible';
+    end if;
+
+    if exists(select 1 from public.schoolpro_enrollment_history h where h.school_id=p_school) then
+      if not exists(select 1 from public.schoolpro_enrollment_history h
+        where h.school_id=p_school and h.session=p_session and h.student_id=v_student and h.class_id=p_class) then
+        raise exception 'A selected student is not enrolled in this class for the selected academic session';
+      end if;
+    elsif v_current_class is distinct from p_class then
+      raise exception 'A selected student is not assigned to this class';
     end if;
 
     v_total:=0;
@@ -950,22 +1031,25 @@ begin
         and t.term_end_date>=p_from and t.term_start_date<=p_to
       order by t.term_start_date
     loop
-      select * into v_part
-      from public.schoolpro_attendance_calendar_summary(
-        p_school,p_session,v_term.term,p_class,v_student,
-        greatest(p_from,v_term.term_start_date),
-        least(p_to,v_term.term_end_date)
-      );
+      v_term_cache:=v_calendar_cache->v_term.term;
+      v_term_period_start:=(v_term_cache->>'period_start')::date;
+      v_term_period_end:=(v_term_cache->>'period_end')::date;
+      v_term_enrollment_start:=greatest(v_term_period_start,coalesce(v_admission_date,v_term_period_start));
+      v_term_enrollment_end:=least(v_term_period_end,coalesce(v_transfer_date,v_term_period_end));
 
-      v_total:=v_total+coalesce(v_part.open_days,0);
-      v_open_dates:=v_open_dates||coalesce(v_part.eligible_dates,array[]::date[]);
-      if not (v_part.calendar_source=any(v_sources)) then
-        v_sources:=array_append(v_sources,v_part.calendar_source);
-      end if;
-      v_period_start:=case when v_period_start is null then v_part.period_start else least(v_period_start,v_part.period_start) end;
-      v_period_end:=case when v_period_end is null then v_part.period_end else greatest(v_period_end,v_part.period_end) end;
-      v_enrollment_start:=case when v_enrollment_start is null then v_part.enrollment_start else least(v_enrollment_start,v_part.enrollment_start) end;
-      v_enrollment_end:=case when v_enrollment_end is null then v_part.enrollment_end else greatest(v_enrollment_end,v_part.enrollment_end) end;
+      select coalesce(array_agg(x.day::date order by x.day::date),array[]::date[])
+        into v_student_dates
+      from jsonb_array_elements_text(coalesce(v_term_cache->'open_dates','[]'::jsonb)) as x(day)
+      where x.day::date between v_term_enrollment_start and v_term_enrollment_end;
+
+      v_total:=v_total+cardinality(v_student_dates);
+      v_open_dates:=v_open_dates||v_student_dates;
+      v_source:=v_term_cache->>'calendar_source';
+      if not (v_source=any(v_sources)) then v_sources:=array_append(v_sources,v_source); end if;
+      v_period_start:=case when v_period_start is null then v_term_period_start else least(v_period_start,v_term_period_start) end;
+      v_period_end:=case when v_period_end is null then v_term_period_end else greatest(v_period_end,v_term_period_end) end;
+      v_enrollment_start:=case when v_enrollment_start is null then v_term_enrollment_start else least(v_enrollment_start,v_term_enrollment_start) end;
+      v_enrollment_end:=case when v_enrollment_end is null then v_term_enrollment_end else greatest(v_enrollment_end,v_term_enrollment_end) end;
     end loop;
 
     if v_period_start is not null then

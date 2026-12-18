@@ -410,11 +410,18 @@ begin
       last_triggered_at=now(),updated_at=now()
     returning id into v_concern;
 
-    perform private.schoolpro_record_attendance_concern_event(
-      v_school,v_concern,'threshold_met',
-      jsonb_build_object('concern_type',v_type,'count',v_count,'threshold',v_threshold,
-        'lookback_instructional_days',v_lookback,'window_start',v_start,'window_end',v_window_end)
-    );
+    if not exists(select 1 from public.schoolpro_attendance_concern_events e
+      where e.concern_id=v_concern and e.event_type='threshold_met'
+        and e.details->>'count'=v_count::text
+        and e.details->>'threshold'=v_threshold::text
+        and e.details->>'window_start'=v_start::text
+        and e.details->>'window_end'=v_window_end::text) then
+      perform private.schoolpro_record_attendance_concern_event(
+        v_school,v_concern,'threshold_met',
+        jsonb_build_object('concern_type',v_type,'count',v_count,'threshold',v_threshold,
+          'lookback_instructional_days',v_lookback,'window_start',v_start,'window_end',v_window_end)
+      );
+    end if;
 
     insert into public.schoolpro_notifications(school_id,user_id,title,message,kind,href,event_key)
     select v_school,recipient.user_id,
@@ -436,9 +443,12 @@ begin
     where recipient.user_id is not null
     on conflict (school_id,user_id,event_key) where event_key is not null do nothing;
 
-    perform private.schoolpro_record_attendance_concern_event(
-      v_school,v_concern,'staff_escalation_sent',jsonb_build_object('recipient_group','form_master_and_school_authorities')
-    );
+    if not exists(select 1 from public.schoolpro_attendance_concern_events e
+      where e.concern_id=v_concern and e.event_type='staff_escalation_sent') then
+      perform private.schoolpro_record_attendance_concern_event(
+        v_school,v_concern,'staff_escalation_sent',jsonb_build_object('recipient_group','form_master_and_school_authorities')
+      );
+    end if;
 
     if v_settings.guardian_notification_mode='immediate'
        and exists(select 1 from public.schoolpro_guardian_links gl

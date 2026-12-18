@@ -275,4 +275,4 @@ begin
 end
 $resolution_assert$;
 
-\echo 'PASS: repeated lateness, frequent absence, unexplained absence, staff escalation, guardian review notification and resolution audit.'
+\echo 'PASS: class timetable, configured weekday fallback, calendar exceptions/events, enrollment boundaries, multi-term batch summaries, role-scoped RPC, concern thresholds, guardian escalation and audit.'

@@ -81,7 +81,7 @@ begin
 
   fn:=pg_get_functiondef('public.schoolpro_save_instructional_weekdays(uuid,text,smallint[])'::regprocedure);
   if position('schoolpro_can_manage_instructional_calendar' in fn)=0
-     or position('generate_series(1, 7)' in fn)=0
+     or position('generate_series(1,7)' in fn)=0
      or position('is_configured' in fn)=0 then
     raise exception 'Weekly instructional pattern must be administrator-controlled and save all seven weekdays';
   end if;

@@ -69,7 +69,7 @@ create or replace function private.schoolpro_can_read_attendance_concern(p_schoo
 returns boolean language sql stable security definer set search_path=''
 as $function$
   select auth.uid() is not null and private.is_active_account() and (
-    private.has_school_access(p_school,array['proprietor','administrator','vice_principal','head_teacher','discipline_master']::public.school_member_role[])
+    private.is_admin(array['super_admin']::public.user_role[]) or private.has_school_access(p_school,array['proprietor','administrator','vice_principal','head_teacher','discipline_master']::public.school_member_role[])
     or exists (
       select 1 from public.schoolpro_classes c
       join public.schoolpro_members m on m.id=c.form_teacher_id and m.school_id=c.school_id
@@ -111,7 +111,7 @@ for each row execute function private.schoolpro_seed_attendance_concern_settings
 
 create policy "Attendance concern settings leaders read"
   on public.schoolpro_attendance_concern_settings for select to authenticated
-  using (private.has_school_access(school_id, array['proprietor','administrator']::public.school_member_role[]));
+  using (private.is_admin(array['super_admin']::public.user_role[]) or private.has_school_access(school_id, array['proprietor','administrator']::public.school_member_role[]));
 create policy "Attendance concern settings leaders manage"
   on public.schoolpro_attendance_concern_settings for all to authenticated
   using (private.has_school_access(school_id, array['proprietor','administrator']::public.school_member_role[]))
@@ -321,7 +321,7 @@ begin
   select * into v_concern from public.schoolpro_attendance_concerns where id=p_concern for update;
   if not found then raise exception 'Attendance concern was not found'; end if;
   if not (
-    private.has_school_access(v_concern.school_id,array['proprietor','administrator']::public.school_member_role[])
+    private.is_admin(array['super_admin']::public.user_role[]) or private.has_school_access(v_concern.school_id,array['proprietor','administrator']::public.school_member_role[])
     or exists (
       select 1 from public.schoolpro_classes c
       join public.schoolpro_members m on m.id=c.form_teacher_id and m.school_id=c.school_id

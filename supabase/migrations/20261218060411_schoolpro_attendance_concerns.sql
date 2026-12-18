@@ -877,8 +877,8 @@ create policy "Attendance period summary events assigned staff read"
   on public.schoolpro_attendance_period_summary_events for select to authenticated
   using (private.schoolpro_can_manage_attendance_summary(school_id,class_id));
 
-revoke all on public.schoolpro_attendance_period_summaries from public,anon;
-revoke all on public.schoolpro_attendance_period_summary_events from public,anon;
+revoke all on public.schoolpro_attendance_period_summaries from public,anon,authenticated;
+revoke all on public.schoolpro_attendance_period_summary_events from public,anon,authenticated;
 grant select on public.schoolpro_attendance_period_summaries to authenticated;
 grant select on public.schoolpro_attendance_period_summary_events to authenticated;
 
@@ -931,6 +931,10 @@ begin
   end if;
   if p_present_days<0 or p_late_days<0 or p_absent_days<0 or p_excused_days<0 then
     raise exception 'Attendance day totals cannot be negative';
+  end if;
+  if not exists(select 1 from public.schoolpro_classes c
+    where c.id=p_class and c.school_id=p_school and c.archived_at is null) then
+    raise exception 'The selected class was not found or is not accessible';
   end if;
   if not exists(select 1 from public.schoolpro_students s
     where s.id=p_student and s.school_id=p_school and s.class_id=p_class) then

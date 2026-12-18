@@ -43,15 +43,22 @@ begin
      or position('status=''late''' in fn)=0
      or position('status=''absent''' in fn)=0
      or position('frequent_absence' in fn)=0
+     or position('schoolpro_is_instructional_day' in fn)=0
      or position('nullif(btrim(recent.notes)' in fn)=0
      or position('schoolpro_guardian_links' in fn)=0
      or position('schoolpro_notifications' in fn)=0 then
     raise exception 'Attendance concern evaluator does not apply configured thresholds and notification routing';
   end if;
 
+  fn:=pg_get_functiondef('public.schoolpro_review_attendance_concern(uuid,text)'::regprocedure);
+  if position('school_review_completed' in fn)=0 or position('review_note' in fn)=0
+     or position('form_teacher_id' in fn)=0 then
+    raise exception 'School review must be authorized, noted and auditable before parent notification';
+  end if;
+
   fn:=pg_get_functiondef('public.schoolpro_notify_attendance_concern_guardians(uuid)'::regprocedure);
   if position('auth.uid()' in fn)=0 or position('guardian_user_id' in fn)=0
-     or position('after_review' in fn)=0 then
+     or position('after_review' in fn)=0 or position('under_review' in fn)=0 then
     raise exception 'Guardian notification RPC must verify reviewer access and log after-review delivery';
   end if;
 

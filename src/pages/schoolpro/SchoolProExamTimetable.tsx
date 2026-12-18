@@ -45,7 +45,7 @@ export function SchoolProExamTimetable(){
  const [notice,setNotice]=useState('');
 
  const load=useCallback(async()=>{
-  if(!supabase||!ctx.schoolId||!session){setRows([]);setClasses([]);setSubjects([]);return;}
+  if(!supabase||!ctx.schoolId||!session){setRows([]);setClasses([]);setSubjects([]);setClassSubjectKeys([]);return;}
   setLoading(true);setError('');
   const [classResult,subjectResult,assignmentResult,examResult]=await Promise.all([
    supabase.from('schoolpro_classes').select('id,name,arm').eq('school_id',ctx.schoolId).is('archived_at',null).order('name'),
@@ -54,7 +54,7 @@ export function SchoolProExamTimetable(){
    fetchSchoolRows(supabase.from('schoolpro_exam_timetable_entries').select('id,exam_title,exam_type,exam_date,start_time,end_time,class_id,subject_id,venue,instructions,status,class:schoolpro_classes(name,arm),subject:schoolpro_subjects(name)').eq('school_id',ctx.schoolId).eq('session',session).order('exam_date').order('start_time'))
   ]);
   const issue=classResult.error||subjectResult.error||assignmentResult.error||examResult.error;
-  if(issue){setError(customerMessage(issue.message));setRows([]);setClasses([]);setSubjects([]);setLoading(false);return;}
+  if(issue){setError(customerMessage(issue.message));setRows([]);setClasses([]);setSubjects([]);setClassSubjectKeys([]);setLoading(false);return;}
   setClasses((classResult.data||[]) as ClassRow[]);
   setSubjects((subjectResult.data||[]) as SubjectRow[]);
   setClassSubjectKeys((assignmentResult.data||[]).map((row:any)=>`${row.class_id}:${row.subject_id}`));

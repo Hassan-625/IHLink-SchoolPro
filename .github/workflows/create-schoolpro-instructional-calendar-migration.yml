@@ -38,12 +38,14 @@ jobs:
           set -euo pipefail
           supabase --version
           supabase migration new schoolpro_instructional_calendar
-          files=(supabase/migrations/*_schoolpro_instructional_calendar.sql)
+          files=($(git ls-files --others --exclude-standard 'supabase/migrations/*_schoolpro_instructional_calendar.sql'))
           if [ "${#files[@]}" -ne 1 ] || [ ! -f "${files[0]}" ]; then
-            echo "Expected exactly one generated instructional-calendar migration file."
+            echo "Expected exactly one newly generated instructional-calendar migration file."
+            printf 'Found: %s\\n' "${files[@]}"
             exit 1
           fi
-          test -s "${files[0]}" && { echo "Generated file: ${files[0]}"; } || true
+          test -s "${files[0]}"
+          echo "Generated file: ${files[0]}"
 
       - name: Commit generated migration
         shell: bash

@@ -34,7 +34,7 @@ export function SchoolAcademicCalendar({schoolId,canEdit=true,selectedSession}:{
    supabase.from('schoolpro_result_term_settings').select('id,session,term,term_start_date,term_end_date').eq('school_id',schoolId).eq('session',activeSession).order('term_start_date'),
    supabase.rpc('schoolpro_current_academic_period',{p_school:schoolId}),
    supabase.from('schoolpro_instructional_calendar_exceptions').select('id,calendar_date,exception_type,title,notes').eq('school_id',schoolId).eq('session',activeSession).order('calendar_date'),
-   supabase.from('schoolpro_calendar_events').select('id,title,event_date,end_date,event_type,details,class_id,attendance_impact').eq('school_id',schoolId).eq('session',activeSession).order('event_date')
+   supabase.from('schoolpro_calendar_events').select('id,title,event_date,end_date,event_type,details,class_id,attendance_impact').eq('school_id',schoolId).or('session.is.null,session.eq.'+activeSession).order('event_date')
   ]);
   if(a.error||b.error||c.error||d.error){setMessage('The academic calendar could not be loaded. Check calendar access and migration status.');return;}
   setRows(a.data||[]);setPeriod(b.data);setExceptions((c.data||[]) as CalendarException[]);setEvents((d.data||[]) as CalendarEvent[]);setEventImpacts({});

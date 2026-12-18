@@ -11,7 +11,33 @@ $$;
 create type public.school_member_role as enum ('proprietor','administrator','vice_principal','head_teacher','discipline_master','teacher','class_teacher');
 create type public.user_role as enum ('super_admin');
 create table public.schoolpro_schools(id uuid primary key,owner_id uuid);
-create table public.schoolpro_students(id uuid primary key,school_id uuid not null references public.schoolpro_schools(id));
+create table public.schoolpro_students(
+ id uuid primary key,school_id uuid not null references public.schoolpro_schools(id),
+ admission_date date,transferred_out_at timestamptz
+);
+create table public.schoolpro_result_term_settings(
+ id uuid primary key default gen_random_uuid(),school_id uuid not null,session text not null,term text not null,
+ term_start_date date,term_end_date date
+);
+create table public.schoolpro_instructional_calendar_settings(
+ school_id uuid not null,session text not null,is_configured boolean not null default false,
+ primary key(school_id,session)
+);
+create table public.schoolpro_instructional_weekdays(
+ school_id uuid not null,session text not null,iso_weekday smallint not null,is_instructional boolean not null,
+ primary key(school_id,session,iso_weekday)
+);
+create table public.schoolpro_instructional_calendar_exceptions(
+ school_id uuid not null,session text not null,calendar_date date not null,exception_type text not null,
+ primary key(school_id,session,calendar_date)
+);
+create table public.schoolpro_timetable_entries(
+ id uuid primary key default gen_random_uuid(),school_id uuid not null,session text,class_id uuid,weekday smallint not null
+);
+create table public.schoolpro_calendar_events(
+ id uuid primary key default gen_random_uuid(),school_id uuid not null,session text,class_id uuid,
+ event_date date not null,end_date date,attendance_impact text not null default 'ordinary'
+);
 create table public.schoolpro_members(id uuid primary key,school_id uuid not null references public.schoolpro_schools(id),user_id uuid not null,role text not null,status text not null default 'active');
 create table public.schoolpro_classes(id uuid primary key,school_id uuid not null references public.schoolpro_schools(id),form_teacher_id uuid references public.schoolpro_members(id),archived_at timestamptz);
 create table public.schoolpro_guardian_links(id uuid primary key default gen_random_uuid(),school_id uuid not null,student_id uuid not null,guardian_user_id uuid not null,status text not null default 'active');
@@ -53,6 +79,57 @@ insert into public.schoolpro_classes(id,school_id,form_teacher_id) values
 insert into public.schoolpro_students(id,school_id) values
  ('50000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001'),
  ('50000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000001');
+insert into public.schoolpro_result_term_settings(school_id,session,term,term_start_date,term_end_date)
+values('20000000-0000-0000-0000-000000000001','2026/2027','First Term',date '2026-09-07',date '2026-12-21');
+insert into public.schoolpro_instructional_calendar_settings(school_id,session,is_configured)
+values('20000000-0000-0000-0000-000000000001','2026/2027',true);
+insert into public.schoolpro_instructional_weekdays(school_id,session,iso_weekday,is_instructional)
+select '20000000-0000-0000-0000-000000000001','2026/2027',d,true from generate_series(1,5) d;
+insert into public.schoolpro_instructional_calendar_exceptions(school_id,session,calendar_date,exception_type)
+values
+ ('20000000-0000-0000-0000-000000000001','2026/2027',date '2026-10-01','public_holiday'),
+ ('20000000-0000-0000-0000-000000000001','2026/2027',date '2026-10-02','emergency_closure');
+insert into public.schoolpro_timetable_entries(school_id,session,class_id,weekday)
+select '20000000-0000-0000-0000-000000000001','2026/2027','40000000-0000-0000-0000-000000000001',d
+from unnest(array[2,3,4]::smallint[]) d;
+insert into public.schoolpro_calendar_events(school_id,session,class_id,event_date,end_date,attendance_impact)
+values
+ ('20000000-0000-0000-0000-000000000001','2026/2027',null,date '2026-09-24',null,'ordinary'),
+ ('20000000-0000-0000-0000-000000000001','2026/2027',null,date '2026-09-30',null,'school_closure'),
+ ('20000000-0000-0000-0000-000000000001','2026/2027',null,date '2026-09-20',null,'make_up_instructional_day'),
+ ('20000000-0000-0000-0000-000000000001','2026/2027',null,date '2026-09-26',null,'instructional_activity');
+update public.schoolpro_students
+set admission_date=date '2026-09-14',transferred_out_at='2026-10-06 12:00:00+01'
+where id='50000000-0000-0000-0000-000000000001';
+update public.schoolpro_students
+set admission_date=date '2026-09-14',transferred_out_at='2026-10-06 12:00:00+01'
+where id='50000000-0000-0000-0000-000000000002';
+
+do $calendar_denominator_assert$
+declare v record;
+begin
+ select * into v from public.schoolpro_attendance_calendar_summary(
+  '20000000-0000-0000-0000-000000000001','2026/2027','First Term',
+  '40000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001',null,null
+ );
+ if v.open_days<>10 or v.calendar_source<>'class_timetable' then
+  raise exception 'Class timetable denominator expected 10 days; got %, source %',v.open_days,v.calendar_source;
+ end if;
+ if v.period_start<>date '2026-09-07' or v.period_end<>date '2026-12-21'
+    or v.enrollment_start<>date '2026-09-14' or v.enrollment_end<>date '2026-10-06' then
+  raise exception 'Term and student enrollment boundaries were not returned correctly: %',row_to_json(v);
+ end if;
+
+ select * into v from public.schoolpro_attendance_calendar_summary(
+  '20000000-0000-0000-0000-000000000001','2026/2027','First Term',
+  '40000000-0000-0000-0000-000000000002','50000000-0000-0000-0000-000000000002',null,null
+ );
+ if v.open_days<>16 or v.calendar_source<>'configured_weekdays' then
+  raise exception 'Configured-weekday fallback expected 16 days; got %, source %',v.open_days,v.calendar_source;
+ end if;
+end
+$calendar_denominator_assert$;
+
 insert into public.schoolpro_guardian_links(id,school_id,student_id,guardian_user_id,status) values
  ('60000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000004','active');
 

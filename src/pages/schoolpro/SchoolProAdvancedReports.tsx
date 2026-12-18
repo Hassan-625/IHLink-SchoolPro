@@ -93,7 +93,7 @@ export function SchoolProAdvancedReports(){
 
  return <ModulePage product="schoolpro" sections={schoolSections} title="Advanced Reports" description="Analyse class and subject performance for a selected academic session and term. Export a detailed Excel workbook for review and record keeping." userName={ctx.schoolName||'SchoolPro'} userRole={ctx.role} metrics={[{label:'Students assessed',value:String(assessed.length)},{label:'Class average',value:report?average.toFixed(1)+'%':'—'},{label:'Subjects',value:String(subjectStats.length)},{label:'Highest average',value:report?highest.toFixed(1)+'%':'—'}]}>
   <Card>
-   <div className="grid min-w-0 gap-3 md:grid-cols-2 xl:grid-cols-4">
+   <div className="grid min-w-0 gap-3 md:grid-cols-2 xl:grid-cols-5">
     <label className="min-w-0 text-sm font-semibold">Section<select aria-label="Report section" value={section} onChange={e=>setSection(e.target.value)} className="mt-1 w-full min-w-0 rounded-lg border bg-white p-3 text-sm"><option value="all">All sections</option><option value="Nursery">Nursery</option><option value="Primary">Primary</option><option value="Junior Secondary">Junior Secondary</option><option value="Senior Secondary">Senior Secondary</option></select></label>
     <label className="min-w-0 text-sm font-semibold">Class<select aria-label="Report class" value={classId} onChange={e=>setClassId(e.target.value)} className="mt-1 w-full min-w-0 rounded-lg border bg-white p-3 text-sm"><option value="">Select class</option>{sectionClasses.map(c=><option key={c.id} value={c.id}>{c.name} {c.arm||''}{c.archived_at?' · Archived':''}</option>)}</select></label>
     <AcademicPeriodSelect kind="term" label="Term" value={term} onChange={e=>setTerm(e.target.value)} updateWorkingSession={false}/>

@@ -28,6 +28,7 @@ export function SchoolProAttendanceEligibility(){
  const {user,profile}=useAuth(),ctx=useSchoolProContext(),{session}=useSchoolSession();
  const role=ctx.role.trim().toLowerCase().replaceAll(' ','_');
  const admin=profile?.role==='super_admin'||['proprietor','administrator','super_administrator','super_admin'].includes(role);
+ const schoolAuthority=admin||['vice_principal','head_teacher','discipline_master'].includes(role);
  const [classes,setClasses]=useState<ClassRow[]>([]),[classId,setClassId]=useState(''),[students,setStudents]=useState<Student[]>([]),[records,setRecords]=useState<Attendance[]>([]);
  const [start,setStart]=useState(today.slice(0,4)+'-01-01'),[end,setEnd]=useState(today),[loading,setLoading]=useState(false),[error,setError]=useState('');
  const [threshold,setThreshold]=useState(75),[enforcementEnabled,setEnforcementEnabled]=useState(false);
@@ -71,7 +72,7 @@ export function SchoolProAttendanceEligibility(){
   setMemberId(member?.id||'');
   setTermSettings((tr.data||[]) as TermSetting[]);
   const assigned=member&&['teacher','class_teacher'].includes(member.role)?(cr.data||[]).filter((x:ClassRow)=>x.form_teacher_id===member.id):[];
-  const allowed=admin?(cr.data||[]):assigned;
+  const allowed=schoolAuthority?(cr.data||[]):assigned;
   setClasses(allowed as ClassRow[]);
   let roster:Student[];
   try{roster=await schoolSessionStudents(ctx.schoolId,session,(sr.data||[]) as Student[],user.id);}catch(issue){setError(customerMessage(issue instanceof Error?issue.message:'The selected session roster could not be loaded.'));setClasses([]);setStudents([]);setRecords([]);setLoading(false);return;}
@@ -205,7 +206,7 @@ export function SchoolProAttendanceEligibility(){
  const below=report.filter(x=>x.below).length,eligible=report.filter(x=>x.rate!==null&&!x.below).length,notCalculable=report.filter(x=>x.rate===null).length,withUnexplained=report.filter(x=>x.unexplainedAbsent!==null&&x.unexplainedAbsent>0).length;
  const calendarSources=[...new Set(Object.values(calendarDays).map(x=>x.calendar_source))].join(', ');
  const selectedTerm=termSettings.find(t=>t.term_start_date===start&&t.term_end_date===end);
- const canSubmitSummary=admin||classes.some(c=>c.id===classId&&c.form_teacher_id===memberId);
+ const canSubmitSummary=admin||['vice_principal','head_teacher'].includes(role)||classes.some(c=>c.id===classId&&c.form_teacher_id===memberId);
  const userName=profile?[profile.first_name,profile.last_name].filter(Boolean).join(' ')||profile.email:'School User';
  return <ModulePage product="schoolpro" sections={schoolSections} title={`Attendance Eligibility (${threshold}%)`} description={`Monitor attendance against the school's configured ${threshold}% threshold. Result-release enforcement is ${enforcementEnabled?'enabled':'disabled'} in Fees & Finance; this report does not block examinations or promotion.`} userName={userName} userRole="School Educator" metrics={[{label:'Class size',value:String(report.length)},{label:`At / above ${threshold}%`,value:String(eligible)},{label:`Below ${threshold}%`,value:String(below),tone:below?'text-rose-600':undefined},{label:'Not calculable',value:String(notCalculable)},{label:'Unexplained absence cases',value:String(withUnexplained),tone:withUnexplained?'text-rose-600':undefined}]}>
   {error&&<p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}

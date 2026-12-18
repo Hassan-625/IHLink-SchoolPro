@@ -50,6 +50,12 @@ begin
     raise exception 'Attendance concern evaluator does not apply configured thresholds and notification routing';
   end if;
 
+  fn:=pg_get_functiondef('private.schoolpro_can_read_attendance_concern_events(uuid,uuid)'::regprocedure);
+  if position('form_teacher_id' in fn)=0 or position('discipline_master' in fn)=0
+     or position('guardian_user_id' in fn)>0 then
+    raise exception 'Concern audit events must be visible to assigned staff and school authorities, never guardians';
+  end if;
+
   fn:=pg_get_functiondef('public.schoolpro_review_attendance_concern(uuid,text)'::regprocedure);
   if position('school_review_completed' in fn)=0 or position('review_note' in fn)=0
      or position('form_teacher_id' in fn)=0 then

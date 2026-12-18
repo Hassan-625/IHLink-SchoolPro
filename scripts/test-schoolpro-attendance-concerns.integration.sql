@@ -82,6 +82,8 @@ insert into public.schoolpro_students(id,school_id) values
  ('50000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000001');
 insert into public.schoolpro_result_term_settings(school_id,session,term,term_start_date,term_end_date)
 values('20000000-0000-0000-0000-000000000001','2026/2027','First Term',date '2026-09-07',date '2026-12-21');
+insert into public.schoolpro_result_term_settings(school_id,session,term,term_start_date,term_end_date)
+values('20000000-0000-0000-0000-000000000001','2026/2027','Second Term',date '2027-01-04',date '2027-01-08');
 insert into public.schoolpro_instructional_calendar_settings(school_id,session,is_configured)
 values('20000000-0000-0000-0000-000000000001','2026/2027',true);
 insert into public.schoolpro_instructional_weekdays(school_id,session,iso_weekday,is_instructional)
@@ -103,7 +105,7 @@ update public.schoolpro_students
 set admission_date=date '2026-09-14',transferred_out_at='2026-10-06 12:00:00+01'
 where id='50000000-0000-0000-0000-000000000001';
 update public.schoolpro_students
-set admission_date=date '2026-09-14',transferred_out_at='2026-10-06 12:00:00+01'
+set admission_date=date '2026-09-14',transferred_out_at=null
 where id='50000000-0000-0000-0000-000000000002';
 
 do $calendar_denominator_assert$
@@ -128,6 +130,36 @@ begin
  if v.open_days<>16 or v.calendar_source<>'configured_weekdays' then
   raise exception 'Configured-weekday fallback expected 16 days; got %, source %',v.open_days,v.calendar_source;
  end if;
+  if not has_function_privilege('authenticated',
+      'public.schoolpro_attendance_calendar_summary(uuid,text,text,uuid,uuid,date,date)','EXECUTE')
+     or has_function_privilege('anon',
+      'public.schoolpro_attendance_calendar_summary(uuid,text,text,uuid,uuid,date,date)','EXECUTE')
+     or not has_function_privilege('authenticated',
+      'public.schoolpro_attendance_class_calendar_summary(uuid,text,uuid,uuid[],date,date)','EXECUTE')
+     or has_function_privilege('anon',
+      'public.schoolpro_attendance_class_calendar_summary(uuid,text,uuid,uuid[],date,date)','EXECUTE') then
+    raise exception 'Attendance calendar RPC grants are not correctly scoped';
+  end if;
+
+  select * into v from public.schoolpro_attendance_class_calendar_summary(
+   '20000000-0000-0000-0000-000000000001','2026/2027',
+   '40000000-0000-0000-0000-000000000001',
+   array['50000000-0000-0000-0000-000000000001'::uuid],
+   date '2026-09-07',date '2027-01-08'
+  );
+  if v.open_days<>10 or v.calendar_source<>'class_timetable' then
+    raise exception 'Batch summary must exclude dates after transfer; got %, source %',v.open_days,v.calendar_source;
+  end if;
+
+  select * into v from public.schoolpro_attendance_class_calendar_summary(
+   '20000000-0000-0000-0000-000000000001','2026/2027',
+   '40000000-0000-0000-0000-000000000002',
+   array['50000000-0000-0000-0000-000000000002'::uuid],
+   date '2026-09-07',date '2027-01-08'
+  );
+  if v.open_days<>21 or v.calendar_source<>'configured_weekdays' then
+    raise exception 'Batch summary must add instructional days across terms; got %, source %',v.open_days,v.calendar_source;
+  end if;
 end
 $calendar_denominator_assert$;
 

@@ -25,7 +25,7 @@ create table public.schoolpro_attendance_concerns (
   student_id uuid not null references public.schoolpro_students(id) on delete cascade,
   class_id uuid not null references public.schoolpro_classes(id) on delete cascade,
   session text not null,
-  term text,
+  term text not null default '',
   concern_type text not null check (concern_type in ('repeated_lateness','unexplained_absence')),
   threshold integer not null check (threshold > 0),
   observed_count integer not null check (observed_count >= threshold),
@@ -45,7 +45,7 @@ create table public.schoolpro_attendance_concerns (
 );
 
 create unique index schoolpro_attendance_concerns_active_key
-  on public.schoolpro_attendance_concerns(school_id,student_id,session,coalesce(term,''),concern_type)
+  on public.schoolpro_attendance_concerns(school_id,student_id,session,term,concern_type)
   where status <> 'resolved';
 create index schoolpro_attendance_concerns_school_status_idx
   on public.schoolpro_attendance_concerns(school_id,status,last_triggered_at desc);
@@ -174,7 +174,8 @@ begin
     v_school:=new.school_id; v_student:=new.student_id; v_class:=new.class_id;
     v_session:=new.session; v_term:=new.term; v_window_end:=new.attendance_date;
   end if;
-  if v_session is null or v_session='' then return coalesce(new,old); end if;
+  if v_session is null or v_session='' then return null; end if;
+  v_term:=coalesce(v_term,'');
 
   select * into v_settings from public.schoolpro_attendance_concern_settings
    where school_id=v_school and enabled=true;
@@ -219,7 +220,7 @@ begin
       v_school,v_student,v_class,v_session,v_term,v_type,v_threshold,v_count,
       v_lookback,v_start,v_window_end,v_form_master,now()
     )
-    on conflict (school_id,student_id,session,coalesce(term,''),concern_type) where status <> 'resolved'
+    on conflict (school_id,student_id,session,term,concern_type) where status <> 'resolved'
     do update set observed_count=excluded.observed_count,threshold=excluded.threshold,
       lookback_instructional_days=excluded.lookback_instructional_days,
       window_start=excluded.window_start,window_end=excluded.window_end,
@@ -274,13 +275,13 @@ begin
       perform private.schoolpro_record_attendance_concern_event(v_school,v_concern,'guardian_notification_sent',jsonb_build_object('mode','immediate'));
     end if;
   end loop;
-  return coalesce(new,old);
+  return null;
 end;
 $function$;
 
 revoke all on function private.schoolpro_evaluate_attendance_concerns() from public,anon,authenticated;
 create trigger schoolpro_attendance_evaluate_concerns
-after insert or update of status,notes or delete on public.schoolpro_attendance
+after insert or update or delete on public.schoolpro_attendance
 for each row execute function private.schoolpro_evaluate_attendance_concerns();
 
 create or replace function public.schoolpro_notify_attendance_concern_guardians(p_concern uuid)

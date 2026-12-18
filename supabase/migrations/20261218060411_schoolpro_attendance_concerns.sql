@@ -549,6 +549,19 @@ $attendance_impact_constraint$;
 create index if not exists schoolpro_calendar_events_attendance_impact_idx
   on public.schoolpro_calendar_events(school_id,session,event_date,end_date,class_id,attendance_impact);
 
+drop policy if exists "C0 schoolwide timetable read for active staff" on public.schoolpro_timetable_entries;
+create policy "C0 schoolwide timetable read for active staff"
+on public.schoolpro_timetable_entries
+for select to authenticated
+using (
+  class_id is null
+  and exists(
+    select 1 from public.schoolpro_members m
+    where m.school_id=schoolpro_timetable_entries.school_id
+      and m.user_id=auth.uid() and m.status='active'
+  )
+);
+
 create or replace function private.schoolpro_is_instructional_day(
   p_school uuid,p_session text,p_class uuid,p_day date
 )

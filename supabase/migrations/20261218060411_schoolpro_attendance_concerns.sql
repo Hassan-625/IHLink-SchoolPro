@@ -791,3 +791,231 @@ $function$;
 
 revoke all on function public.schoolpro_attendance_class_calendar_summary(uuid,text,uuid,uuid[],date,date) from public,anon;
 grant execute on function public.schoolpro_attendance_class_calendar_summary(uuid,text,uuid,uuid[],date,date) to authenticated;
+
+
+-- Cumulative Form Master entry: store final counts without fabricating daily rows.
+create table public.schoolpro_attendance_period_summaries (
+  id uuid primary key default gen_random_uuid(),
+  school_id uuid not null references public.schoolpro_schools(id) on delete cascade,
+  class_id uuid not null references public.schoolpro_classes(id) on delete cascade,
+  student_id uuid not null references public.schoolpro_students(id) on delete cascade,
+  session text not null,
+  term text not null,
+  period_start date not null,
+  period_end date not null,
+  present_days integer not null check (present_days>=0),
+  late_days integer not null check (late_days>=0),
+  absent_days integer not null check (absent_days>=0),
+  excused_days integer not null check (excused_days>=0),
+  open_days integer not null check (open_days>0),
+  attendance_percentage numeric(5,2) generated always as (
+    round(((present_days+late_days)::numeric*100)/open_days,2)
+  ) stored,
+  punctuality_percentage numeric(5,2) generated always as (
+    case when present_days+late_days>0
+      then round((present_days::numeric*100)/(present_days+late_days),2)
+      else null end
+  ) stored,
+  source_mode text not null default 'cumulative' check (source_mode='cumulative'),
+  status text not null default 'submitted' check (status in ('submitted','approved','locked','voided')),
+  revision integer not null default 1 check (revision>0),
+  submitted_by uuid,
+  submitted_at timestamptz not null default now(),
+  updated_by uuid,
+  updated_at timestamptz not null default now(),
+  correction_note text,
+  constraint schoolpro_attendance_period_summary_dates_check check (period_end>=period_start),
+  constraint schoolpro_attendance_period_summary_reconcile_check
+    check (present_days+late_days+absent_days+excused_days=open_days)
+);
+
+create unique index schoolpro_attendance_period_summaries_active_key
+  on public.schoolpro_attendance_period_summaries(school_id,student_id,session,term)
+  where status<>'voided';
+create index schoolpro_attendance_period_summaries_class_idx
+  on public.schoolpro_attendance_period_summaries(school_id,class_id,session,term,status);
+
+create table public.schoolpro_attendance_period_summary_events (
+  id uuid primary key default gen_random_uuid(),
+  school_id uuid not null references public.schoolpro_schools(id) on delete cascade,
+  summary_id uuid not null references public.schoolpro_attendance_period_summaries(id) on delete cascade,
+  class_id uuid not null,
+  student_id uuid not null,
+  actor_user_id uuid,
+  event_type text not null check (event_type in ('submitted','corrected','voided')),
+  details jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+create index schoolpro_attendance_period_summary_events_idx
+  on public.schoolpro_attendance_period_summary_events(summary_id,created_at);
+
+alter table public.schoolpro_attendance_period_summaries enable row level security;
+alter table public.schoolpro_attendance_period_summary_events enable row level security;
+
+create or replace function private.schoolpro_can_manage_attendance_summary(p_school uuid,p_class uuid)
+returns boolean language sql stable security definer set search_path=''
+as $function$
+  select auth.uid() is not null and private.is_active_account() and (
+    private.is_admin(array['super_admin']::public.user_role[])
+    or private.has_school_access(p_school,array['proprietor','administrator','vice_principal','head_teacher']::public.school_member_role[])
+    or exists (
+      select 1 from public.schoolpro_classes c
+      join public.schoolpro_members m on m.id=c.form_teacher_id and m.school_id=c.school_id
+      where c.id=p_class and c.school_id=p_school and c.archived_at is null
+        and m.user_id=auth.uid() and m.status='active'
+        and m.role::text in ('teacher','class_teacher')
+    )
+  );
+$function$;
+revoke all on function private.schoolpro_can_manage_attendance_summary(uuid,uuid) from public,anon;
+grant execute on function private.schoolpro_can_manage_attendance_summary(uuid,uuid) to authenticated;
+
+create policy "Attendance period summaries staff and guardians read"
+  on public.schoolpro_attendance_period_summaries for select to authenticated
+  using (private.schoolpro_can_read_attendance_concern(school_id,class_id,student_id));
+create policy "Attendance period summary events assigned staff read"
+  on public.schoolpro_attendance_period_summary_events for select to authenticated
+  using (private.schoolpro_can_manage_attendance_summary(school_id,class_id));
+
+revoke all on public.schoolpro_attendance_period_summaries from public,anon;
+revoke all on public.schoolpro_attendance_period_summary_events from public,anon;
+grant select on public.schoolpro_attendance_period_summaries to authenticated;
+grant select on public.schoolpro_attendance_period_summary_events to authenticated;
+
+create or replace function private.schoolpro_enforce_no_attendance_summary_overlap()
+returns trigger language plpgsql security definer set search_path=''
+as $function$
+begin
+  if exists(
+    select 1 from public.schoolpro_attendance_period_summaries s
+    where s.school_id=new.school_id and s.student_id=new.student_id
+      and s.session=new.session and s.status<>'voided'
+      and new.attendance_date between s.period_start and s.period_end
+  ) then
+    raise exception 'Daily attendance cannot overlap a submitted cumulative attendance summary';
+  end if;
+  return new;
+end;
+$function$;
+revoke all on function private.schoolpro_enforce_no_attendance_summary_overlap() from public,anon,authenticated;
+create trigger schoolpro_attendance_period_summary_no_overlap
+before insert or update on public.schoolpro_attendance
+for each row execute function private.schoolpro_enforce_no_attendance_summary_overlap();
+
+create or replace function public.schoolpro_save_attendance_period_summary(
+  p_school uuid,
+  p_class uuid,
+  p_student uuid,
+  p_session text,
+  p_term text,
+  p_present_days integer,
+  p_late_days integer,
+  p_absent_days integer,
+  p_excused_days integer,
+  p_correction_note text default null
+)
+returns uuid
+language plpgsql
+security definer
+set search_path=''
+as $function$
+declare
+  v_calendar record;
+  v_existing public.schoolpro_attendance_period_summaries%rowtype;
+  v_id uuid;
+  v_before jsonb;
+  v_after jsonb;
+begin
+  if auth.uid() is null or not private.is_active_account() then
+    raise exception 'An active signed-in school account is required';
+  end if;
+  if p_present_days<0 or p_late_days<0 or p_absent_days<0 or p_excused_days<0 then
+    raise exception 'Attendance day totals cannot be negative';
+  end if;
+  if not (
+    private.is_admin(array['super_admin']::public.user_role[])
+    or private.has_school_access(p_school,array['proprietor','administrator','vice_principal','head_teacher']::public.school_member_role[])
+    or exists (
+      select 1 from public.schoolpro_classes c
+      join public.schoolpro_members m on m.id=c.form_teacher_id and m.school_id=c.school_id
+      where c.id=p_class and c.school_id=p_school and c.archived_at is null
+        and m.user_id=auth.uid() and m.status='active'
+        and m.role::text in ('teacher','class_teacher')
+    )
+  ) then raise exception 'Only the assigned Form Master or authorized school leaders can submit term attendance totals'; end if;
+
+  select * into v_calendar
+  from public.schoolpro_attendance_calendar_summary(p_school,p_session,p_term,p_class,p_student,null,null);
+
+  if coalesce(v_calendar.open_days,0)<=0
+     or v_calendar.enrollment_end<v_calendar.enrollment_start then
+    raise exception 'This student has no eligible instructional days in the selected term';
+  end if;
+  if p_present_days+p_late_days+p_absent_days+p_excused_days<>v_calendar.open_days then
+    raise exception 'Attendance totals must add up to the calendar-derived % eligible open days',v_calendar.open_days;
+  end if;
+
+  if exists(
+    select 1 from public.schoolpro_attendance a
+    where a.school_id=p_school and a.student_id=p_student and a.class_id=p_class
+      and a.session=p_session and a.attendance_date between v_calendar.enrollment_start and v_calendar.enrollment_end
+  ) then
+    raise exception 'Daily attendance already exists in this period. Reconcile the daily register before using cumulative entry';
+  end if;
+
+  select * into v_existing
+  from public.schoolpro_attendance_period_summaries s
+  where s.school_id=p_school and s.student_id=p_student and s.session=p_session and s.term=p_term
+    and s.status<>'voided'
+  for update;
+
+  if found then
+    if v_existing.status<>'submitted' then
+      raise exception 'This attendance summary is approved or locked and requires the formal correction workflow';
+    end if;
+    if nullif(btrim(p_correction_note),'') is null then
+      raise exception 'A correction note is required when changing a submitted attendance summary';
+    end if;
+    v_before:=jsonb_build_object(
+      'present_days',v_existing.present_days,'late_days',v_existing.late_days,
+      'absent_days',v_existing.absent_days,'excused_days',v_existing.excused_days,
+      'open_days',v_existing.open_days,'attendance_percentage',v_existing.attendance_percentage,
+      'punctuality_percentage',v_existing.punctuality_percentage,'revision',v_existing.revision
+    );
+    update public.schoolpro_attendance_period_summaries
+       set class_id=p_class,period_start=v_calendar.enrollment_start,period_end=v_calendar.enrollment_end,
+           present_days=p_present_days,late_days=p_late_days,absent_days=p_absent_days,
+           excused_days=p_excused_days,open_days=v_calendar.open_days,
+           revision=revision+1,correction_note=btrim(p_correction_note),
+           updated_by=auth.uid(),updated_at=now()
+     where id=v_existing.id returning id into v_id;
+    select jsonb_build_object(
+      'present_days',present_days,'late_days',late_days,'absent_days',absent_days,
+      'excused_days',excused_days,'open_days',open_days,
+      'attendance_percentage',attendance_percentage,'punctuality_percentage',punctuality_percentage,
+      'revision',revision
+    ) into v_after from public.schoolpro_attendance_period_summaries where id=v_id;
+    insert into public.schoolpro_attendance_period_summary_events(
+      school_id,summary_id,class_id,student_id,actor_user_id,event_type,details
+    ) values(p_school,v_id,p_class,p_student,auth.uid(),'corrected',
+      jsonb_build_object('before',v_before,'after',v_after,'correction_note',btrim(p_correction_note)));
+  else
+    insert into public.schoolpro_attendance_period_summaries(
+      school_id,class_id,student_id,session,term,period_start,period_end,
+      present_days,late_days,absent_days,excused_days,open_days,submitted_by,updated_by
+    ) values(
+      p_school,p_class,p_student,p_session,p_term,v_calendar.enrollment_start,v_calendar.enrollment_end,
+      p_present_days,p_late_days,p_absent_days,p_excused_days,v_calendar.open_days,auth.uid(),auth.uid()
+    ) returning id into v_id;
+    insert into public.schoolpro_attendance_period_summary_events(
+      school_id,summary_id,class_id,student_id,actor_user_id,event_type,details
+    ) values(p_school,v_id,p_class,p_student,auth.uid(),'submitted',
+      jsonb_build_object('present_days',p_present_days,'late_days',p_late_days,
+        'absent_days',p_absent_days,'excused_days',p_excused_days,'open_days',v_calendar.open_days));
+  end if;
+
+  return v_id;
+end;
+$function$;
+revoke all on function public.schoolpro_save_attendance_period_summary(uuid,uuid,uuid,text,text,integer,integer,integer,integer,text) from public,anon;
+grant execute on function public.schoolpro_save_attendance_period_summary(uuid,uuid,uuid,text,text,integer,integer,integer,integer,text) to authenticated;

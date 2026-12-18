@@ -624,10 +624,13 @@ on public.schoolpro_timetable_entries
 for select to authenticated
 using (
   class_id is null
-  and exists(
-    select 1 from public.schoolpro_members m
-    where m.school_id=schoolpro_timetable_entries.school_id
-      and m.user_id=auth.uid() and m.status='active'
+  and (
+    private.is_admin(array['super_admin']::public.user_role[])
+    or exists(
+      select 1 from public.schoolpro_members m
+      where m.school_id=schoolpro_timetable_entries.school_id
+        and m.user_id=auth.uid() and m.status='active'
+    )
   )
 );
 

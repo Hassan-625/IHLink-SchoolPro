@@ -79,21 +79,22 @@ export function SchoolProAttendanceEligibility(){
   setStudents(active);
   setClassId(current=>allowed.some((x:any)=>x.id===current)?current:(allowed[0]?.id||''));
   const activeClassId=allowed.some((x:any)=>x.id===classId)?classId:(allowed[0]?.id||'');
+  const classRoster=active.filter(student=>student.class_id===activeClassId);
   const activeTerm=(tr.data||[]).find((t:any)=>t.term_start_date===start&&t.term_end_date===end) as TermSetting|undefined;
   const attendance=await fetchSchoolRows(supabase.from('schoolpro_attendance').select('student_id,attendance_date,status,notes').eq('school_id',ctx.schoolId).eq('session',session).eq('class_id',activeClassId).gte('attendance_date',start).lte('attendance_date',end).order('attendance_date'));
   if(attendance.error){setError(customerMessage(attendance.error.message));setRecords([]);}else setRecords((attendance.data||[]) as Attendance[]);
-  if(activeClassId&&active.length){
+  if(activeClassId&&classRoster.length){
    const calendar=await (supabase as any).rpc('schoolpro_attendance_class_calendar_summary',{
-    p_school:ctx.schoolId,p_session:session,p_class:activeClassId,p_student_ids:active.map(s=>s.id),p_from:start,p_to:end
+    p_school:ctx.schoolId,p_session:session,p_class:activeClassId,p_student_ids:classRoster.map(s=>s.id),p_from:start,p_to:end
    });
    if(calendar.error){setCalendarDays({});setError(customerMessage(calendar.error.message));}
    else{
     const rows=(calendar.data||[]) as Array<CalendarDaySummary&{student_id:string}>;
     setCalendarDays(Object.fromEntries(rows.map(row=>[row.student_id,row])));
-    if(rows.length!==active.length)setError('The configured academic calendar did not return an eligible-day calculation for every student. Check the term dates and calendar settings.');
+    if(rows.length!==classRoster.length)setError('The configured academic calendar did not return an eligible-day calculation for every student. Check the term dates and calendar settings.');
    }
   }else setCalendarDays({});
-  if(activeClassId&&active.length&&activeTerm){
+  if(activeClassId&&classRoster.length&&activeTerm){
    const summaries=await supabase.from('schoolpro_attendance_period_summaries')
     .select('id,student_id,present_days,late_days,absent_days,excused_days,open_days,attendance_percentage,punctuality_percentage,status,revision,correction_note')
     .eq('school_id',ctx.schoolId).eq('class_id',activeClassId).eq('session',session).eq('term',activeTerm.term).neq('status','voided');
@@ -103,7 +104,7 @@ export function SchoolProAttendanceEligibility(){
     setSavedSummaries(summaryMap);
     setSummaryDrafts(current=>{
      const next={...current};
-     active.forEach(student=>{
+     classRoster.forEach(student=>{
       const saved=summaryMap[student.id];
       if(saved)next[student.id]={present_days:String(saved.present_days),late_days:String(saved.late_days),absent_days:String(saved.absent_days),excused_days:String(saved.excused_days)};
       else if(!next[student.id])next[student.id]=emptySummaryDraft();

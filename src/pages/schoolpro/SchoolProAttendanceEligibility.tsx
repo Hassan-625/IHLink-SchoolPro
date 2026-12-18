@@ -15,6 +15,8 @@ import {schoolSections,status} from './schoolShared';
 type Student={id:string;first_name:string;middle_name?:string|null;last_name:string;admission_number:string;class_id:string;class_name:string};
 type Attendance={student_id:string;attendance_date:string;status:'present'|'absent'|'late'|'excused';notes?:string|null};
 type ClassRow={id:string;name:string;arm:string;form_teacher_id?:string|null};
+type Concern={id:string;student_id:string;concern_type:'repeated_lateness'|'unexplained_absence';observed_count:number;threshold:number;lookback_instructional_days:number;window_start:string;window_end:string;status:string;parent_notified_at:string|null;last_triggered_at:string};
+type ConcernSettings={late_threshold:number;late_lookback_instructional_days:number;unexplained_absence_threshold:number;unexplained_absence_lookback_instructional_days:number;guardian_notification_mode:'after_review'|'immediate'};
 const today=new Date().toISOString().slice(0,10);
 const name=(s:Student)=>[s.first_name,s.middle_name,s.last_name].filter(Boolean).join(' ');
 export function SchoolProAttendanceEligibility(){
@@ -24,6 +26,10 @@ export function SchoolProAttendanceEligibility(){
  const [classes,setClasses]=useState<ClassRow[]>([]),[classId,setClassId]=useState(''),[students,setStudents]=useState<Student[]>([]),[records,setRecords]=useState<Attendance[]>([]);
  const [start,setStart]=useState(today.slice(0,4)+'-01-01'),[end,setEnd]=useState(today),[loading,setLoading]=useState(false),[error,setError]=useState('');
  const [threshold,setThreshold]=useState(75),[enforcementEnabled,setEnforcementEnabled]=useState(false),[classDays,setClassDays]=useState<number|null>(null),[fullTermRange,setFullTermRange]=useState(false);
+ const [concerns,setConcerns]=useState<Concern[]>([]);
+ const [concernSettings,setConcernSettings]=useState<ConcernSettings>({late_threshold:3,late_lookback_instructional_days:10,unexplained_absence_threshold:2,unexplained_absence_lookback_instructional_days:10,guardian_notification_mode:'after_review'});
+ const [settingsSaving,setSettingsSaving]=useState(false),[settingsMessage,setSettingsMessage]=useState('');
+ const [resolutionNote,setResolutionNote]=useState('');
  const load=useCallback(async()=>{
   if(!supabase||!ctx.schoolId||!session||!user)return;
   setLoading(true);setError('');
@@ -36,6 +42,16 @@ export function SchoolProAttendanceEligibility(){
   ]);
   const issue=cr.error||mr.error||sr.error||fr.error||tr.error;
   if(issue){setError(customerMessage(issue.message));setClasses([]);setStudents([]);setRecords([]);setLoading(false);return;}
+  const [concernSettingsResult,concernsResult]=await Promise.all([
+   supabase.from('schoolpro_attendance_concern_settings').select('late_threshold,late_lookback_instructional_days,unexplained_absence_threshold,unexplained_absence_lookback_instructional_days,guardian_notification_mode').eq('school_id',ctx.schoolId).maybeSingle(),
+   classId?supabase.from('schoolpro_attendance_concerns').select('id,student_id,concern_type,observed_count,threshold,lookback_instructional_days,window_start,window_end,status,parent_notified_at,last_triggered_at').eq('school_id',ctx.schoolId).eq('class_id',classId).eq('session',session).neq('status','resolved').order('last_triggered_at',{ascending:false}):Promise.resolve({data:[],error:null})
+  ]);
+  if(concernSettingsResult.error||concernsResult.error){setError(customerMessage(concernSettingsResult.error?.message||concernsResult.error?.message||'Attendance concerns could not be loaded.'));setConcerns([]);}
+  else{
+   const configured=concernSettingsResult.data as ConcernSettings|null;
+   if(configured){setConcernSettings(configured);}
+   setConcerns((concernsResult.data||[]) as Concern[]);
+  }
   setThreshold(Number(fr.data?.minimum_attendance_percent??75));
   setEnforcementEnabled(!!fr.data?.block_results_for_attendance);
   setClassDays(tr.data?.class_days?Number(tr.data.class_days):null);
@@ -55,6 +71,35 @@ export function SchoolProAttendanceEligibility(){
  },[ctx.schoolId,session,user?.id,admin,start,end,classId]);
  useEffect(()=>{if(supabase&&ctx.schoolId&&session)void supabase.from('schoolpro_result_term_settings').select('term_start_date,term_end_date').eq('school_id',ctx.schoolId).eq('session',session).order('term_start_date').then(r=>{const range=(r.data||[]).find((x:any)=>x.term_start_date<=today&&x.term_end_date>=today)||(r.data||[])[0];if(range){setStart(range.term_start_date);setEnd(range.term_end_date);}});},[ctx.schoolId,session]);
  useEffect(()=>{void load();},[load]);
+ async function saveConcernSettings(){
+  if(!supabase||!ctx.schoolId||!admin)return;
+  setSettingsSaving(true);setSettingsMessage('');
+  const result=await supabase.from('schoolpro_attendance_concern_settings').upsert({
+   school_id:ctx.schoolId,
+   late_threshold:concernSettings.late_threshold,
+   late_lookback_instructional_days:concernSettings.late_lookback_instructional_days,
+   unexplained_absence_threshold:concernSettings.unexplained_absence_threshold,
+   unexplained_absence_lookback_instructional_days:concernSettings.unexplained_absence_lookback_instructional_days,
+   guardian_notification_mode:concernSettings.guardian_notification_mode,
+   enabled:true
+  },{onConflict:'school_id'});
+  if(result.error)setSettingsMessage(customerMessage(result.error.message));
+  else setSettingsMessage('Attendance concern thresholds saved.');
+  setSettingsSaving(false);
+ }
+ async function notifyGuardian(concern:Concern){
+  if(!supabase)return;
+  const result=await supabase.rpc('schoolpro_notify_attendance_concern_guardians',{p_concern:concern.id});
+  if(result.error){setSettingsMessage(customerMessage(result.error.message));return;}
+  setSettingsMessage('Parent/guardian notification sent.');
+  await load();
+ }
+ async function resolveConcern(concern:Concern){
+  if(!supabase||!resolutionNote.trim())return;
+  const result=await supabase.rpc('schoolpro_resolve_attendance_concern',{p_concern:concern.id,p_resolution_note:resolutionNote.trim()});
+  if(result.error){setSettingsMessage(customerMessage(result.error.message));return;}
+  setResolutionNote('');setSettingsMessage('Attendance concern resolved with an audit note.');await load();
+ }
  const report=useMemo(()=>students.filter(s=>s.class_id===classId).map(s=>{
   const own=records.filter(r=>r.student_id===s.id);
   const present=own.filter(r=>r.status==='present').length,late=own.filter(r=>r.status==='late').length,absent=own.filter(r=>r.status==='absent').length,excused=own.filter(r=>r.status==='excused').length;
@@ -75,6 +120,34 @@ export function SchoolProAttendanceEligibility(){
    <label className="text-sm font-semibold">To<input type="date" className="mt-1 w-full rounded-lg border p-2.5" value={end} min={start} max={today} onChange={e=>setEnd(e.target.value)}/></label>
    <div className="flex items-end"><Button className="w-full" variant="secondary" disabled={loading||!classId||!start||!end} onClick={()=>void load()} leftIcon={<RefreshCw className="h-4 w-4"/>}>{loading?'Refreshing…':'Refresh report'}</Button></div>
   </div><p className="mt-3 text-xs text-muted">Session: {session||'Not selected'}. Present and Late count as attended days. Late arrivals remain separately visible. An Absent entry without a note is flagged as unexplained. Excused days remain within the eligible instructional-day denominator. This report's denominator is provisional until the timetable-aware instructional calendar calculation is connected.</p></Card>
+  {admin&&<Card>
+   <h2 className="font-bold">Attendance concern settings</h2>
+   <p className="mt-1 text-sm text-muted">Set school-wide triggers. Lookback windows count the most recent recorded instructional attendance days, not weekends or calendar closures.</p>
+   <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+    <label className="text-sm">Late arrivals to trigger concern<input type="number" min="1" max="100" className="mt-1 w-full rounded-lg border p-2" value={concernSettings.late_threshold} onChange={e=>setConcernSettings(v=>({...v,late_threshold:Number(e.target.value)}))}/></label>
+    <label className="text-sm">Late-arrival lookback (instructional days)<input type="number" min="1" max="180" className="mt-1 w-full rounded-lg border p-2" value={concernSettings.late_lookback_instructional_days} onChange={e=>setConcernSettings(v=>({...v,late_lookback_instructional_days:Number(e.target.value)}))}/></label>
+    <label className="text-sm">Unexplained absences to trigger concern<input type="number" min="1" max="100" className="mt-1 w-full rounded-lg border p-2" value={concernSettings.unexplained_absence_threshold} onChange={e=>setConcernSettings(v=>({...v,unexplained_absence_threshold:Number(e.target.value)}))}/></label>
+    <label className="text-sm">Absence lookback (instructional days)<input type="number" min="1" max="180" className="mt-1 w-full rounded-lg border p-2" value={concernSettings.unexplained_absence_lookback_instructional_days} onChange={e=>setConcernSettings(v=>({...v,unexplained_absence_lookback_instructional_days:Number(e.target.value)}))}/></label>
+    <label className="text-sm">Parent/guardian notification<select className="mt-1 w-full rounded-lg border p-2" value={concernSettings.guardian_notification_mode} onChange={e=>setConcernSettings(v=>({...v,guardian_notification_mode:e.target.value as ConcernSettings['guardian_notification_mode']}))}><option value="after_review">After school review (recommended)</option><option value="immediate">Immediately when threshold is reached</option></select></label>
+   </div>
+   <div className="mt-3 flex flex-wrap items-center gap-3"><Button disabled={settingsSaving} onClick={()=>void saveConcernSettings()}>{settingsSaving?'Saving…':'Save concern settings'}</Button>{settingsMessage&&<span role="status" className="text-sm text-muted">{settingsMessage}</span>}</div>
+  </Card>}
+  <Card>
+   <h2 className="font-bold">Active attendance concerns</h2>
+   <p className="mt-1 text-sm text-muted">Repeated lateness and unexplained absences are tracked separately. Form Masters and designated school authorities can review concerns; parent notifications follow the school's configured policy.</p>
+   {concerns.length? <div className="mt-3 space-y-3">{concerns.map(concern=>{
+    const student=students.find(s=>s.id===concern.student_id);
+    return <div key={concern.id} className="rounded-lg border p-3">
+     <div className="flex flex-wrap items-center justify-between gap-2"><strong>{student?name(student):'Student record'}</strong>{status(concern.status==='parent_notified'?'Parent notified':concern.status==='under_review'?'Under review':'Needs review',concern.status==='parent_notified'?'emerald':'amber')}</div>
+     <p className="mt-1 text-sm">{concern.concern_type==='repeated_lateness'?'Repeated late arrivals':'Unexplained absences'}: {concern.observed_count} of {concern.threshold} required in the last {concern.lookback_instructional_days} instructional days.</p>
+     <p className="text-xs text-muted">Dates: {concern.window_start} to {concern.window_end} · Parent notification: {concern.parent_notified_at?'sent':'pending'}</p>
+     <div className="mt-2 flex flex-wrap gap-2">
+      {!concern.parent_notified_at&&<Button size="sm" variant="secondary" onClick={()=>void notifyGuardian(concern)}>Notify parent after review</Button>}
+      {admin&&<><input aria-label="Resolution note" className="min-w-48 flex-1 rounded border p-2 text-sm" placeholder="Required resolution note" value={resolutionNote} onChange={e=>setResolutionNote(e.target.value)}/><Button size="sm" disabled={!resolutionNote.trim()} onClick={()=>void resolveConcern(concern)}>Resolve concern</Button></>}
+     </div>
+    </div>;
+   })}</div>:<p className="mt-3 text-sm text-muted">No active attendance concerns for this class and session.</p>}
+  </Card>
   <Card padding="none" className="overflow-hidden"><div className="flex flex-wrap items-center justify-between gap-3 border-b p-4"><div className="flex items-center gap-2"><CalendarCheck2 className="h-5 w-5"/><h2 className="font-bold">Student attendance eligibility</h2></div>{status(`Threshold: ${threshold}%`,'amber')}</div>
    <div className="overflow-x-auto"><table className="w-full min-w-[820px] text-left text-sm"><thead className="bg-gray-50"><tr>{['Student','Admission No.','Present','Late','Absent','Unexplained absent','Excused','Attendance rate','Assessment'].map(x=><th key={x} className="p-3 text-xs uppercase text-muted">{x}</th>)}</tr></thead><tbody>{report.map(x=><tr key={x.student.id} className="border-t"><td className="p-3 font-semibold">{name(x.student)}</td><td className="p-3">{x.student.admission_number}</td><td className="p-3 tabular-nums">{x.present}</td><td className="p-3 tabular-nums">{x.late}</td><td className="p-3 tabular-nums">{x.absent}</td><td className="p-3 tabular-nums">{x.unexplainedAbsent}</td><td className="p-3 tabular-nums">{x.excused}</td><td className="p-3 font-semibold tabular-nums">{x.rate===null?'—':x.rate.toFixed(1)+'%'}</td><td className="p-3">{x.rate===null?status('Insufficient records','gray'):x.below?status(`Below ${threshold}%`,'rose'):status('Meets threshold','emerald')}</td></tr>)}</tbody></table></div>
    {!report.length&&<div className="p-10 text-center text-sm text-muted"><Users className="mx-auto mb-2 h-8 w-8"/>{classes.length?'No active students are enrolled in this class for the selected session.':'No classes are assigned to your account.'}</div>}

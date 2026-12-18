@@ -1164,3 +1164,5 @@ begin
   end if;
 end;
 $function$;
+revoke all on function private.schoolpro_result_access(uuid,text,text) from public,anon;
+grant execute on function private.schoolpro_result_access(uuid,text,text) to authenticated;

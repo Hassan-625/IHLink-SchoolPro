@@ -98,6 +98,8 @@ from unnest(array[2,3,4]::smallint[]) d;
 insert into public.schoolpro_calendar_events(school_id,session,class_id,event_date,end_date,attendance_impact)
 values
  ('20000000-0000-0000-0000-000000000001','2026/2027',null,date '2026-09-24',null,'ordinary'),
+ ('20000000-0000-0000-0000-000000000001','2026/2027',null,date '2026-09-27',null,'ordinary'),
+ ('20000000-0000-0000-0000-000000000001','2026/2027',null,date '2026-10-01',null,'make_up_instructional_day'),
  ('20000000-0000-0000-0000-000000000001','2026/2027',null,date '2026-09-30',null,'school_closure'),
  ('20000000-0000-0000-0000-000000000001','2026/2027',null,date '2026-09-20',null,'make_up_instructional_day'),
  ('20000000-0000-0000-0000-000000000001','2026/2027',null,date '2026-09-26',null,'instructional_activity');

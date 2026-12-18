@@ -42,6 +42,21 @@ This measures punctuality only on days the student attended. Absences and approv
 
 The UI and reports must label these metrics distinctly. Attendance percentage is not punctuality percentage.
 
+## Authoritative instructional-day resolution
+
+The server must resolve each candidate date in this order, for the selected school, session, class and student:
+
+1. Clamp the requested range to the selected term's configured start/end dates.
+2. Clamp again to the student's admission date and effective transfer/withdrawal date. A missing admission date means the student's session enrolment start, not an assumed first day of term. A student with no valid enrolled interval has no eligible days.
+3. Use the selected class's session-specific timetable weekdays when that class has timetable entries for the session. If it has no class-specific timetable, use the session's school-wide timetable weekdays when configured. Only when neither timetable scope exists may the configured session instructional-weekday pattern be used. Never use the staff weekly work schedule as a student calendar.
+4. Apply date-level calendar overrides. A public holiday, school holiday or emergency closure removes the date even when it is a normal timetable day. A make-up instructional day adds the date even when it is normally a weekend or non-instructional weekday.
+5. A normal calendar event (PTA, sports, assembly, parent meeting, competition or other activity) does not remove an instructional day by itself. An event can affect the denominator only when an authorized administrator explicitly classifies it as an instructional activity, school closure or make-up instructional day. A class-specific event applies only to that class; a school-wide event applies to all classes. If event and exception records conflict, the explicit date-level calendar exception takes precedence and the conflict is visible for administrator review.
+6. If the session calendar is not configured, the selected term has no valid date range, or the timetable/calendar configuration is ambiguous, the calculation returns a configuration error rather than guessing from attendance rows, weekdays, or the number of dates with records.
+
+The same date-resolution function must be used by daily attendance validation, eligibility reports, cumulative Form Master summaries, attendance concern lookback windows, and result-release checks. This prevents one module from treating a closure or make-up day differently from another.
+
+The calculation returns the actual open-day count, resolved period boundaries, enrollment boundaries, and the source used (class timetable, school timetable, or configured weekday pattern). Reports display this context with the numerator and denominator. A zero-day interval is not applicable, not 0%.
+
 ## Data capture modes
 
 ### Date-level capture

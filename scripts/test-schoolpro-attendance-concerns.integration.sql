@@ -53,6 +53,12 @@ create table public.schoolpro_calendar_events(
 );
 create table public.schoolpro_members(id uuid primary key,school_id uuid not null references public.schoolpro_schools(id),user_id uuid not null,role text not null,status text not null default 'active');
 create table public.schoolpro_classes(id uuid primary key,school_id uuid not null references public.schoolpro_schools(id),form_teacher_id uuid references public.schoolpro_members(id),archived_at timestamptz);
+create table public.schoolpro_enrollment_history(
+ school_id uuid not null,student_id uuid not null,session text not null,class_id uuid not null,
+ class_name text not null default 'Test Class',arm text not null default 'A',section text not null default 'Primary',
+ status text not null default 'active',created_at timestamptz not null default now(),
+ primary key(school_id,student_id,session)
+);
 create table public.schoolpro_guardian_links(id uuid primary key default gen_random_uuid(),school_id uuid not null,student_id uuid not null,guardian_user_id uuid not null,status text not null default 'active');
 create table public.schoolpro_notifications(
  id uuid primary key default gen_random_uuid(),school_id uuid,user_id uuid not null,title text not null,message text not null,
@@ -266,6 +272,11 @@ begin
  ) then raise exception 'Assigned Form Master should see internal concern audit events'; end if;
 end
 $form_master_audit_visibility$;
+
+insert into public.schoolpro_enrollment_history(school_id,student_id,session,class_id)
+select '20000000-0000-0000-0000-000000000001',student_id,'2026/2027',class_id
+from public.schoolpro_students
+where school_id='20000000-0000-0000-0000-000000000001';
 
 insert into public.schoolpro_guardian_links(id,school_id,student_id,guardian_user_id,status) values
  ('60000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000004','active'),

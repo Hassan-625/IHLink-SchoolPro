@@ -205,8 +205,8 @@ export function DashboardLayout({
               <Bell className="w-4 h-4" />
 
             </Link>
-            <div className="relative ml-auto">
-              <button aria-label="Open profile menu" onClick={() => { setProfileOpen((v) => !v); setSearchOpen(false); }} className="flex items-center gap-2.5 pl-3 border-l border-border">
+            <div className="relative ml-auto shrink-0">
+              <button type="button" aria-label="Open profile menu" aria-expanded={profileOpen} onClick={() => { setProfileOpen((v) => !v); setSearchOpen(false); }} className="flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2.5 border-l border-border pl-3">
                 <Avatar name={accountDisplayName} size="sm" />
                 <div className="hidden lg:block text-left">
                   <p className="text-sm font-bold text-ink leading-none">{accountDisplayName}</p>

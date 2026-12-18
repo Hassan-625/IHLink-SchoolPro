@@ -79,7 +79,7 @@ export function SchoolProAttendanceEligibility(){
   setStudents(active);
   setClassId(current=>allowed.some((x:any)=>x.id===current)?current:(allowed[0]?.id||''));
   const activeClassId=allowed.some((x:any)=>x.id===classId)?classId:(allowed[0]?.id||'');
-  const classRoster=active.filter(student=>student.class_id===activeClassId);
+  const classRoster=students.filter(student=>student.class_id===activeClassId);
   const activeTerm=(tr.data||[]).find((t:any)=>t.term_start_date===start&&t.term_end_date===end) as TermSetting|undefined;
   const attendance=await fetchSchoolRows(supabase.from('schoolpro_attendance').select('student_id,attendance_date,status,notes').eq('school_id',ctx.schoolId).eq('session',session).eq('class_id',activeClassId).gte('attendance_date',start).lte('attendance_date',end).order('attendance_date'));
   if(attendance.error){setError(customerMessage(attendance.error.message));setRecords([]);}else setRecords((attendance.data||[]) as Attendance[]);

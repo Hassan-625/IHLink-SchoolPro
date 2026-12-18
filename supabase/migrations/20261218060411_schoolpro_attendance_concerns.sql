@@ -111,19 +111,19 @@ for each row execute function private.schoolpro_seed_attendance_concern_settings
 
 create policy "Attendance concern settings leaders read"
   on public.schoolpro_attendance_concern_settings for select to authenticated
-  using (private.is_admin(array['super_admin']::public.user_role[]) or private.has_school_access(school_id, array['proprietor','administrator']::public.school_member_role[]));
+  using (private.is_admin(array['super_admin']::public.user_role[]) or (private.is_admin(array['super_admin']::public.user_role[]) or private.has_school_access(school_id, array['proprietor','administrator']::public.school_member_role[])));
 create policy "Attendance concern settings leaders manage"
   on public.schoolpro_attendance_concern_settings for all to authenticated
-  using (private.has_school_access(school_id, array['proprietor','administrator']::public.school_member_role[]))
-  with check (private.has_school_access(school_id, array['proprietor','administrator']::public.school_member_role[]));
+  using ((private.is_admin(array['super_admin']::public.user_role[]) or private.has_school_access(school_id, array['proprietor','administrator']::public.school_member_role[])))
+  with check ((private.is_admin(array['super_admin']::public.user_role[]) or private.has_school_access(school_id, array['proprietor','administrator']::public.school_member_role[])));
 
 create policy "Attendance concerns assigned staff and linked guardians read"
   on public.schoolpro_attendance_concerns for select to authenticated
   using (private.schoolpro_can_read_attendance_concern(school_id,class_id,student_id));
 create policy "Attendance concern leaders update"
   on public.schoolpro_attendance_concerns for update to authenticated
-  using (private.has_school_access(school_id, array['proprietor','administrator']::public.school_member_role[]))
-  with check (private.has_school_access(school_id, array['proprietor','administrator']::public.school_member_role[]));
+  using ((private.is_admin(array['super_admin']::public.user_role[]) or private.has_school_access(school_id, array['proprietor','administrator']::public.school_member_role[])))
+  with check ((private.is_admin(array['super_admin']::public.user_role[]) or private.has_school_access(school_id, array['proprietor','administrator']::public.school_member_role[])));
 
 create policy "Attendance concern events assigned staff and linked guardians read"
   on public.schoolpro_attendance_concern_events for select to authenticated

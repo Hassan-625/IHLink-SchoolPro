@@ -756,7 +756,8 @@ returns table(
   period_start date,
   period_end date,
   enrollment_start date,
-  enrollment_end date
+  enrollment_end date,
+  eligible_dates date[]
 )
 language plpgsql
 stable
@@ -776,6 +777,7 @@ declare
   v_school_timetable_count integer;
   v_source text;
   v_open_days integer;
+  v_open_dates date[]:=array[]::date[];
 begin
   select t.term_start_date,t.term_end_date
     into v_term_start,v_term_end
@@ -890,7 +892,8 @@ returns table(
   period_start date,
   period_end date,
   enrollment_start date,
-  enrollment_end date
+  enrollment_end date,
+  eligible_dates date[]
 )
 language plpgsql
 stable
@@ -907,6 +910,7 @@ declare
   v_period_end date;
   v_enrollment_start date;
   v_enrollment_end date;
+  v_open_dates date[];
 begin
   if p_from is null or p_to is null or p_to<p_from then
     raise exception 'Choose a valid attendance reporting date range';
@@ -932,6 +936,7 @@ begin
     v_period_end:=null;
     v_enrollment_start:=null;
     v_enrollment_end:=null;
+    v_open_dates:=array[]::date[];
 
     for v_term in
       select t.term,t.term_start_date,t.term_end_date
@@ -949,6 +954,7 @@ begin
       );
 
       v_total:=v_total+coalesce(v_part.open_days,0);
+      v_open_dates:=v_open_dates||coalesce(v_part.eligible_dates,array[]::date[]);
       if not (v_part.calendar_source=any(v_sources)) then
         v_sources:=array_append(v_sources,v_part.calendar_source);
       end if;
@@ -966,6 +972,7 @@ begin
       period_end:=v_period_end;
       enrollment_start:=v_enrollment_start;
       enrollment_end:=v_enrollment_end;
+      eligible_dates:=v_open_dates;
       return next;
     end if;
   end loop;

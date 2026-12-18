@@ -202,6 +202,8 @@ export function SchoolProAttendanceEligibility(){
  }),[students,classId,records,calendarDays,savedSummaries,threshold]);
  const below=report.filter(x=>x.below).length,eligible=report.filter(x=>x.rate!==null&&!x.below).length,notCalculable=report.filter(x=>x.rate===null).length,withUnexplained=report.filter(x=>x.unexplainedAbsent!==null&&x.unexplainedAbsent>0).length;
  const calendarSources=[...new Set(Object.values(calendarDays).map(x=>x.calendar_source))].join(', ');
+ const selectedTerm=termSettings.find(t=>t.term_start_date===start&&t.term_end_date===end);
+ const canSubmitSummary=admin||classes.some(c=>c.id===classId&&c.form_teacher_id===memberId);
  const userName=profile?[profile.first_name,profile.last_name].filter(Boolean).join(' ')||profile.email:'School User';
  return <ModulePage product="schoolpro" sections={schoolSections} title={`Attendance Eligibility (${threshold}%)`} description={`Monitor attendance against the school's configured ${threshold}% threshold. Result-release enforcement is ${enforcementEnabled?'enabled':'disabled'} in Fees & Finance; this report does not block examinations or promotion.`} userName={userName} userRole="School Educator" metrics={[{label:'Class size',value:String(report.length)},{label:`At / above ${threshold}%`,value:String(eligible)},{label:`Below ${threshold}%`,value:String(below),tone:below?'text-rose-600':undefined},{label:'Not calculable',value:String(notCalculable)},{label:'Unexplained absence cases',value:String(withUnexplained),tone:withUnexplained?'text-rose-600':undefined}]}>
   {error&&<p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
@@ -210,10 +212,41 @@ export function SchoolProAttendanceEligibility(){
    <label className="text-sm font-semibold">From<input type="date" className="mt-1 w-full rounded-lg border p-2.5" value={start} max={end} onChange={e=>setStart(e.target.value)}/></label>
    <label className="text-sm font-semibold">To<input type="date" className="mt-1 w-full rounded-lg border p-2.5" value={end} min={start} max={today} onChange={e=>setEnd(e.target.value)}/></label>
    <div className="flex items-end"><Button className="w-full" variant="secondary" disabled={loading||!classId||!start||!end} onClick={()=>void load()} leftIcon={<RefreshCw className="h-4 w-4"/>}>{loading?'Refreshing…':'Refresh report'}</Button></div>
-  </div><p className="mt-3 text-xs text-muted">Session: {session||'Not selected'}. Present and Late count as attended days. Late arrivals remain separately visible. An Absent entry without a note is flagged as unexplained. Excused days remain within the eligible instructional-day denominator. This report's denominator is provisional until the timetable-aware instructional calendar calculation is connected.</p></Card>
+  </div><p className="mt-3 text-xs text-muted">Session: {session||'Not selected'}. Present and Late count as attended days. Late arrivals remain separately visible. An Absent entry without a note is flagged as unexplained. Excused days remain within the eligible instructional-day denominator. Eligible open days are calculated from the timetable, configured weekdays, calendar events and dated exceptions. Use the cumulative Form Master entry below only when daily attendance was not recorded for that term.</p></Card>
+  {canSubmitSummary&&<Card>
+   <h2 className="font-bold">Form Master: final term attendance totals</h2>
+   <p className="mt-1 text-sm text-muted">Use this cumulative form when daily attendance was not recorded for the selected term. Enter the final Present, Late, Absent and Excused totals. The eligible open-day count is calculated by the school calendar, and the attendance percentage is calculated automatically. The four totals must reconcile exactly; no daily attendance rows are created.</p>
+   {summaryMessage&&<p role="status" className="mt-3 rounded-lg border p-3 text-sm">{summaryMessage}</p>}
+   {!selectedTerm?<p className="mt-3 text-sm text-amber-700">Select the exact configured start and end dates of one term above to submit its final cumulative totals.</p>:
+    <div className="mt-3 overflow-x-auto">
+     <table className="w-full min-w-[1120px] text-left text-sm">
+      <thead className="bg-gray-50"><tr>{['Student','Open days','Present','Late','Absent','Excused','Entered / required','Attendance %','Correction note','Action'].map(label=><th key={label} className="p-2 text-xs uppercase text-muted">{label}</th>)}</tr></thead>
+      <tbody>{report.map(row=>{
+       const id=row.student.id,draft=summaryDrafts[id]||emptySummaryDraft(),saved=savedSummaries[id],openDays=calendarDays[id]?.open_days??0;
+       const present=Number(draft.present_days||0),late=Number(draft.late_days||0),absent=Number(draft.absent_days||0),excused=Number(draft.excused_days||0),total=present+late+absent+excused;
+       const percentage=openDays>0?((present+late)/openDays)*100:null;
+       const dailyExists=records.some(record=>record.student_id===id);
+       const canSave=openDays>0&&total===openDays&&!dailyExists&&(!saved||(saved.status==='submitted'&&!!summaryCorrectionNotes[id]?.trim()));
+       const updateDraft=(key:keyof SummaryDraft,value:string)=>setSummaryDrafts(v=>({...v,[id]:{...(v[id]||emptySummaryDraft()),[key]:value}}));
+       return <tr key={id} className="border-t">
+        <td className="p-2 font-medium">{name(row.student)}<p className="text-xs text-muted">{saved?'Saved · revision '+saved.revision:'Not yet submitted'}</p></td>
+        <td className="p-2 tabular-nums">{openDays||'—'}</td>
+        <td className="p-2"><input aria-label={'Present days for '+name(row.student)} type="number" min="0" step="1" className="w-20 rounded border p-2" value={draft.present_days} onChange={e=>updateDraft('present_days',e.target.value)} disabled={!!saved&&saved.status!=='submitted'}/></td>
+        <td className="p-2"><input aria-label={'Late days for '+name(row.student)} type="number" min="0" step="1" className="w-20 rounded border p-2" value={draft.late_days} onChange={e=>updateDraft('late_days',e.target.value)} disabled={!!saved&&saved.status!=='submitted'}/></td>
+        <td className="p-2"><input aria-label={'Absent days for '+name(row.student)} type="number" min="0" step="1" className="w-20 rounded border p-2" value={draft.absent_days} onChange={e=>updateDraft('absent_days',e.target.value)} disabled={!!saved&&saved.status!=='submitted'}/></td>
+        <td className="p-2"><input aria-label={'Excused days for '+name(row.student)} type="number" min="0" step="1" className="w-20 rounded border p-2" value={draft.excused_days} onChange={e=>updateDraft('excused_days',e.target.value)} disabled={!!saved&&saved.status!=='submitted'}/></td>
+        <td className="p-2 tabular-nums">{total} / {openDays||'—'}{total!==openDays&&openDays>0&&<p className="text-xs text-amber-700">{total<openDays?(openDays-total)+' remaining':(total-openDays)+' over'}</p>}</td>
+        <td className="p-2 font-semibold tabular-nums">{percentage===null?'—':percentage.toFixed(1)+'%'}</td>
+        <td className="p-2">{saved&&<input aria-label={'Correction note for '+name(row.student)} className="w-44 rounded border p-2" placeholder="Required for correction" value={summaryCorrectionNotes[id]||''} onChange={e=>setSummaryCorrectionNotes(v=>({...v,[id]:e.target.value}))}/>}</td>
+        <td className="p-2"><Button size="sm" disabled={!canSubmitSummary||!canSave||!!summarySaving[id]} onClick={()=>void saveCumulativeSummary(row.student)}>{summarySaving[id]?'Saving…':saved?'Save correction':'Save final totals'}</Button>{dailyExists&&<p className="mt-1 text-xs text-rose-700">Daily register already used</p>}{saved&&saved.status!=='submitted'&&<p className="mt-1 text-xs text-muted">Approved or locked</p>}</td>
+       </tr>;
+      })}</tbody>
+     </table>
+    </div>}
+  </Card>}
   {admin&&<Card>
    <h2 className="font-bold">Attendance concern settings</h2>
-   <p className="mt-1 text-sm text-muted">Set school-wide triggers. Lookback windows count the most recent recorded instructional attendance days, not weekends or calendar closures.</p>
+   <p className="mt-1 text-sm text-muted">Set school-wide triggers. Lookback windows count actual eligible instructional days, not weekends, holidays or emergency closures.</p>
    <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
     <label className="text-sm">Late arrivals to trigger concern<input type="number" min="1" max="100" className="mt-1 w-full rounded-lg border p-2" value={concernSettings.late_threshold} onChange={e=>setConcernSettings(v=>({...v,late_threshold:Number(e.target.value)}))}/></label>
     <label className="text-sm">Late-arrival lookback (instructional days)<input type="number" min="1" max="180" className="mt-1 w-full rounded-lg border p-2" value={concernSettings.late_lookback_instructional_days} onChange={e=>setConcernSettings(v=>({...v,late_lookback_instructional_days:Number(e.target.value)}))}/></label>

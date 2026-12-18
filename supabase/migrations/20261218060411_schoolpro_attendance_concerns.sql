@@ -448,8 +448,10 @@ declare
   v_term_end date;
   v_admission_date date;
   v_transfer_date date;
-  v_range_start date;
-  v_range_end date;
+  v_period_start date;
+  v_period_end date;
+  v_enrollment_start date;
+  v_enrollment_end date;
   v_class_timetable_count integer;
   v_school_timetable_count integer;
   v_source text;
@@ -484,10 +486,10 @@ begin
     raise exception 'The selected student was not found or is not accessible';
   end if;
 
-  v_range_start:=greatest(coalesce(p_from,v_term_start),v_term_start);
-  v_range_end:=least(coalesce(p_to,v_term_end),v_term_end);
-  v_range_start:=greatest(v_range_start,coalesce(v_admission_date,v_term_start));
-  v_range_end:=least(v_range_end,coalesce(v_transfer_date,v_term_end));
+  v_period_start:=greatest(coalesce(p_from,v_term_start),v_term_start);
+  v_period_end:=least(coalesce(p_to,v_term_end),v_term_end);
+  v_enrollment_start:=greatest(v_period_start,coalesce(v_admission_date,v_term_start));
+  v_enrollment_end:=least(v_period_end,coalesce(v_transfer_date,v_term_end));
 
   select count(*)::integer into v_class_timetable_count
   from public.schoolpro_timetable_entries t
@@ -506,19 +508,19 @@ begin
     end if;
   end if;
 
-  if v_range_end<v_range_start then
+  if v_period_end<v_period_start or v_enrollment_end<v_enrollment_start then
     open_days:=0;
     calendar_source:=v_source;
-    period_start:=v_range_start;
-    period_end:=v_range_end;
-    enrollment_start:=v_range_start;
-    enrollment_end:=v_range_end;
+    period_start:=v_period_start;
+    period_end:=v_period_end;
+    enrollment_start:=v_enrollment_start;
+    enrollment_end:=v_enrollment_end;
     return next;
     return;
   end if;
 
   select count(*)::integer into v_open_days
-  from pg_catalog.generate_series(v_range_start,v_range_end,interval '1 day') as d(day)
+  from pg_catalog.generate_series(v_enrollment_start,v_enrollment_end,interval '1 day') as d(day)
   where
     case
       when exists (
@@ -565,10 +567,10 @@ begin
 
   open_days:=coalesce(v_open_days,0);
   calendar_source:=v_source;
-  period_start:=v_range_start;
-  period_end:=v_range_end;
-  enrollment_start:=v_range_start;
-  enrollment_end:=v_range_end;
+  period_start:=v_period_start;
+  period_end:=v_period_end;
+  enrollment_start:=v_enrollment_start;
+  enrollment_end:=v_enrollment_end;
   return next;
 end;
 $function$;

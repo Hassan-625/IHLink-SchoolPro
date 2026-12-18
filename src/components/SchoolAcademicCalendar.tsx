@@ -116,6 +116,14 @@ export function SchoolAcademicCalendar({schoolId,canEdit=true,selectedSession}:{
   <div className="mt-4 overflow-x-auto"><table className="w-full whitespace-nowrap text-left text-sm"><thead><tr>{['Session','Term','Beginning','Ending',''].map(x=><th key={x} className="p-2">{x}</th>)}</tr></thead><tbody>{rows.map(r=><tr key={r.id} className="border-t"><td className="p-2">{r.session}</td><td className="p-2">{r.term}</td><td className="p-2">{r.term_start_date||'Not set'}</td><td className="p-2">{r.term_end_date||'Not set'}</td><td className="p-2">{canEdit&&<Button size="sm" variant="secondary" onClick={()=>setForm({session:r.session,term:r.term,start:r.term_start_date||'',end:r.term_end_date||''})}>Edit dates</Button>}</td></tr>)}</tbody></table></div>
  </section>
  <section className="mb-5 min-w-0 rounded-xl border p-4">
+  <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold">Weekly instructional days</h2><span className="text-xs text-slate-500">{weekdaysConfigured?'Configured':'Not configured'}</span></div>
+  <p className="mt-1 text-sm text-slate-600">Class-specific timetable entries take priority, followed by a school-wide timetable. This weekly pattern is the explicit fallback when neither timetable is configured. The suggested Monday–Friday selection is only a draft until an administrator saves it.</p>
+  <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+   {WEEKDAY_LABELS.map((day,index)=><label key={day} className="flex items-center gap-2 rounded-lg border p-3 text-sm"><input type="checkbox" disabled={!canEdit||busy} checked={instructionalWeekdays[index]} onChange={e=>setInstructionalWeekdays(v=>v.map((value,i)=>i===index?e.target.checked:value))}/>{day}</label>)}
+  </div>
+  {canEdit&&<div className="mt-3 flex flex-wrap items-center gap-3"><Button disabled={busy||!instructionalWeekdays.some(Boolean)} onClick={()=>void saveInstructionalWeekdays()}>{busy?'Saving…':'Save weekly pattern'}</Button><span className="text-xs text-slate-500">Saved pattern: {instructionalWeekdays.filter(Boolean).length} instructional days per week.</span></div>}
+ </section>
+ <section className="mb-5 min-w-0 rounded-xl border p-4">
   <h2 className="text-lg font-bold">Holidays, emergency closures and make-up days</h2>
   <p className="mt-1 text-sm text-slate-600">These exceptions override the normal instructional weekday pattern for attendance. An emergency closure can be added after the session has started. Each date is audited against the selected school and session.</p>
   {canEdit&&<div className="mt-4 grid min-w-0 gap-3 sm:grid-cols-2">
@@ -128,14 +136,6 @@ export function SchoolAcademicCalendar({schoolId,canEdit=true,selectedSession}:{
    <div className="sm:col-span-2"><Button disabled={busy||!activeSession||!exceptionForm.title.trim()||!exceptionForm.start||!exceptionForm.end} onClick={()=>void saveException()}>{busy?'Saving…':'Save calendar exception'}</Button></div>
   </div>}
   <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[620px] text-left text-sm"><thead><tr className="border-b"><th className="p-2">Date</th><th className="p-2">Type</th><th className="p-2">Title / reason</th><th className="p-2">Notes</th><th className="p-2">Action</th></tr></thead><tbody>{exceptions.map(row=><tr key={row.id} className="border-b"><td className="p-2 whitespace-nowrap">{row.calendar_date}</td><td className="p-2">{exceptionLabels[row.exception_type]}</td><td className="p-2">{row.title}</td><td className="p-2">{row.notes||'—'}</td><td className="p-2">{canEdit&&<Button size="sm" variant="secondary" disabled={busy} onClick={()=>void removeException(row)}>Remove</Button>}</td></tr>)}</tbody></table>{!exceptions.length&&<p className="p-3 text-sm text-slate-500">No holiday or make-up-day exceptions are configured for this session.</p>}</div>
- </section>
- <section className="mb-5 min-w-0 rounded-xl border p-4">
-  <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold">Weekly instructional days</h2><span className="text-xs text-slate-500">{weekdaysConfigured?'Configured':'Not configured'}</span></div>
-  <p className="mt-1 text-sm text-slate-600">Class-specific timetable entries take priority, followed by a school-wide timetable. This weekly pattern is the explicit fallback when neither timetable is configured. The suggested Monday–Friday selection is only a draft until an administrator saves it.</p>
-  <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
-   {WEEKDAY_LABELS.map((day,index)=><label key={day} className="flex items-center gap-2 rounded-lg border p-3 text-sm"><input type="checkbox" disabled={!canEdit||busy} checked={instructionalWeekdays[index]} onChange={e=>setInstructionalWeekdays(v=>v.map((value,i)=>i===index?e.target.checked:value))}/>{day}</label>)}
-  </div>
-  {canEdit&&<div className="mt-3 flex flex-wrap items-center gap-3"><Button disabled={busy||!instructionalWeekdays.some(Boolean)} onClick={()=>void saveInstructionalWeekdays()}>{busy?'Saving…':'Save weekly pattern'}</Button><span className="text-xs text-slate-500">Saved pattern: {instructionalWeekdays.filter(Boolean).length} instructional days per week.</span></div>}
  </section>
  <section className="mb-5 min-w-0 rounded-xl border p-4">
   <h2 className="text-lg font-bold">Events and instructional-day impact</h2>

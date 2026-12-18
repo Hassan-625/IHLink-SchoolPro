@@ -27,6 +27,7 @@ export function SchoolProExamTimetable(){
  const canManage=profile?.role==='super_admin'||['proprietor','administrator','super_administrator','super_admin','head_teacher','vice_principal','exam_officer'].includes(role);
  const [classes,setClasses]=useState<ClassRow[]>([]);
  const [subjects,setSubjects]=useState<SubjectRow[]>([]);
+ const [classSubjectKeys,setClassSubjectKeys]=useState<string[]>([]);
  const [rows,setRows]=useState<ExamRow[]>([]);
  const [examTitle,setExamTitle]=useState('Term Examination');
  const [examType,setExamType]=useState('term');
@@ -46,15 +47,17 @@ export function SchoolProExamTimetable(){
  const load=useCallback(async()=>{
   if(!supabase||!ctx.schoolId||!session){setRows([]);setClasses([]);setSubjects([]);return;}
   setLoading(true);setError('');
-  const [classResult,subjectResult,examResult]=await Promise.all([
+  const [classResult,subjectResult,assignmentResult,examResult]=await Promise.all([
    supabase.from('schoolpro_classes').select('id,name,arm').eq('school_id',ctx.schoolId).is('archived_at',null).order('name'),
    supabase.from('schoolpro_subjects').select('id,name').eq('school_id',ctx.schoolId).order('name'),
+   supabase.from('schoolpro_subject_assignments').select('class_id,subject_id').eq('school_id',ctx.schoolId).eq('session',session),
    fetchSchoolRows(supabase.from('schoolpro_exam_timetable_entries').select('id,exam_title,exam_type,exam_date,start_time,end_time,class_id,subject_id,venue,instructions,status,class:schoolpro_classes(name,arm),subject:schoolpro_subjects(name)').eq('school_id',ctx.schoolId).eq('session',session).order('exam_date').order('start_time'))
   ]);
-  const issue=classResult.error||subjectResult.error||examResult.error;
+  const issue=classResult.error||subjectResult.error||assignmentResult.error||examResult.error;
   if(issue){setError(customerMessage(issue.message));setRows([]);setClasses([]);setSubjects([]);setLoading(false);return;}
   setClasses((classResult.data||[]) as ClassRow[]);
   setSubjects((subjectResult.data||[]) as SubjectRow[]);
+  setClassSubjectKeys((assignmentResult.data||[]).map((row:any)=>`${row.class_id}:${row.subject_id}`));
   const visible=(examResult.data||[]) as ExamRow[];
   setRows(canManage?visible:visible.filter(row=>row.status==='published'));
   setLoading(false);
@@ -77,6 +80,7 @@ export function SchoolProExamTimetable(){
  async function save(){
   if(!supabase||!user||!ctx.schoolId||!session||!canManage)return;
   if(!examTitle.trim()||!classId||!subjectId||!examDate||!startTime||!endTime){setError('Complete the exam title, class, subject, date and time.');return;}
+  if(!classSubjectKeys.includes(`${classId}:${subjectId}`)){setError('Select a subject allocated to this class for the selected academic session.');return;}
   if(endTime<=startTime){setError('The end time must be later than the start time.');return;}
   setSaving(true);setError('');setNotice('');
   const payload={school_id:ctx.schoolId,session,exam_title:examTitle.trim(),exam_type:examType,exam_date:examDate,start_time:startTime,end_time:endTime,class_id:classId,subject_id:subjectId,venue:venue.trim()||null,instructions:instructions.trim()||null,updated_by:user.id,updated_at:new Date().toISOString()};
@@ -115,8 +119,8 @@ export function SchoolProExamTimetable(){
    <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
     <label className="text-sm font-semibold">Exam title<input className="mt-1 w-full rounded-lg border p-2.5" value={examTitle} onChange={e=>setExamTitle(e.target.value)} maxLength={160} placeholder="e.g. First Term Examination"/></label>
     <label className="text-sm font-semibold">Exam type<select className="mt-1 w-full rounded-lg border p-2.5" value={examType} onChange={e=>setExamType(e.target.value)}>{types.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
-    <label className="text-sm font-semibold">Class<select className="mt-1 w-full rounded-lg border p-2.5" value={classId} onChange={e=>setClassId(e.target.value)}><option value="">Select class</option>{classes.map(x=><option key={x.id} value={x.id}>{x.name} {x.arm||''}</option>)}</select></label>
-    <label className="text-sm font-semibold">Subject<select className="mt-1 w-full rounded-lg border p-2.5" value={subjectId} onChange={e=>setSubjectId(e.target.value)}><option value="">Select subject</option>{subjects.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+    <label className="text-sm font-semibold">Class<select className="mt-1 w-full rounded-lg border p-2.5" value={classId} onChange={e=>{setClassId(e.target.value);setSubjectId('');}}><option value="">Select class</option>{classes.map(x=><option key={x.id} value={x.id}>{x.name} {x.arm||''}</option>)}</select></label>
+    <label className="text-sm font-semibold">Subject<select className="mt-1 w-full rounded-lg border p-2.5" value={subjectId} onChange={e=>setSubjectId(e.target.value)} disabled={!classId||!subjects.some(subject=>classSubjectKeys.includes(`${classId}:${subject.id}`))}><option value="">{!classId?'Select a class first':subjects.some(subject=>classSubjectKeys.includes(`${classId}:${subject.id}`))?'Select allocated subject':'No subjects allocated to this class in this session'}</option>{subjects.filter(subject=>classSubjectKeys.includes(`${classId}:${subject.id}`)).map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
     <label className="text-sm font-semibold">Exam date<input type="date" className="mt-1 w-full rounded-lg border p-2.5" value={examDate} onChange={e=>setExamDate(e.target.value)}/></label>
     <label className="text-sm font-semibold">Venue / hall<input className="mt-1 w-full rounded-lg border p-2.5" value={venue} onChange={e=>setVenue(e.target.value)} maxLength={120} placeholder="e.g. Hall A"/></label>
     <label className="text-sm font-semibold">Start time<input type="time" className="mt-1 w-full rounded-lg border p-2.5" value={startTime} onChange={e=>setStartTime(e.target.value)}/></label>

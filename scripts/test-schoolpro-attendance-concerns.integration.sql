@@ -501,6 +501,24 @@ begin
   if sqlerrm like 'ASSERT:%' then raise; end if;
   if position('non-instructional school day' in sqlerrm)=0 then raise; end if;
  end;
+ begin
+  insert into public.schoolpro_attendance(school_id,student_id,class_id,attendance_date,status,session,term)
+  values('20000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000002',
+   '40000000-0000-0000-0000-000000000002',date '2026-09-11','present','2026/2027','First Term');
+  raise exception 'ASSERT: attendance was accepted before admission';
+ exception when others then
+  if sqlerrm like 'ASSERT:%' then raise; end if;
+  if position('student enrollment period' in sqlerrm)=0 then raise; end if;
+ end;
+ begin
+  insert into public.schoolpro_attendance(school_id,student_id,class_id,attendance_date,status,session,term)
+  values('20000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000002',
+   '40000000-0000-0000-0000-000000000002',date '2026-10-07','present','2026/2027','First Term');
+  raise exception 'ASSERT: attendance was accepted after transfer out';
+ exception when others then
+  if sqlerrm like 'ASSERT:%' then raise; end if;
+  if position('student enrollment period' in sqlerrm)=0 then raise; end if;
+ end;
 end
 $daily_calendar_guard$;
 

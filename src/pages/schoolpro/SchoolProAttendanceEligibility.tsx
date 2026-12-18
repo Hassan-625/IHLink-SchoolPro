@@ -17,6 +17,10 @@ type Attendance={student_id:string;attendance_date:string;status:'present'|'abse
 type ClassRow={id:string;name:string;arm:string;form_teacher_id?:string|null};
 type Concern={id:string;student_id:string;concern_type:'repeated_lateness'|'frequent_absence'|'unexplained_absence';observed_count:number;threshold:number;lookback_instructional_days:number;window_start:string;window_end:string;status:string;parent_notified_at:string|null;last_triggered_at:string};
 type CalendarDaySummary={open_days:number;calendar_source:string;period_start:string;period_end:string;enrollment_start:string;enrollment_end:string};
+type TermSetting={term:string;term_start_date:string;term_end_date:string};
+type CumulativeSummary={id:string;student_id:string;present_days:number;late_days:number;absent_days:number;excused_days:number;open_days:number;attendance_percentage:number;punctuality_percentage:number|null;status:string;revision:number;correction_note:string|null};
+type SummaryDraft={present_days:string;late_days:string;absent_days:string;excused_days:string};
+const emptySummaryDraft=():SummaryDraft=>({present_days:'',late_days:'',absent_days:'',excused_days:''});
 type ConcernSettings={late_threshold:number;late_lookback_instructional_days:number;absence_threshold:number;absence_lookback_instructional_days:number;unexplained_absence_threshold:number;unexplained_absence_lookback_instructional_days:number;guardian_notification_mode:'after_review'|'immediate'};
 const today=new Date().toISOString().slice(0,10);
 const name=(s:Student)=>[s.first_name,s.middle_name,s.last_name].filter(Boolean).join(' ');
@@ -28,6 +32,13 @@ export function SchoolProAttendanceEligibility(){
  const [start,setStart]=useState(today.slice(0,4)+'-01-01'),[end,setEnd]=useState(today),[loading,setLoading]=useState(false),[error,setError]=useState('');
  const [threshold,setThreshold]=useState(75),[enforcementEnabled,setEnforcementEnabled]=useState(false);
  const [calendarDays,setCalendarDays]=useState<Record<string,CalendarDaySummary>>({});
+ const [termSettings,setTermSettings]=useState<TermSetting[]>([]);
+ const [memberId,setMemberId]=useState('');
+ const [savedSummaries,setSavedSummaries]=useState<Record<string,CumulativeSummary>>({});
+ const [summaryDrafts,setSummaryDrafts]=useState<Record<string,SummaryDraft>>({});
+ const [summaryCorrectionNotes,setSummaryCorrectionNotes]=useState<Record<string,string>>({});
+ const [summarySaving,setSummarySaving]=useState<Record<string,boolean>>({});
+ const [summaryMessage,setSummaryMessage]=useState('');
  const [concerns,setConcerns]=useState<Concern[]>([]);
  const [concernSettings,setConcernSettings]=useState<ConcernSettings>({late_threshold:3,late_lookback_instructional_days:10,absence_threshold:4,absence_lookback_instructional_days:10,unexplained_absence_threshold:2,unexplained_absence_lookback_instructional_days:10,guardian_notification_mode:'after_review'});
  const [settingsSaving,setSettingsSaving]=useState(false),[settingsMessage,setSettingsMessage]=useState('');
@@ -35,13 +46,14 @@ export function SchoolProAttendanceEligibility(){
  const load=useCallback(async()=>{
   if(!supabase||!ctx.schoolId||!session||!user)return;
   setLoading(true);setError('');
-  const [cr,mr,sr,fr]=await Promise.all([
+  const [cr,mr,sr,fr,tr]=await Promise.all([
    supabase.from('schoolpro_classes').select('id,name,arm,form_teacher_id').eq('school_id',ctx.schoolId).is('archived_at',null).order('name'),
    supabase.from('schoolpro_members').select('id,role').eq('school_id',ctx.schoolId).eq('user_id',user.id).eq('status','active').maybeSingle(),
    fetchSchoolRows(supabase.from('schoolpro_students').select('id,first_name,middle_name,last_name,admission_number,class_id,class_name,status').eq('school_id',ctx.schoolId).order('first_name')),
    supabase.from('schoolpro_finance_settings').select('block_results_for_attendance,minimum_attendance_percent').eq('school_id',ctx.schoolId).maybeSingle(),
+   supabase.from('schoolpro_result_term_settings').select('term,term_start_date,term_end_date').eq('school_id',ctx.schoolId).eq('session',session).order('term_start_date'),
   ]);
-  const issue=cr.error||mr.error||sr.error||fr.error;
+  const issue=cr.error||mr.error||sr.error||fr.error||tr.error;
   if(issue){setError(customerMessage(issue.message));setClasses([]);setStudents([]);setRecords([]);setLoading(false);return;}
   const [concernSettingsResult,concernsResult]=await Promise.all([
    supabase.from('schoolpro_attendance_concern_settings').select('late_threshold,late_lookback_instructional_days,absence_threshold,absence_lookback_instructional_days,unexplained_absence_threshold,unexplained_absence_lookback_instructional_days,guardian_notification_mode').eq('school_id',ctx.schoolId).maybeSingle(),
@@ -56,6 +68,8 @@ export function SchoolProAttendanceEligibility(){
   setThreshold(Number(fr.data?.minimum_attendance_percent??75));
   setEnforcementEnabled(!!fr.data?.block_results_for_attendance);
   const member=mr.data as {id:string;role:string}|null;
+  setMemberId(member?.id||'');
+  setTermSettings((tr.data||[]) as TermSetting[]);
   const assigned=member&&['teacher','class_teacher'].includes(member.role)?(cr.data||[]).filter((x:ClassRow)=>x.form_teacher_id===member.id):[];
   const allowed=admin?(cr.data||[]):assigned;
   setClasses(allowed as ClassRow[]);
@@ -64,11 +78,13 @@ export function SchoolProAttendanceEligibility(){
   const active=roster.filter((s:any)=>s.status==='active') as Student[];
   setStudents(active);
   setClassId(current=>allowed.some((x:any)=>x.id===current)?current:(allowed[0]?.id||''));
-  const attendance=await fetchSchoolRows(supabase.from('schoolpro_attendance').select('student_id,attendance_date,status,notes').eq('school_id',ctx.schoolId).eq('session',session).eq('class_id',classId).gte('attendance_date',start).lte('attendance_date',end).order('attendance_date'));
+  const activeClassId=allowed.some((x:any)=>x.id===classId)?classId:(allowed[0]?.id||'');
+  const activeTerm=(tr.data||[]).find((t:any)=>t.term_start_date===start&&t.term_end_date===end) as TermSetting|undefined;
+  const attendance=await fetchSchoolRows(supabase.from('schoolpro_attendance').select('student_id,attendance_date,status,notes').eq('school_id',ctx.schoolId).eq('session',session).eq('class_id',activeClassId).gte('attendance_date',start).lte('attendance_date',end).order('attendance_date'));
   if(attendance.error){setError(customerMessage(attendance.error.message));setRecords([]);}else setRecords((attendance.data||[]) as Attendance[]);
-  if(classId&&active.length){
+  if(activeClassId&&active.length){
    const calendar=await (supabase as any).rpc('schoolpro_attendance_class_calendar_summary',{
-    p_school:ctx.schoolId,p_session:session,p_class:classId,p_student_ids:active.map(s=>s.id),p_from:start,p_to:end
+    p_school:ctx.schoolId,p_session:session,p_class:activeClassId,p_student_ids:active.map(s=>s.id),p_from:start,p_to:end
    });
    if(calendar.error){setCalendarDays({});setError(customerMessage(calendar.error.message));}
    else{
@@ -77,10 +93,64 @@ export function SchoolProAttendanceEligibility(){
     if(rows.length!==active.length)setError('The configured academic calendar did not return an eligible-day calculation for every student. Check the term dates and calendar settings.');
    }
   }else setCalendarDays({});
+  if(activeClassId&&active.length&&activeTerm){
+   const summaries=await supabase.from('schoolpro_attendance_period_summaries')
+    .select('id,student_id,present_days,late_days,absent_days,excused_days,open_days,attendance_percentage,punctuality_percentage,status,revision,correction_note')
+    .eq('school_id',ctx.schoolId).eq('class_id',activeClassId).eq('session',session).eq('term',activeTerm.term).neq('status','voided');
+   if(summaries.error){setSavedSummaries({});setError(customerMessage(summaries.error.message));}
+   else{
+    const summaryMap=Object.fromEntries(((summaries.data||[]) as CumulativeSummary[]).map(row=>[row.student_id,row]));
+    setSavedSummaries(summaryMap);
+    setSummaryDrafts(current=>{
+     const next={...current};
+     active.forEach(student=>{
+      const saved=summaryMap[student.id];
+      if(saved)next[student.id]={present_days:String(saved.present_days),late_days:String(saved.late_days),absent_days:String(saved.absent_days),excused_days:String(saved.excused_days)};
+      else if(!next[student.id])next[student.id]=emptySummaryDraft();
+     });
+     return next;
+    });
+   }
+  }else setSavedSummaries({});
   setLoading(false);
  },[ctx.schoolId,session,user?.id,admin,start,end,classId]);
  useEffect(()=>{if(supabase&&ctx.schoolId&&session)void supabase.from('schoolpro_result_term_settings').select('term_start_date,term_end_date').eq('school_id',ctx.schoolId).eq('session',session).order('term_start_date').then(r=>{const range=(r.data||[]).find((x:any)=>x.term_start_date<=today&&x.term_end_date>=today)||(r.data||[])[0];if(range){setStart(range.term_start_date);setEnd(range.term_end_date);}});},[ctx.schoolId,session]);
  useEffect(()=>{void load();},[load]);
+ async function saveCumulativeSummary(student:Student){
+  if(!supabase||!ctx.schoolId||!session)return;
+  const term=termSettings.find(t=>t.term_start_date===start&&t.term_end_date===end);
+  const calendar=calendarDays[student.id];
+  if(!term||!calendar||calendar.open_days<=0)return;
+  const draft=summaryDrafts[student.id]||emptySummaryDraft();
+  const present=Number(draft.present_days||0),late=Number(draft.late_days||0),absent=Number(draft.absent_days||0),excused=Number(draft.excused_days||0);
+  if(present+late+absent+excused!==calendar.open_days){
+   setSummaryMessage(`The four totals must add up to ${calendar.open_days} eligible open days for ${name(student)}.`);return;
+  }
+  if(records.some(row=>row.student_id===student.id)){
+   setSummaryMessage('Daily attendance already exists for this student in the selected term. Cumulative entry is blocked to prevent double counting.');return;
+  }
+  const existing=savedSummaries[student.id];
+  const correctionNote=summaryCorrectionNotes[student.id]?.trim()||'';
+  if(existing&&existing.status!=='submitted'){
+   setSummaryMessage('This summary is approved or locked and cannot be edited here.');return;
+  }
+  if(existing&&!correctionNote){
+   setSummaryMessage('Enter a correction note before changing a submitted summary.');return;
+  }
+  setSummarySaving(v=>({...v,[student.id]:true}));setSummaryMessage('');
+  const result=await (supabase as any).rpc('schoolpro_save_attendance_period_summary',{
+   p_school:ctx.schoolId,p_class:classId,p_student:student.id,p_session:session,p_term:term.term,
+   p_present_days:present,p_late_days:late,p_absent_days:absent,p_excused_days:excused,
+   p_correction_note:existing?correctionNote:null
+  });
+  if(result.error)setSummaryMessage(customerMessage(result.error.message));
+  else{
+   setSummaryCorrectionNotes(v=>({...v,[student.id]:''}));
+   setSummaryMessage(`Final attendance totals saved for ${name(student)}. The percentage was calculated from the eligible instructional days.`);
+   await load();
+  }
+  setSummarySaving(v=>({...v,[student.id]:false}));
+ }
  async function saveConcernSettings(){
   if(!supabase||!ctx.schoolId||!admin)return;
   setSettingsSaving(true);setSettingsMessage('');
@@ -120,13 +190,17 @@ export function SchoolProAttendanceEligibility(){
  }
  const report=useMemo(()=>students.filter(s=>s.class_id===classId).map(s=>{
   const own=records.filter(r=>r.student_id===s.id);
-  const present=own.filter(r=>r.status==='present').length,late=own.filter(r=>r.status==='late').length,absent=own.filter(r=>r.status==='absent').length,excused=own.filter(r=>r.status==='excused').length;
-  const unexplainedAbsent=own.filter(r=>r.status==='absent'&&!r.notes?.trim()).length;
-  const expectedDays=calendarDays[s.id]?.open_days??null;
-  const rate=expectedDays!==null&&expectedDays>0?((present+late)/expectedDays)*100:null;
+  const saved=savedSummaries[s.id];
+  const present=saved?.present_days??own.filter(r=>r.status==='present').length;
+  const late=saved?.late_days??own.filter(r=>r.status==='late').length;
+  const absent=saved?.absent_days??own.filter(r=>r.status==='absent').length;
+  const excused=saved?.excused_days??own.filter(r=>r.status==='excused').length;
+  const unexplainedAbsent=saved?null:own.filter(r=>r.status==='absent'&&!r.notes?.trim()).length;
+  const expectedDays=saved?.open_days??calendarDays[s.id]?.open_days??null;
+  const rate=saved?.attendance_percentage??(expectedDays!==null&&expectedDays>0?((present+late)/expectedDays)*100:null);
   return {student:s,present,late,absent,excused,unexplainedAbsent,expectedDays,rate,below:rate!==null&&rate<threshold};
- }),[students,classId,records,calendarDays,threshold]);
- const below=report.filter(x=>x.below).length,eligible=report.filter(x=>x.rate!==null&&!x.below).length,notCalculable=report.filter(x=>x.rate===null).length,withUnexplained=report.filter(x=>x.unexplainedAbsent>0).length;
+ }),[students,classId,records,calendarDays,savedSummaries,threshold]);
+ const below=report.filter(x=>x.below).length,eligible=report.filter(x=>x.rate!==null&&!x.below).length,notCalculable=report.filter(x=>x.rate===null).length,withUnexplained=report.filter(x=>x.unexplainedAbsent!==null&&x.unexplainedAbsent>0).length;
  const calendarSources=[...new Set(Object.values(calendarDays).map(x=>x.calendar_source))].join(', ');
  const userName=profile?[profile.first_name,profile.last_name].filter(Boolean).join(' ')||profile.email:'School User';
  return <ModulePage product="schoolpro" sections={schoolSections} title={`Attendance Eligibility (${threshold}%)`} description={`Monitor attendance against the school's configured ${threshold}% threshold. Result-release enforcement is ${enforcementEnabled?'enabled':'disabled'} in Fees & Finance; this report does not block examinations or promotion.`} userName={userName} userRole="School Educator" metrics={[{label:'Class size',value:String(report.length)},{label:`At / above ${threshold}%`,value:String(eligible)},{label:`Below ${threshold}%`,value:String(below),tone:below?'text-rose-600':undefined},{label:'Not calculable',value:String(notCalculable)},{label:'Unexplained absence cases',value:String(withUnexplained),tone:withUnexplained?'text-rose-600':undefined}]}>
@@ -169,7 +243,7 @@ export function SchoolProAttendanceEligibility(){
    })}</div>:<p className="mt-3 text-sm text-muted">No active attendance concerns for this class and session.</p>}
   </Card>
   <Card padding="none" className="overflow-hidden"><div className="flex flex-wrap items-center justify-between gap-3 border-b p-4"><div className="flex items-center gap-2"><CalendarCheck2 className="h-5 w-5"/><h2 className="font-bold">Student attendance eligibility</h2></div>{status(`Threshold: ${threshold}%`,'amber')}</div>
-   <div className="overflow-x-auto"><table className="w-full min-w-[820px] text-left text-sm"><thead className="bg-gray-50"><tr>{['Student','Admission No.','Present','Late','Absent','Unexplained absent','Excused','Attendance (days / %)','Assessment'].map(x=><th key={x} className="p-3 text-xs uppercase text-muted">{x}</th>)}</tr></thead><tbody>{report.map(x=><tr key={x.student.id} className="border-t"><td className="p-3 font-semibold">{name(x.student)}</td><td className="p-3">{x.student.admission_number}</td><td className="p-3 tabular-nums">{x.present}</td><td className="p-3 tabular-nums">{x.late}</td><td className="p-3 tabular-nums">{x.absent}</td><td className="p-3 tabular-nums">{x.unexplainedAbsent}</td><td className="p-3 tabular-nums">{x.excused}</td><td className="p-3 font-semibold tabular-nums">{x.expectedDays===null?'—':`${x.present+x.late}/${x.expectedDays} · ${x.rate===null?'N/A':x.rate.toFixed(1)+'%'}`}</td><td className="p-3">{x.rate===null?status(x.expectedDays===0?'No eligible days':'Calendar unavailable','gray'):x.below?status(`Below ${threshold}%`,'rose'):status('Meets threshold','emerald')}</td></tr>)}</tbody></table></div>
+   <div className="overflow-x-auto"><table className="w-full min-w-[820px] text-left text-sm"><thead className="bg-gray-50"><tr>{['Student','Admission No.','Present','Late','Absent','Unexplained absent','Excused','Attendance (days / %)','Assessment'].map(x=><th key={x} className="p-3 text-xs uppercase text-muted">{x}</th>)}</tr></thead><tbody>{report.map(x=><tr key={x.student.id} className="border-t"><td className="p-3 font-semibold">{name(x.student)}</td><td className="p-3">{x.student.admission_number}</td><td className="p-3 tabular-nums">{x.present}</td><td className="p-3 tabular-nums">{x.late}</td><td className="p-3 tabular-nums">{x.absent}</td><td className="p-3 tabular-nums">{x.unexplainedAbsent===null?'—':x.unexplainedAbsent}</td><td className="p-3 tabular-nums">{x.excused}</td><td className="p-3 font-semibold tabular-nums">{x.expectedDays===null?'—':`${x.present+x.late}/${x.expectedDays} · ${x.rate===null?'N/A':x.rate.toFixed(1)+'%'}`}</td><td className="p-3">{x.rate===null?status(x.expectedDays===0?'No eligible days':'Calendar unavailable','gray'):x.below?status(`Below ${threshold}%`,'rose'):status('Meets threshold','emerald')}</td></tr>)}</tbody></table></div>
    {!report.length&&<div className="p-10 text-center text-sm text-muted"><Users className="mx-auto mb-2 h-8 w-8"/>{classes.length?'No active students are enrolled in this class for the selected session.':'No classes are assigned to your account.'}</div>}
   </Card>
   <Card><h2 className="font-bold">How the threshold is calculated</h2><p className="mt-2 text-sm text-muted">Attendance rate = (Present + Late) ÷ calendar-derived eligible open days. The server uses the class timetable when configured, then the school timetable, then the school's configured weekday pattern. Holidays, emergency closures and make-up instructional days override the normal schedule. Each student's admission and transfer dates limit their denominator. Excused absences remain in the denominator; Late counts as attendance.</p>{calendarSources&&<p className="mt-2 text-xs text-muted">Calendar basis: {calendarSources.replaceAll('class_timetable','Class timetable').replaceAll('school_timetable','School-wide timetable').replaceAll('configured_weekdays','Configured weekday pattern')}.</p>}</Card>

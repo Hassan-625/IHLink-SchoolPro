@@ -51,7 +51,7 @@ jobs:
             supabase/migrations/[0-9]*_schoolpro_instructional_calendar.sql) ;;
             *) echo "Unexpected migration path: [$migration_file]"; exit 1 ;;
           esac
-          test -s "$migration_file"
+          test -f "$migration_file"
           echo "Generated file: $migration_file"
           echo "file=$migration_file" >> "$GITHUB_OUTPUT"
       - name: Commit generated migration

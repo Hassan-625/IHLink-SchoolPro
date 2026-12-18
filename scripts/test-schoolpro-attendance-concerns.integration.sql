@@ -132,6 +132,15 @@ begin
  if v.open_days<>16 or v.calendar_source<>'configured_weekdays' then
   raise exception 'Configured-weekday fallback expected 16 days; got %, source %',v.open_days,v.calendar_source;
  end if;
+  if (select prosecdef from pg_proc where oid='public.schoolpro_attendance_calendar_summary(uuid,text,text,uuid,uuid,date,date)'::regprocedure)
+     or (select prosecdef from pg_proc where oid='private.schoolpro_is_instructional_day(uuid,text,uuid,date)'::regprocedure) then
+    raise exception 'Calendar calculation functions must remain SECURITY INVOKER';
+  end if;
+  if not has_function_privilege('authenticated','private.schoolpro_is_instructional_day(uuid,text,uuid,date)','EXECUTE')
+     or has_function_privilege('anon','private.schoolpro_is_instructional_day(uuid,text,uuid,date)','EXECUTE') then
+    raise exception 'Private instructional-day helper grants are not correctly scoped';
+  end if;
+
   if not has_function_privilege('authenticated',
       'public.schoolpro_attendance_calendar_summary(uuid,text,text,uuid,uuid,date,date)','EXECUTE')
      or has_function_privilege('anon',

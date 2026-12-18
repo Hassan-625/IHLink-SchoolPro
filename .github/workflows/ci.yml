@@ -45,6 +45,7 @@ jobs:
       - run: node scripts/test-startup-diagnostic.mjs
       - run: node scripts/test-school-context-refresh.mjs
       - run: node scripts/test-academic-sessions.mjs
+      - run: node scripts/test-schoolpro-academic-calendar-session-selector.mjs
       - run: node scripts/test-school-session-rosters.mjs
       - run: node scripts/test-schoolpro-form-master-attendance-scope.mjs
       - run: node scripts/test-schoolpro-cbt-session-scope.mjs

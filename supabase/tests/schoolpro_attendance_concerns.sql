@@ -39,7 +39,7 @@ begin
 
   fn:=pg_get_functiondef('public.schoolpro_attendance_calendar_summary(uuid,text,text,uuid,uuid,date,date)'::regprocedure);
   if position('eligible_dates date[]' in fn)=0
-     or position('array_append(v_open_dates,v_day)' in fn)=0
+     or position('array_agg(d.day::date order by d.day)' in fn)=0
      or position('schoolpro_enrollment_history' in fn)=0 then
     raise exception 'Calendar summary must return the exact eligible instructional dates for reports';
   end if;

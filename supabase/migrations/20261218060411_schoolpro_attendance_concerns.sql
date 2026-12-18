@@ -853,11 +853,14 @@ begin
     period_end:=v_period_end;
     enrollment_start:=v_enrollment_start;
     enrollment_end:=v_enrollment_end;
+    eligible_dates:=array[]::date[];
     return next;
     return;
   end if;
 
-  select count(*)::integer into v_open_days
+  select count(*)::integer,
+         coalesce(array_agg(d.day::date order by d.day),array[]::date[])
+    into v_open_days,v_open_dates
   from pg_catalog.generate_series(v_enrollment_start,v_enrollment_end,interval '1 day') as d(day)
   where private.schoolpro_is_instructional_day(p_school,p_session,p_class,d.day::date);
 
@@ -867,6 +870,7 @@ begin
   period_end:=v_period_end;
   enrollment_start:=v_enrollment_start;
   enrollment_end:=v_enrollment_end;
+  eligible_dates:=coalesce(v_open_dates,array[]::date[]);
   return next;
 end;
 $function$;

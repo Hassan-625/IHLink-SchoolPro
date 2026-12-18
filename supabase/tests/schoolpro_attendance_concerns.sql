@@ -83,7 +83,8 @@ begin
   if position('schoolpro_attendance_calendar_summary' in fn)=0
      or position('schoolpro_attendance_period_summaries' in fn)=0
      or position('present_days+v_summary.late_days' in fn)=0
-     or position('excused_days)-' in fn)>0 then
+     or position('class_days' in fn)>0
+     or position('coalesce(excused_days,0)' in fn)>0 then
     raise exception 'Result release must use calendar-derived days and cumulative attendance without subtracting excused days';
   end if;
 

@@ -13,7 +13,7 @@ import {supabase} from '@/lib/supabase';
 import {schoolSections,status} from './schoolShared';
 
 type Student={id:string;first_name:string;middle_name?:string|null;last_name:string;admission_number:string;class_id:string;class_name:string};
-type Attendance={student_id:string;attendance_date:string;status:'present'|'absent'|'late'|'excused'};
+type Attendance={student_id:string;attendance_date:string;status:'present'|'absent'|'late'|'excused';notes?:string|null};
 type ClassRow={id:string;name:string;arm:string;form_teacher_id?:string|null};
 const today=new Date().toISOString().slice(0,10);
 const name=(s:Student)=>[s.first_name,s.middle_name,s.last_name].filter(Boolean).join(' ');
@@ -49,7 +49,7 @@ export function SchoolProAttendanceEligibility(){
   const active=roster.filter((s:any)=>s.status==='active') as Student[];
   setStudents(active);
   setClassId(current=>allowed.some((x:any)=>x.id===current)?current:(allowed[0]?.id||''));
-  const attendance=await fetchSchoolRows(supabase.from('schoolpro_attendance').select('student_id,attendance_date,status').eq('school_id',ctx.schoolId).eq('session',session).eq('class_id',classId).gte('attendance_date',start).lte('attendance_date',end).order('attendance_date'));
+  const attendance=await fetchSchoolRows(supabase.from('schoolpro_attendance').select('student_id,attendance_date,status,notes').eq('school_id',ctx.schoolId).eq('session',session).eq('class_id',classId).gte('attendance_date',start).lte('attendance_date',end).order('attendance_date'));
   if(attendance.error){setError(customerMessage(attendance.error.message));setRecords([]);}else setRecords((attendance.data||[]) as Attendance[]);
   setLoading(false);
  },[ctx.schoolId,session,user?.id,admin,start,end,classId]);
@@ -58,25 +58,27 @@ export function SchoolProAttendanceEligibility(){
  const report=useMemo(()=>students.filter(s=>s.class_id===classId).map(s=>{
   const own=records.filter(r=>r.student_id===s.id);
   const present=own.filter(r=>r.status==='present').length,late=own.filter(r=>r.status==='late').length,absent=own.filter(r=>r.status==='absent').length,excused=own.filter(r=>r.status==='excused').length;
-  const counted=present+late+absent,excusedDays=new Set(own.filter(r=>r.status==='excused').map(r=>r.attendance_date)).size;
-  const expectedDays=classDays!==null?Math.max(classDays,new Set(own.map(r=>r.attendance_date)).size)-excusedDays:counted;
+  const counted=present+late+absent+excused;
+  const recordedDays=new Set(own.map(r=>r.attendance_date)).size;
+  const unexplainedAbsent=own.filter(r=>r.status==='absent'&&!r.notes?.trim()).length;
+  const expectedDays=classDays!==null?Math.max(classDays,recordedDays):recordedDays;
   const rate=expectedDays>0?((present+late)/expectedDays)*100:fullTermRange?0:null;
-  return {student:s,present,late,absent,excused,counted,rate,below:rate!==null&&rate<threshold};
+  return {student:s,present,late,absent,excused,unexplainedAbsent,counted,expectedDays,rate,below:rate!==null&&rate<threshold};
  }),[students,classId,records,classDays,threshold,fullTermRange]);
- const below=report.filter(x=>x.below).length,eligible=report.filter(x=>x.rate!==null&&!x.below).length,unrecorded=report.filter(x=>x.rate===null).length;
+ const below=report.filter(x=>x.below).length,eligible=report.filter(x=>x.rate!==null&&!x.below).length,unrecorded=report.filter(x=>x.rate===null).length,withUnexplained=report.filter(x=>x.unexplainedAbsent>0).length;
  const userName=profile?[profile.first_name,profile.last_name].filter(Boolean).join(' ')||profile.email:'School User';
- return <ModulePage product="schoolpro" sections={schoolSections} title={`Attendance Eligibility (${threshold}%)`} description={`Monitor attendance against the school's configured ${threshold}% threshold. Result-release enforcement is ${enforcementEnabled?'enabled':'disabled'} in Fees & Finance; this report does not block examinations or promotion.`} userName={userName} userRole="School Educator" metrics={[{label:'Class size',value:String(report.length)},{label:`At / above ${threshold}%`,value:String(eligible)},{label:`Below ${threshold}%`,value:String(below),tone:below?'text-rose-600':undefined},{label:'No records',value:String(unrecorded)}]}>
+ return <ModulePage product="schoolpro" sections={schoolSections} title={`Attendance Eligibility (${threshold}%)`} description={`Monitor attendance against the school's configured ${threshold}% threshold. Result-release enforcement is ${enforcementEnabled?'enabled':'disabled'} in Fees & Finance; this report does not block examinations or promotion.`} userName={userName} userRole="School Educator" metrics={[{label:'Class size',value:String(report.length)},{label:`At / above ${threshold}%`,value:String(eligible)},{label:`Below ${threshold}%`,value:String(below),tone:below?'text-rose-600':undefined},{label:'No records',value:String(unrecorded)},{label:'Unexplained absence cases',value:String(withUnexplained),tone:withUnexplained?'text-rose-600':undefined}]}>
   {error&&<p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
   <Card><div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
    <label className="text-sm font-semibold">Class<select className="mt-1 w-full rounded-lg border p-2.5" value={classId} onChange={e=>setClassId(e.target.value)}>{classes.map(c=><option key={c.id} value={c.id}>{c.name} {c.arm}</option>)}</select></label>
    <label className="text-sm font-semibold">From<input type="date" className="mt-1 w-full rounded-lg border p-2.5" value={start} max={end} onChange={e=>setStart(e.target.value)}/></label>
    <label className="text-sm font-semibold">To<input type="date" className="mt-1 w-full rounded-lg border p-2.5" value={end} min={start} max={today} onChange={e=>setEnd(e.target.value)}/></label>
    <div className="flex items-end"><Button className="w-full" variant="secondary" disabled={loading||!classId||!start||!end} onClick={()=>void load()} leftIcon={<RefreshCw className="h-4 w-4"/>}>{loading?'Refreshing…':'Refresh report'}</Button></div>
-  </div><p className="mt-3 text-xs text-muted">Session: {session||'Not selected'}. Present and Late count as attendance. Absent counts against attendance. Excused entries are excluded from the denominator. Where term school days are configured, students with no recorded attendance are assessed as 0%; otherwise, no records are shown separately.</p></Card>
+  </div><p className="mt-3 text-xs text-muted">Session: {session||'Not selected'}. Present and Late count as attended days. Late arrivals remain separately visible. An Absent entry without a note is flagged as unexplained. Excused days remain within the eligible instructional-day denominator. This report's denominator is provisional until the timetable-aware instructional calendar calculation is connected.</p></Card>
   <Card padding="none" className="overflow-hidden"><div className="flex flex-wrap items-center justify-between gap-3 border-b p-4"><div className="flex items-center gap-2"><CalendarCheck2 className="h-5 w-5"/><h2 className="font-bold">Student attendance eligibility</h2></div>{status(`Threshold: ${threshold}%`,'amber')}</div>
-   <div className="overflow-x-auto"><table className="w-full min-w-[820px] text-left text-sm"><thead className="bg-gray-50"><tr>{['Student','Admission No.','Present','Late','Absent','Excused','Attendance rate','Assessment'].map(x=><th key={x} className="p-3 text-xs uppercase text-muted">{x}</th>)}</tr></thead><tbody>{report.map(x=><tr key={x.student.id} className="border-t"><td className="p-3 font-semibold">{name(x.student)}</td><td className="p-3">{x.student.admission_number}</td><td className="p-3 tabular-nums">{x.present}</td><td className="p-3 tabular-nums">{x.late}</td><td className="p-3 tabular-nums">{x.absent}</td><td className="p-3 tabular-nums">{x.excused}</td><td className="p-3 font-semibold tabular-nums">{x.rate===null?'—':x.rate.toFixed(1)+'%'}</td><td className="p-3">{x.rate===null?status('Insufficient records','gray'):x.below?status(`Below ${threshold}%`,'rose'):status('Meets threshold','emerald')}</td></tr>)}</tbody></table></div>
+   <div className="overflow-x-auto"><table className="w-full min-w-[820px] text-left text-sm"><thead className="bg-gray-50"><tr>{['Student','Admission No.','Present','Late','Absent','Unexplained absent','Excused','Attendance rate','Assessment'].map(x=><th key={x} className="p-3 text-xs uppercase text-muted">{x}</th>)}</tr></thead><tbody>{report.map(x=><tr key={x.student.id} className="border-t"><td className="p-3 font-semibold">{name(x.student)}</td><td className="p-3">{x.student.admission_number}</td><td className="p-3 tabular-nums">{x.present}</td><td className="p-3 tabular-nums">{x.late}</td><td className="p-3 tabular-nums">{x.absent}</td><td className="p-3 tabular-nums">{x.unexplainedAbsent}</td><td className="p-3 tabular-nums">{x.excused}</td><td className="p-3 font-semibold tabular-nums">{x.rate===null?'—':x.rate.toFixed(1)+'%'}</td><td className="p-3">{x.rate===null?status('Insufficient records','gray'):x.below?status(`Below ${threshold}%`,'rose'):status('Meets threshold','emerald')}</td></tr>)}</tbody></table></div>
    {!report.length&&<div className="p-10 text-center text-sm text-muted"><Users className="mx-auto mb-2 h-8 w-8"/>{classes.length?'No active students are enrolled in this class for the selected session.':'No classes are assigned to your account.'}</div>}
   </Card>
-  <Card><h2 className="font-bold">How the threshold is calculated</h2><p className="mt-2 text-sm text-muted">Attendance rate = (Present + Late) ÷ expected school days, excluding excused days. For a full term date range, expected days use the configured term school-day count (or the greater recorded-day count); this matches the result-release attendance rule. For a custom partial date range, the report uses recorded non-excused days only. Missing register days are not assumed to be present.</p></Card>
+  <Card><h2 className="font-bold">How the threshold is calculated</h2><p className="mt-2 text-sm text-muted">Attendance rate = (Present + Late) ÷ eligible instructional days. Late counts as attendance, while unexplained absences are separately flagged for follow-up. Excused records do not reduce the denominator. The current term-day estimate is temporary; the authoritative calendar/timetable calculation and configurable escalation workflow are still being implemented. Do not use this provisional figure as a final result-release decision.</p></Card>
  </ModulePage>;
 }

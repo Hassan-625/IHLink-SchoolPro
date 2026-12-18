@@ -751,7 +751,7 @@ begin
     from pg_catalog.unnest(coalesce(p_student_ids,array[]::uuid[])) as x(student_id)
   loop
     if not exists(select 1 from public.schoolpro_students s
-      where s.id=v_student and s.school_id=p_school) then
+      where s.id=v_student and s.school_id=p_school and s.class_id=p_class) then
       continue;
     end if;
 

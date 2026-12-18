@@ -119,6 +119,7 @@ begin
   fn:=pg_get_functiondef('private.schoolpro_result_access(uuid,text,text)'::regprocedure);
   if position('schoolpro_attendance_calendar_summary' in fn)=0
      or position('schoolpro_attendance_period_summaries' in fn)=0
+     or position('schoolpro_enrollment_history' in fn)=0
      or position('present_days+v_summary.late_days' in fn)=0
      or position('class_days' in fn)>0
      or position('coalesce(excused_days,0)' in fn)>0 then

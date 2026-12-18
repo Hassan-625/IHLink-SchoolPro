@@ -184,7 +184,7 @@ $assert_defaults$;
 select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
 insert into public.schoolpro_attendance(school_id,student_id,class_id,attendance_date,status,session,term)
 select '20000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001',
- '40000000-0000-0000-0000-000000000001',date '2026-09-01'+n,'late','2026/2027','First Term'
+ '40000000-0000-0000-0000-000000000001',date '2026-09-15'+n,'late','2026/2027','First Term'
 from generate_series(0,2) n;
 
 do $late_assert$
@@ -210,8 +210,8 @@ $late_assert$;
 -- Four absences with reasons still trigger the separate frequent-absence concern.
 insert into public.schoolpro_attendance(school_id,student_id,class_id,attendance_date,status,notes,session,term)
 select '20000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001',
- '40000000-0000-0000-0000-000000000001',date '2026-09-10'+n,'absent','Parent supplied reason','2026/2027','First Term'
-from generate_series(0,3) n;
+ '40000000-0000-0000-0000-000000000001',d,'absent','Parent supplied reason','2026/2027','First Term'
+from (values(date '2026-09-22'),(date '2026-09-23'),(date '2026-09-24'),(date '2026-09-29')) as dates(d);
 
 do $frequent_assert$
 begin
@@ -229,8 +229,8 @@ $frequent_assert$;
 -- Two blank-reason absences separately trigger the unexplained-absence concern.
 insert into public.schoolpro_attendance(school_id,student_id,class_id,attendance_date,status,session,term)
 select '20000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001',
- '40000000-0000-0000-0000-000000000001',date '2026-09-20'+n,'absent','2026/2027','First Term'
-from generate_series(0,1) n;
+ '40000000-0000-0000-0000-000000000001',d,'absent','2026/2027','First Term'
+from (values(date '2026-09-26'),(date '2026-10-06')) as dates(d);
 
 do $unexplained_assert$
 begin
@@ -277,4 +277,4 @@ begin
 end
 $resolution_assert$;
 
-\echo 'PASS: class timetable, configured weekday fallback, calendar exceptions/events, enrollment boundaries, multi-term batch summaries, role-scoped RPC, concern thresholds, guardian escalation and audit.'
+\echo 'PASS: calendar-based concern lookbacks, class timetable, weekday fallback, exceptions/events, enrollment boundaries, multi-term summaries, role-scoped RPC, guardian escalation and audit.'

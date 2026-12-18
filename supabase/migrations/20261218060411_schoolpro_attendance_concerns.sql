@@ -38,6 +38,9 @@ create table public.schoolpro_attendance_concerns (
     check (status in ('open','under_review','parent_notified','resolved')),
   assigned_member_id uuid references public.schoolpro_members(id) on delete set null,
   parent_notified_at timestamptz,
+  reviewed_at timestamptz,
+  reviewed_by uuid,
+  review_note text,
   resolved_at timestamptz,
   resolution_note text,
   last_triggered_at timestamptz not null default now(),
@@ -113,7 +116,7 @@ for each row execute function private.schoolpro_seed_attendance_concern_settings
 
 create policy "Attendance concern settings leaders read"
   on public.schoolpro_attendance_concern_settings for select to authenticated
-  using (private.is_admin(array['super_admin']::public.user_role[]) or (private.is_admin(array['super_admin']::public.user_role[]) or private.has_school_access(school_id, array['proprietor','administrator']::public.school_member_role[])));
+  using (private.is_admin(array['super_admin']::public.user_role[]) or private.has_school_access(school_id, array['proprietor','administrator']::public.school_member_role[]));
 create policy "Attendance concern settings leaders manage"
   on public.schoolpro_attendance_concern_settings for all to authenticated
   using ((private.is_admin(array['super_admin']::public.user_role[]) or private.has_school_access(school_id, array['proprietor','administrator']::public.school_member_role[])))
@@ -373,6 +376,50 @@ create trigger schoolpro_attendance_evaluate_concerns
 after insert or update or delete on public.schoolpro_attendance
 for each row execute function private.schoolpro_evaluate_attendance_concerns();
 
+create or replace function public.schoolpro_review_attendance_concern(p_concern uuid,p_review_note text)
+returns boolean language plpgsql security definer set search_path=''
+as $function$
+declare v_concern public.schoolpro_attendance_concerns%rowtype;
+begin
+  if auth.uid() is null or not private.is_active_account() then
+    raise exception 'An active signed-in school account is required';
+  end if;
+  if nullif(btrim(p_review_note),'') is null then
+    raise exception 'A school review note is required';
+  end if;
+
+  select * into v_concern from public.schoolpro_attendance_concerns where id=p_concern for update;
+  if not found then raise exception 'Attendance concern was not found'; end if;
+  if not (
+    private.is_admin(array['super_admin']::public.user_role[])
+    or private.has_school_access(v_concern.school_id,array['proprietor','administrator','vice_principal','head_teacher','discipline_master']::public.school_member_role[])
+    or exists (
+      select 1 from public.schoolpro_classes c
+      join public.schoolpro_members m on m.id=c.form_teacher_id and m.school_id=c.school_id
+      where c.id=v_concern.class_id and c.school_id=v_concern.school_id
+        and m.user_id=auth.uid() and m.status='active'
+    )
+  ) then raise exception 'You are not authorised to review this attendance concern'; end if;
+
+  if v_concern.status='resolved' then
+    raise exception 'A resolved attendance concern cannot be reviewed again';
+  end if;
+  if v_concern.parent_notified_at is not null then return true; end if;
+
+  update public.schoolpro_attendance_concerns
+     set status='under_review',reviewed_at=now(),reviewed_by=auth.uid(),
+         review_note=btrim(p_review_note),updated_at=now()
+   where id=v_concern.id;
+
+  insert into public.schoolpro_attendance_concern_events(school_id,concern_id,actor_user_id,event_type,details)
+  values(v_concern.school_id,v_concern.id,auth.uid(),'school_review_completed',
+    jsonb_build_object('review_note',btrim(p_review_note)));
+  return true;
+end;
+$function$;
+revoke all on function public.schoolpro_review_attendance_concern(uuid,text) from public,anon;
+grant execute on function public.schoolpro_review_attendance_concern(uuid,text) to authenticated;
+
 create or replace function public.schoolpro_notify_attendance_concern_guardians(p_concern uuid)
 returns boolean language plpgsql security definer set search_path=''
 as $function$
@@ -391,6 +438,9 @@ begin
   ) then raise exception 'You are not authorised to review this attendance concern'; end if;
 
   if v_concern.parent_notified_at is not null then return true; end if;
+  if v_concern.status<>'under_review' or v_concern.reviewed_at is null then
+    raise exception 'Complete and record the school review before notifying the parent or guardian';
+  end if;
 
   if not exists(select 1 from public.schoolpro_guardian_links gl
     where gl.school_id=v_concern.school_id and gl.student_id=v_concern.student_id and gl.status='active') then
@@ -425,7 +475,7 @@ declare v_concern public.schoolpro_attendance_concerns%rowtype;
 begin
   select * into v_concern from public.schoolpro_attendance_concerns where id=p_concern for update;
   if not found then raise exception 'Attendance concern was not found'; end if;
-  if not private.has_school_access(v_concern.school_id,array['proprietor','administrator']::public.school_member_role[]) then
+  if not (private.is_admin(array['super_admin']::public.user_role[]) or private.has_school_access(v_concern.school_id,array['proprietor','administrator']::public.school_member_role[])) then
     raise exception 'Only school leaders can resolve an attendance concern';
   end if;
   if nullif(btrim(p_resolution_note),'') is null then raise exception 'A resolution note is required'; end if;

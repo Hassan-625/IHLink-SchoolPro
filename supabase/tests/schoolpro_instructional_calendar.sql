@@ -241,16 +241,18 @@ begin
     (v_school,'2027/2028','First Term',date '2027-09-06',date '2027-09-10'),
     (v_school_two,'2026/2027','First Term',date '2026-11-16',date '2026-11-22');
 
+  -- Seed all seven weekdays before marking the session configured.
+  -- The settings guard derives readiness from the complete weekday set.
+  insert into public.schoolpro_instructional_weekdays
+    (school_id,session,iso_weekday,is_instructional)
+  select v_school,'2026/2027',day_no,day_no between 1 and 5
+  from generate_series(1,7) as day_no;
+
   insert into public.schoolpro_instructional_calendar_settings
     (school_id,session,is_configured)
   values
     (v_school,'2026/2027',true),
     (v_school,'2027/2028',false);
-
-  insert into public.schoolpro_instructional_weekdays
-    (school_id,session,iso_weekday,is_instructional)
-  select v_school,'2026/2027',day_no,day_no between 1 and 5
-  from generate_series(1,7) as day_no;
 
   insert into public.schoolpro_instructional_calendar_exceptions
     (school_id,session,calendar_date,exception_type,title)

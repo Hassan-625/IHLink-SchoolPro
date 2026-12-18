@@ -44,7 +44,7 @@ begin
      or position('status=''absent''' in fn)=0
      or position('frequent_absence' in fn)=0
      or position('schoolpro_is_instructional_day' in fn)=0
-     or position('nullif(btrim(recent.notes)' in fn)=0
+     or position('nullif(btrim(a.notes)' in fn)=0
      or position('schoolpro_guardian_links' in fn)=0
      or position('schoolpro_notifications' in fn)=0 then
     raise exception 'Attendance concern evaluator does not apply configured thresholds and notification routing';

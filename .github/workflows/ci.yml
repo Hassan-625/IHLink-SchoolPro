@@ -612,6 +612,8 @@ jobs:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/schoolpro_attendance_concerns_test
     steps:
       - uses: actions/checkout@v4
+      - name: Verify attendance concern and parent portal UI contracts
+        run: node scripts/test-schoolpro-attendance-concerns-ui.mjs
       - name: Install PostgreSQL client
         run: |
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources

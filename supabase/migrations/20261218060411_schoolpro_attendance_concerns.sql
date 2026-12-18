@@ -48,7 +48,7 @@ create table public.schoolpro_attendance_concerns (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint schoolpro_attendance_concerns_window_check check (window_end >= window_start),
-  constraint schoolpro_attendance_concerns_threshold_check check (status='resolved' or observed_count >= threshold)
+  constraint schoolpro_attendance_concerns_active_threshold_check check (status='resolved' or observed_count >= threshold)
 );
 
 create unique index schoolpro_attendance_concerns_active_key

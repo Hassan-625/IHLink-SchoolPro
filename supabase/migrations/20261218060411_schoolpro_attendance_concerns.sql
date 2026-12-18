@@ -251,8 +251,8 @@ begin
   limit 1;
   if not found or v_term_start is null or v_term_end is null then return null; end if;
 
-  select s.admission_date,s.transferred_out_at::date
-    into v_admission_date,v_transfer_date
+  select s.admission_date,s.transferred_out_at::date,s.class_id
+    into v_admission_date,v_transfer_date,v_current_class
   from public.schoolpro_students s
   where s.id=v_student and s.school_id=v_school;
   if not found then return null; end if;
@@ -621,6 +621,7 @@ as $function$
 declare
   v_admission_date date;
   v_transfer_date date;
+  v_current_class uuid;
 begin
   if tg_op='UPDATE'
      and new.attendance_date is not distinct from old.attendance_date
@@ -654,6 +655,15 @@ begin
     raise exception 'Attendance date must fall within the student enrollment period';
   end if;
 
+  if exists(select 1 from public.schoolpro_enrollment_history h where h.school_id=new.school_id) then
+    if not exists(select 1 from public.schoolpro_enrollment_history h
+      where h.school_id=new.school_id and h.session=new.session
+        and h.student_id=new.student_id and h.class_id=new.class_id) then
+      raise exception 'Student is not enrolled in the selected class for this academic session';
+    end if;
+  elsif v_current_class is distinct from new.class_id then
+    raise exception 'Student is not assigned to the selected class';
+  end if;
   if not private.schoolpro_is_instructional_day(
     new.school_id,new.session,new.class_id,new.attendance_date
   ) then
@@ -1096,11 +1106,6 @@ begin
     where c.id=p_class and c.school_id=p_school and c.archived_at is null) then
     raise exception 'The selected class was not found or is not accessible';
   end if;
-  if not exists(select 1 from public.schoolpro_students s
-    where s.id=p_student and s.school_id=p_school and s.class_id=p_class) then
-    raise exception 'The selected student is not enrolled in the selected class';
-  end if;
-
   if not (
     private.is_admin(array['super_admin']::public.user_role[])
     or private.has_school_access(p_school,array['proprietor','administrator','vice_principal','head_teacher']::public.school_member_role[])

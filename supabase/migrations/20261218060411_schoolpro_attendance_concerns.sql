@@ -1127,11 +1127,16 @@ begin
         return query select false,debt,'Your school is reviewing attendance for this result. Please contact your school.'::text; return;
       end if;
 
-      select * into v_calendar
-      from public.schoolpro_attendance_calendar_summary(
-        s.school_id,trim(p_session),trim(p_term),v_class,s.id,
-        ts.term_start_date,ts.term_end_date
-      );
+      begin
+        select * into v_calendar
+        from public.schoolpro_attendance_calendar_summary(
+          s.school_id,trim(p_session),trim(p_term),v_class,s.id,
+          ts.term_start_date,ts.term_end_date
+        );
+      exception when others then
+        return query select false,debt,'Your school is reviewing the instructional calendar for this result. Please contact your school.'::text;
+        return;
+      end;
       expected_days:=v_calendar.open_days;
       select count(distinct a.attendance_date) filter(where a.status::text in('present','late'))
         into attended_days

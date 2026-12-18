@@ -31,7 +31,7 @@ export function SchoolProAttendanceEligibility(){
  const [concerns,setConcerns]=useState<Concern[]>([]);
  const [concernSettings,setConcernSettings]=useState<ConcernSettings>({late_threshold:3,late_lookback_instructional_days:10,absence_threshold:4,absence_lookback_instructional_days:10,unexplained_absence_threshold:2,unexplained_absence_lookback_instructional_days:10,guardian_notification_mode:'after_review'});
  const [settingsSaving,setSettingsSaving]=useState(false),[settingsMessage,setSettingsMessage]=useState('');
- const [resolutionNote,setResolutionNote]=useState('');
+ const [resolutionNote,setResolutionNote]=useState(''),[reviewNote,setReviewNote]=useState('');
  const load=useCallback(async()=>{
   if(!supabase||!ctx.schoolId||!session||!user)return;
   setLoading(true);setError('');
@@ -99,6 +99,12 @@ export function SchoolProAttendanceEligibility(){
   else setSettingsMessage('Attendance concern thresholds saved.');
   setSettingsSaving(false);
  }
+ async function reviewConcern(concern:Concern){
+  if(!supabase||!reviewNote.trim())return;
+  const result=await supabase.rpc('schoolpro_review_attendance_concern',{p_concern:concern.id,p_review_note:reviewNote.trim()});
+  if(result.error){setSettingsMessage(customerMessage(result.error.message));return;}
+  setReviewNote('');setSettingsMessage('School review recorded. Parent notification can now be sent.');await load();
+ }
  async function notifyGuardian(concern:Concern){
   if(!supabase)return;
   const result=await supabase.rpc('schoolpro_notify_attendance_concern_guardians',{p_concern:concern.id});
@@ -154,7 +160,8 @@ export function SchoolProAttendanceEligibility(){
      <p className="mt-1 text-sm">{concern.concern_type==='repeated_lateness'?'Repeated late arrivals':concern.concern_type==='frequent_absence'?'Frequent absences':'Unexplained absences'}: {concern.observed_count} of {concern.threshold} required in the last {concern.lookback_instructional_days} instructional days.</p>
      <p className="text-xs text-muted">Dates: {concern.window_start} to {concern.window_end} · Parent notification: {concern.parent_notified_at?'sent':'pending'}</p>
      <div className="mt-2 flex flex-wrap gap-2">
-      {!concern.parent_notified_at&&<Button size="sm" variant="secondary" onClick={()=>void notifyGuardian(concern)}>Notify parent after review</Button>}
+      {concern.status==='open'&&!concern.parent_notified_at&&<><input aria-label="School review note" className="min-w-48 flex-1 rounded border p-2 text-sm" placeholder="Record the school review" value={reviewNote} onChange={e=>setReviewNote(e.target.value)}/><Button size="sm" variant="secondary" disabled={!reviewNote.trim()} onClick={()=>void reviewConcern(concern)}>Complete school review</Button></>}
+      {concern.status==='under_review'&&!concern.parent_notified_at&&<Button size="sm" variant="secondary" onClick={()=>void notifyGuardian(concern)}>Notify parent after review</Button>}
       {admin&&<><input aria-label="Resolution note" className="min-w-48 flex-1 rounded border p-2 text-sm" placeholder="Required resolution note" value={resolutionNote} onChange={e=>setResolutionNote(e.target.value)}/><Button size="sm" disabled={!resolutionNote.trim()} onClick={()=>void resolveConcern(concern)}>Resolve concern</Button></>}
      </div>
     </div>;

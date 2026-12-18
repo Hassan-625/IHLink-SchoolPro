@@ -46,6 +46,8 @@ begin
   fn:=pg_get_functiondef('private.schoolpro_enforce_instructional_attendance_day()'::regprocedure);
   if position('schoolpro_is_instructional_day' in fn)=0
      or position('term_start_date' in fn)=0
+     or position('admission_date' in fn)=0
+     or position('transferred_out_at' in fn)=0
      or position('non-instructional school day' in fn)=0 then
     raise exception 'Daily attendance validation must use the same timetable and calendar exception rules as term summaries';
   end if;

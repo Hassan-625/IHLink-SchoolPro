@@ -1138,7 +1138,8 @@ begin
       from public.schoolpro_attendance a
       where a.student_id=s.id and a.school_id=s.school_id
         and a.session=trim(p_session) and coalesce(a.term,'')=trim(p_term)
-        and a.attendance_date between v_calendar.enrollment_start and v_calendar.enrollment_end;
+        and a.attendance_date between v_calendar.enrollment_start and v_calendar.enrollment_end
+        and private.schoolpro_is_instructional_day(s.school_id,trim(p_session),v_class,a.attendance_date);
     end if;
 
     if coalesce(expected_days,0)<=0

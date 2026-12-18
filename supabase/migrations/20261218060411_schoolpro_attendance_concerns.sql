@@ -150,7 +150,11 @@ grant execute on function private.schoolpro_can_read_attendance_concern_events(u
 
 create policy "Attendance concern events assigned staff read"
   on public.schoolpro_attendance_concern_events for select to authenticated
-  using (private.schoolpro_can_read_attendance_concern_events(school_id,class_id));
+  using (exists (
+    select 1 from public.schoolpro_attendance_concerns c
+    where c.id=schoolpro_attendance_concern_events.concern_id
+      and private.schoolpro_can_read_attendance_concern_events(c.school_id,c.class_id)
+  ));
 
 revoke all on public.schoolpro_attendance_concern_settings from public,anon;
 revoke all on public.schoolpro_attendance_concerns from public,anon;

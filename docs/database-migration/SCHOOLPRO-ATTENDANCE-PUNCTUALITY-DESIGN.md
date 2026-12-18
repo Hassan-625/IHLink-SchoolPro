@@ -4,7 +4,7 @@
 
 ## User-approved requirements carried forward
 
-- Attendance percentage is **present days ÷ actual school-open days × 100**.
+- Attendance percentage is **attended days (Present + Late) ÷ actual eligible school-open days × 100**. A late arrival counts as present for attendance, but is separately recorded for punctuality monitoring.
 - The denominator comes from the school's configured instructional calendar, not a manually guessed weekday count.
 - Capture must distinguish present/on-time, late, absent, and excused/approved absence.
 - Calculate punctuality percentage and a punctuality grade.
@@ -18,7 +18,7 @@ For a student and a defined school, session, term, and date range:
 
 - `open_days`: count of dates marked instructional by the authoritative school/session calendar in the selected range.
 - `present_days`: count of instructional days attended on time.
-- `late_days`: count of instructional days attended late.
+- `late_days`: count of instructional days attended late; each late day also counts as an attended day for the attendance percentage.
 - `absent_days`: count of instructional days missed without an approved excuse.
 - `excused_days`: count of instructional days missed with an approved excuse.
 
@@ -30,9 +30,9 @@ A school may not submit an aggregate period unless the values reconcile to the c
 
 ### Attendance percentage
 
-`attendance_percentage = (present_days / open_days) * 100`
+`attendance_percentage = ((present_days + late_days) / open_days) * 100`
 
-This preserves the user's explicit formula. Late days are tracked separately and are not added to the present numerator. Excused absences remain in the open-day denominator because the day was open, while remaining separately visible. If `open_days = 0`, return null/not-applicable, never divide by zero or show 0%.
+A student who arrives late is present at school and must not be treated as absent or have the attendance percentage reduced for that day. Late days remain separately visible and contribute to the lateness concern rules. Excused absences remain in the open-day denominator because the day was open, while remaining separately visible. If `open_days = 0`, return null/not-applicable, never divide by zero or show 0%. If `open_days = 0`, return null/not-applicable, never divide by zero or show 0%.
 
 ### Punctuality percentage
 
@@ -75,6 +75,20 @@ A grade scale version becomes immutable once used to calculate or publish a resu
 
 A result stores the calculation version, raw counts, denominators, unrounded metric values, displayed rounded values, grade band/version, and calculation timestamp. Grade is null/not-applicable where punctuality percentage is undefined.
 
+## Repeated lateness and unexplained-absence concerns
+
+Attendance recording and attendance-concern monitoring are separate responsibilities. A `late` record means the student attended; it must never be silently converted to `absent`. A late record should capture the arrival time where the school enables it, and may include a reason.
+
+- Each school configures its own lateness threshold, instructional-day lookback window, and escalation policy. Do not hardcode a universal disciplinary threshold.
+- When the configured repeated-lateness threshold is reached, create one active concern for the relevant monitoring window, attach the triggering dates/count, and notify the Form Master plus the designated school authority/administrator roles.
+- An `absent` record with no reason is an unexplained absence and must be flagged for follow-up rather than silently treated as an ordinary explained absence. A reason can be added or reviewed later with an audit trail.
+- Schools configure the repeated-unexplained-absence threshold, consecutive-absence threshold, lookback window, and escalation steps. Thresholds count eligible instructional days, not weekends, holidays, closures, or dates before admission/after withdrawal.
+- Repeated unexplained absences create or escalate an attendance concern and notify the Form Master and designated school authorities/administrators.
+- Parent/guardian notification follows the school's configured workflow: notify after the required school review/escalation step, include the relevant dates and concern type, and record delivery status. A school may configure immediate parent notification for a single unexplained absence.
+- Do not send duplicate alerts for every refresh or report run. Deduplicate by student, concern type, monitoring window and escalation level; retain an auditable event history and allow authorized staff to resolve, reopen or correct a concern.
+- A subsequently supplied/approved reason changes the concern classification and may resolve the active concern, but must not erase the original attendance entry or notification audit.
+- Concern dashboards and reports show current status, triggering count/window, dates, assigned reviewer, parent-notification status, resolution and audit history. Access is restricted to the student's authorized school staff and linked parent/guardian.
+
 ## Roles and workflow
 
 - Proprietor/School Administrator: school-wide calendar, grade-scale, aggregate-entry policy and correction authority.
@@ -89,8 +103,10 @@ A result stores the calculation version, raw counts, denominators, unrounded met
 Student, class, arm, section, term and session views show:
 - present, late, absent, excused;
 - open-day denominator and eligible enrollment days;
-- attendance percentage;
+- attendance percentage (Present + Late ÷ eligible open days);
+- on-time, late, explained absence and unexplained absence counts;
 - punctuality percentage and grade;
+- active attendance concerns, escalation state and parent-notification status for authorized users;
 - capture mode (daily or cumulative);
 - grade-scale/calculation version and last correction metadata where authorized.
 
@@ -98,8 +114,8 @@ Report cards must not display a percentage without its denominator context. For 
 
 ## Regression requirements
 
-1. Attendance percentage follows present/open-days × 100.
-2. Late days are excluded from the present numerator and remain separately counted.
+1. Attendance percentage follows (present + late)/open-days × 100; late is present for attendance.
+2. Late days remain separately counted and do not count as on-time days.
 3. Punctuality percentage follows present/(present+late) × 100.
 4. Absences and excused absences do not inflate punctuality.
 5. Excused absences remain visible and reconcile to open days.
@@ -115,7 +131,11 @@ Report cards must not display a percentage without its denominator context. For 
 15. New grading bands cannot retroactively mutate published results.
 16. Role and RLS checks prevent cross-school or unauthorized writes.
 17. Corrections and recalculations preserve prior values and audit reasons.
-18. Student/class/section/session reports show consistent raw counts, denominators, percentages and grade.
+18. Repeated lateness triggers an auditable attendance concern using school-configured thresholds and an instructional-day lookback window.
+19. An absence without a recorded reason is flagged as unexplained; repeated unexplained absences trigger an escalated concern.
+20. Attendance concerns are routed to the Form Master and designated school authorities/administrators; parent/guardian notification follows the configured review/escalation workflow.
+21. Concern notifications are deduplicated, logged, and linked to the student's dated attendance records; corrections or approved reasons update the concern history without erasing the audit trail.
+22. Student/class/section/session reports show consistent raw counts, denominators, percentages and grade.
 
 ## Implementation dependency
 

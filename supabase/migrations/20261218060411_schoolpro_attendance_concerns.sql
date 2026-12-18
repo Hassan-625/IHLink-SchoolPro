@@ -898,7 +898,7 @@ begin
 end;
 $function$;
 revoke all on function private.schoolpro_enforce_no_attendance_summary_overlap() from public,anon,authenticated;
-create trigger schoolpro_attendance_period_summary_no_overlap
+create trigger schoolpro_z_attendance_period_summary_no_overlap
 before insert or update on public.schoolpro_attendance
 for each row execute function private.schoolpro_enforce_no_attendance_summary_overlap();
 
@@ -932,6 +932,11 @@ begin
   if p_present_days<0 or p_late_days<0 or p_absent_days<0 or p_excused_days<0 then
     raise exception 'Attendance day totals cannot be negative';
   end if;
+  if not exists(select 1 from public.schoolpro_students s
+    where s.id=p_student and s.school_id=p_school and s.class_id=p_class) then
+    raise exception 'The selected student is not enrolled in the selected class';
+  end if;
+
   if not (
     private.is_admin(array['super_admin']::public.user_role[])
     or private.has_school_access(p_school,array['proprietor','administrator','vice_principal','head_teacher']::public.school_member_role[])
@@ -957,7 +962,7 @@ begin
 
   if exists(
     select 1 from public.schoolpro_attendance a
-    where a.school_id=p_school and a.student_id=p_student and a.class_id=p_class
+    where a.school_id=p_school and a.student_id=p_student
       and a.session=p_session and a.attendance_date between v_calendar.enrollment_start and v_calendar.enrollment_end
   ) then
     raise exception 'Daily attendance already exists in this period. Reconcile the daily register before using cumulative entry';

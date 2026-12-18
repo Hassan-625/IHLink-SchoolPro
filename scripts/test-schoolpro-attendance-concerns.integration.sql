@@ -12,7 +12,7 @@ create type public.school_member_role as enum ('proprietor','administrator','vic
 create type public.user_role as enum ('super_admin');
 create table public.schoolpro_schools(id uuid primary key,owner_id uuid);
 create table public.schoolpro_students(
- id uuid primary key,school_id uuid not null references public.schoolpro_schools(id),
+ id uuid primary key,school_id uuid not null references public.schoolpro_schools(id),class_id uuid,
  admission_date date,transferred_out_at timestamptz
 );
 create table public.schoolpro_result_term_settings(
@@ -76,10 +76,10 @@ insert into public.schoolpro_members(id,school_id,user_id,role) values
  ('30000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000003','administrator');
 insert into public.schoolpro_classes(id,school_id,form_teacher_id) values
  ('40000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001'),
- ('40000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000001',null);
-insert into public.schoolpro_students(id,school_id) values
- ('50000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001'),
- ('50000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000001');
+ ('40000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001');
+insert into public.schoolpro_students(id,school_id,class_id) values
+ ('50000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001'),
+ ('50000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000002');
 insert into public.schoolpro_result_term_settings(school_id,session,term,term_start_date,term_end_date)
 values('20000000-0000-0000-0000-000000000001','2026/2027','First Term',date '2026-09-07',date '2026-12-21');
 insert into public.schoolpro_result_term_settings(school_id,session,term,term_start_date,term_end_date)
@@ -191,6 +191,80 @@ end
 $assert_defaults$;
 
 select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
+-- The assigned Form Master can save final cumulative counts for a student with no daily rows.
+select public.schoolpro_save_attendance_period_summary(
+ '20000000-0000-0000-0000-000000000001',
+ '40000000-0000-0000-0000-000000000002',
+ '50000000-0000-0000-0000-000000000002',
+ '2026/2027','First Term',10,1,3,2,null
+) as cumulative_summary_id;
+
+do $cumulative_summary_assert$
+declare v record;
+begin
+ select * into v from public.schoolpro_attendance_period_summaries
+ where student_id='50000000-0000-0000-0000-000000000002' and term='First Term';
+ if v.open_days<>16 or v.present_days+v.late_days+v.absent_days+v.excused_days<>16
+    or v.attendance_percentage<>68.75 or v.punctuality_percentage<>90.91
+    or v.status<>'submitted' or v.revision<>1 then
+  raise exception 'Cumulative summary did not reconcile or calculate percentages: %',row_to_json(v);
+ end if;
+end
+$cumulative_summary_assert$;
+
+do $correction_gate_assert$
+begin
+ begin
+  perform public.schoolpro_save_attendance_period_summary(
+   '20000000-0000-0000-0000-000000000001',
+   '40000000-0000-0000-0000-000000000002',
+   '50000000-0000-0000-0000-000000000002',
+   '2026/2027','First Term',11,1,2,2,null
+  );
+  raise exception 'ASSERT: submitted summary correction bypassed the required note';
+ exception when others then
+  if sqlerrm like 'ASSERT:%' then raise; end if;
+  if position('A correction note is required' in sqlerrm)=0 then raise; end if;
+ end;
+end
+$correction_gate_assert$;
+
+select public.schoolpro_save_attendance_period_summary(
+ '20000000-0000-0000-0000-000000000001',
+ '40000000-0000-0000-0000-000000000002',
+ '50000000-0000-0000-0000-000000000002',
+ '2026/2027','First Term',11,1,2,2,'Corrected after Form Master verified the signed register.'
+);
+
+do $cumulative_correction_assert$
+begin
+ if not exists(select 1 from public.schoolpro_attendance_period_summaries
+  where student_id='50000000-0000-0000-0000-000000000002' and term='First Term'
+    and revision=2 and attendance_percentage=75.00 and punctuality_percentage=91.67
+    and correction_note is not null) then
+  raise exception 'Cumulative summary correction was not recorded with derived percentages';
+ end if;
+ if (select count(*) from public.schoolpro_attendance_period_summary_events
+     where event_type in ('submitted','corrected'))<>2 then
+  raise exception 'Cumulative summary submission/correction audit history is incomplete';
+ end if;
+end
+$cumulative_correction_assert$;
+
+do $daily_summary_overlap_assert$
+begin
+ begin
+  insert into public.schoolpro_attendance(school_id,student_id,class_id,attendance_date,status,session,term)
+  values('20000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000002',
+   '40000000-0000-0000-0000-000000000002',date '2026-09-15','present','2026/2027','First Term');
+  raise exception 'ASSERT: daily attendance overlapped a cumulative summary';
+ exception when others then
+  if sqlerrm like 'ASSERT:%' then raise; end if;
+  if position('Daily attendance cannot overlap' in sqlerrm)=0 then raise; end if;
+ end;
+end
+$daily_summary_overlap_assert$;
+
 -- Legacy/non-instructional attendance rows must not consume an instructional-day lookback slot.
 insert into public.schoolpro_attendance(school_id,student_id,class_id,attendance_date,status,session,term)
 values('20000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001',
@@ -335,4 +409,4 @@ begin
 end
 $resolution_assert$;
 
-\echo 'PASS: calendar-based concern lookbacks, class timetable, weekday fallback, exceptions/events, enrollment boundaries, multi-term summaries, school-review gate, guardian escalation and audit.'
+\echo 'PASS: calendar-based concern lookbacks, cumulative Form Master entry/correction, derived percentages, daily/summary exclusion, timetable/calendar rules, review gate, guardian escalation and audit.'

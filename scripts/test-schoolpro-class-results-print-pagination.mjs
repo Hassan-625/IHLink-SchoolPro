@@ -8,7 +8,7 @@ assert.match(printPage, /students\.map\(s\s*=>\s*<div key=\{s\.id\} className="c
 assert.match(printPage, /students\.some\(s\s*=>\s*ready\[s\.id\]!==true\)/, "Full-class PDF printing must wait until every included report is ready.");
 assert.match(printPage, /schoolSessionStudents\(ctx\.schoolId,session/, "The PDF roster must use the selected session's enrollment history.");
 assert.match(printPage, /sessionRoster\.filter\(s=>ids\.includes\(s\.class_id/, "The PDF must include every student enrolled in each authorised class/arm for that session.");
-assert.match(printPage, /historicalClasses\.get\(original\.id\)\|\|classLabels\.get\(original\.class_id\)\|\|original\.class_name/, "Every printed student must retain the historical session class and arm label, with current class and original roster labels as fallbacks.");
+assert.match(printPage, /historicalClasses\.get\(original\.id\)\|\|classLabels\.get\(original\.class_id\|\|''\)\|\|original\.class_name/, "Every printed student must retain the historical session class and arm label, with current class and original roster labels as fallbacks.");
 assert.match(printPage, /missingResults/);
 assert.match(printPage, /Complete class output is blocked/, "The PDF and Excel exports must be blocked when any student is missing a published report or held from access.");
 assert.match(printPage, /Print \/ Save PDF/);

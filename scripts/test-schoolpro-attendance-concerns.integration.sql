@@ -292,7 +292,7 @@ end
 $form_master_audit_visibility$;
 
 insert into public.schoolpro_enrollment_history(school_id,student_id,session,class_id)
-select '20000000-0000-0000-0000-000000000001',student_id,'2026/2027',class_id
+select '20000000-0000-0000-0000-000000000001',id,'2026/2027',class_id
 from public.schoolpro_students
 where school_id='20000000-0000-0000-0000-000000000001';
 

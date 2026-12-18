@@ -381,7 +381,9 @@ begin
          and term=v_term and concern_type=v_type and status<>'resolved'
          and (observed_count is distinct from coalesce(v_count,0)
            or window_end is distinct from v_window_end
-           or window_start is distinct from coalesce(v_start,window_start))
+           or window_start is distinct from coalesce(v_start,window_start)
+           or threshold is distinct from v_threshold
+           or lookback_instructional_days is distinct from v_lookback)
       returning id into v_concern;
 
       if v_concern is not null then

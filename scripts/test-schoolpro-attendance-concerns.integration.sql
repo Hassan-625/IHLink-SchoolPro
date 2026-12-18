@@ -32,11 +32,13 @@ create table public.schoolpro_result_term_settings(
 );
 create table public.schoolpro_instructional_calendar_settings(
  school_id uuid not null,session text not null,is_configured boolean not null default false,
- primary key(school_id,session)
+ created_at timestamptz not null default now(),updated_at timestamptz not null default now(),
+ created_by uuid,updated_by uuid,primary key(school_id,session)
 );
 create table public.schoolpro_instructional_weekdays(
  school_id uuid not null,session text not null,iso_weekday smallint not null,is_instructional boolean not null,
- primary key(school_id,session,iso_weekday)
+ created_at timestamptz not null default now(),updated_at timestamptz not null default now(),
+ created_by uuid,updated_by uuid,primary key(school_id,session,iso_weekday)
 );
 create table public.schoolpro_instructional_calendar_exceptions(
  school_id uuid not null,session text not null,calendar_date date not null,exception_type text not null,
@@ -197,6 +199,41 @@ begin
   end if;
 end
 $calendar_denominator_assert$;
+
+-- Only a proprietor/administrator can configure the seven-day weekly fallback.
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
+do $weekday_authorization_assert$
+begin
+ begin
+  perform public.schoolpro_save_instructional_weekdays(
+   '20000000-0000-0000-0000-000000000001','2026/2027',array[1,2,3,4,5]::smallint[]
+  );
+  raise exception 'ASSERT: Form Master bypassed calendar administrator permission';
+ exception when others then
+  if sqlerrm like 'ASSERT:%' then raise; end if;
+  if position('Only the proprietor or school administrator' in sqlerrm)=0 then raise; end if;
+ end;
+end
+$weekday_authorization_assert$;
+
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000003',false);
+select public.schoolpro_save_instructional_weekdays(
+ '20000000-0000-0000-0000-000000000001','2026/2027',array[1,2,3,4,5]::smallint[]
+);
+do $weekday_save_assert$
+begin
+ if (select count(*) from public.schoolpro_instructional_weekdays
+     where school_id='20000000-0000-0000-0000-000000000001' and session='2026/2027')<>7
+    or (select count(*) from public.schoolpro_instructional_weekdays
+        where school_id='20000000-0000-0000-0000-000000000001' and session='2026/2027' and is_instructional)<>5
+    or not exists(select 1 from public.schoolpro_instructional_calendar_settings
+        where school_id='20000000-0000-0000-0000-000000000001' and session='2026/2027'
+          and is_configured and updated_by='10000000-0000-0000-0000-000000000003') then
+  raise exception 'Weekly instructional weekday configuration was not saved atomically';
+ end if;
+end
+$weekday_save_assert$;
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
 
 insert into public.schoolpro_guardian_links(id,school_id,student_id,guardian_user_id,status) values
  ('60000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000004','active'),

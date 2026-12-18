@@ -30,7 +30,7 @@ create table public.schoolpro_attendance_concerns (
   term text not null default '',
   concern_type text not null check (concern_type in ('repeated_lateness','frequent_absence','unexplained_absence')),
   threshold integer not null check (threshold > 0),
-  observed_count integer not null check (observed_count >= threshold),
+  observed_count integer not null check (observed_count >= 0),
   lookback_instructional_days integer not null check (lookback_instructional_days > 0),
   window_start date not null,
   window_end date not null,
@@ -47,7 +47,8 @@ create table public.schoolpro_attendance_concerns (
   last_triggered_at timestamptz not null default now(),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  constraint schoolpro_attendance_concerns_window_check check (window_end >= window_start)
+  constraint schoolpro_attendance_concerns_window_check check (window_end >= window_start),
+  constraint schoolpro_attendance_concerns_threshold_check check (status='resolved' or observed_count >= threshold)
 );
 
 create unique index schoolpro_attendance_concerns_active_key

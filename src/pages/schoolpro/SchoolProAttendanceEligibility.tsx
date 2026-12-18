@@ -103,12 +103,11 @@ export function SchoolProAttendanceEligibility(){
  const report=useMemo(()=>students.filter(s=>s.class_id===classId).map(s=>{
   const own=records.filter(r=>r.student_id===s.id);
   const present=own.filter(r=>r.status==='present').length,late=own.filter(r=>r.status==='late').length,absent=own.filter(r=>r.status==='absent').length,excused=own.filter(r=>r.status==='excused').length;
-  const counted=present+late+absent+excused;
   const recordedDays=new Set(own.map(r=>r.attendance_date)).size;
   const unexplainedAbsent=own.filter(r=>r.status==='absent'&&!r.notes?.trim()).length;
   const expectedDays=classDays!==null?Math.max(classDays,recordedDays):recordedDays;
   const rate=expectedDays>0?((present+late)/expectedDays)*100:fullTermRange?0:null;
-  return {student:s,present,late,absent,excused,unexplainedAbsent,counted,expectedDays,rate,below:rate!==null&&rate<threshold};
+  return {student:s,present,late,absent,excused,unexplainedAbsent,expectedDays,rate,below:rate!==null&&rate<threshold};
  }),[students,classId,records,classDays,threshold,fullTermRange]);
  const below=report.filter(x=>x.below).length,eligible=report.filter(x=>x.rate!==null&&!x.below).length,unrecorded=report.filter(x=>x.rate===null).length,withUnexplained=report.filter(x=>x.unexplainedAbsent>0).length;
  const userName=profile?[profile.first_name,profile.last_name].filter(Boolean).join(' ')||profile.email:'School User';
@@ -152,6 +151,6 @@ export function SchoolProAttendanceEligibility(){
    <div className="overflow-x-auto"><table className="w-full min-w-[820px] text-left text-sm"><thead className="bg-gray-50"><tr>{['Student','Admission No.','Present','Late','Absent','Unexplained absent','Excused','Attendance rate','Assessment'].map(x=><th key={x} className="p-3 text-xs uppercase text-muted">{x}</th>)}</tr></thead><tbody>{report.map(x=><tr key={x.student.id} className="border-t"><td className="p-3 font-semibold">{name(x.student)}</td><td className="p-3">{x.student.admission_number}</td><td className="p-3 tabular-nums">{x.present}</td><td className="p-3 tabular-nums">{x.late}</td><td className="p-3 tabular-nums">{x.absent}</td><td className="p-3 tabular-nums">{x.unexplainedAbsent}</td><td className="p-3 tabular-nums">{x.excused}</td><td className="p-3 font-semibold tabular-nums">{x.rate===null?'—':x.rate.toFixed(1)+'%'}</td><td className="p-3">{x.rate===null?status('Insufficient records','gray'):x.below?status(`Below ${threshold}%`,'rose'):status('Meets threshold','emerald')}</td></tr>)}</tbody></table></div>
    {!report.length&&<div className="p-10 text-center text-sm text-muted"><Users className="mx-auto mb-2 h-8 w-8"/>{classes.length?'No active students are enrolled in this class for the selected session.':'No classes are assigned to your account.'}</div>}
   </Card>
-  <Card><h2 className="font-bold">How the threshold is calculated</h2><p className="mt-2 text-sm text-muted">Attendance rate = (Present + Late) ÷ eligible instructional days. Late counts as attendance, while unexplained absences are separately flagged for follow-up. Excused records do not reduce the denominator. The current term-day estimate is temporary; the authoritative calendar/timetable calculation and configurable escalation workflow are still being implemented. Do not use this provisional figure as a final result-release decision.</p></Card>
+  <Card><h2 className="font-bold">How the threshold is calculated</h2><p className="mt-2 text-sm text-muted">Attendance rate = (Present + Late) ÷ eligible instructional days. Late counts as attendance, while unexplained absences are separately flagged for follow-up. Excused records do not reduce the denominator. The current term-day estimate is temporary; the authoritative calendar/timetable calculation is still being integrated. Do not use this provisional figure as a final result-release decision.</p></Card>
  </ModulePage>;
 }

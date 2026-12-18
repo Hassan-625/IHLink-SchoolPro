@@ -103,7 +103,7 @@ values('20000000-0000-0000-0000-000000000001','2026/2027','Second Term',date '20
 insert into public.schoolpro_instructional_calendar_settings(school_id,session,is_configured)
 values('20000000-0000-0000-0000-000000000001','2026/2027',true);
 insert into public.schoolpro_instructional_weekdays(school_id,session,iso_weekday,is_instructional)
-select '20000000-0000-0000-0000-000000000001','2026/2027',d,true from generate_series(1,5) d;
+select '20000000-0000-0000-0000-000000000001','2026/2027',d,d<=5 from generate_series(1,7) d;
 insert into public.schoolpro_instructional_calendar_exceptions(school_id,session,calendar_date,exception_type)
 values
  ('20000000-0000-0000-0000-000000000001','2026/2027',date '2026-10-01','public_holiday'),

@@ -88,6 +88,18 @@ begin
     raise exception 'Internal attendance concern events are not restricted by the staff-only policy';
   end if;
 
+  fn:=pg_get_functiondef('private.schoolpro_can_read_attendance_concern_row(uuid,uuid,uuid,boolean)'::regprocedure);
+  if position('p_parent_notified' in fn)=0
+     or position('guardian_user_id' in fn)=0 then
+    raise exception 'Guardian concern visibility must depend on parent notification after review';
+  end if;
+  if not exists(select 1 from pg_policies where schemaname='public'
+    and tablename='schoolpro_attendance_concerns'
+    and policyname='Attendance concerns assigned staff and linked guardians read'
+    and qual like '%schoolpro_can_read_attendance_concern_row%') then
+    raise exception 'Attendance concern RLS must use post-notification guardian visibility';
+  end if;
+
   fn:=pg_get_functiondef('private.schoolpro_can_read_attendance_concern_settings(uuid)'::regprocedure);
   if position('form_teacher_id' in fn)=0 or position('guardian_user_id' in fn)>0 then
     raise exception 'Concern thresholds must be readable by assigned Form Masters but not guardians';

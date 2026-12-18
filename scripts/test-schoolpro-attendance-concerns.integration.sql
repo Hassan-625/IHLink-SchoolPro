@@ -182,6 +182,10 @@ end
 $assert_defaults$;
 
 select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
+-- Legacy/non-instructional attendance rows must not consume an instructional-day lookback slot.
+insert into public.schoolpro_attendance(school_id,student_id,class_id,attendance_date,status,session,term)
+values('20000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001',
+ '40000000-0000-0000-0000-000000000001',date '2026-09-13','late','2026/2027','First Term');
 insert into public.schoolpro_attendance(school_id,student_id,class_id,attendance_date,status,session,term)
 select '20000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001',
  '40000000-0000-0000-0000-000000000001',date '2026-09-15'+n,'late','2026/2027','First Term'
@@ -207,7 +211,12 @@ begin
 end
 $late_assert$;
 
--- Four absences with reasons still trigger the separate frequent-absence concern.
+-- A reasoned absence on a non-instructional weekday must not enter the lookback.
+insert into public.schoolpro_attendance(school_id,student_id,class_id,attendance_date,status,notes,session,term)
+values('20000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001',
+ '40000000-0000-0000-0000-000000000001',date '2026-09-25','absent','Parent supplied reason','2026/2027','First Term');
+
+-- Four absences with reasons on instructional days still trigger the separate frequent-absence concern.
 insert into public.schoolpro_attendance(school_id,student_id,class_id,attendance_date,status,notes,session,term)
 select '20000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001',
  '40000000-0000-0000-0000-000000000001',d,'absent','Parent supplied reason','2026/2027','First Term'
@@ -226,7 +235,12 @@ begin
 end
 $frequent_assert$;
 
--- Two blank-reason absences separately trigger the unexplained-absence concern.
+-- A blank-reason absence on an emergency closure is excluded from the instructional-day lookback.
+insert into public.schoolpro_attendance(school_id,student_id,class_id,attendance_date,status,session,term)
+values('20000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001',
+ '40000000-0000-0000-0000-000000000001',date '2026-10-02','absent','2026/2027','First Term');
+
+-- Two blank-reason absences on instructional days separately trigger the unexplained-absence concern.
 insert into public.schoolpro_attendance(school_id,student_id,class_id,attendance_date,status,session,term)
 select '20000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001',
  '40000000-0000-0000-0000-000000000001',d,'absent','2026/2027','First Term'

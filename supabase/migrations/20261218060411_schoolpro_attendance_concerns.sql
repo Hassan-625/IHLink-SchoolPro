@@ -527,11 +527,6 @@ declare
   v_exception_type text;
   v_weekday_count integer;
 begin
-  if not exists(select 1 from public.schoolpro_instructional_calendar_settings s
-    where s.school_id=p_school and s.session=p_session and s.is_configured) then
-    return false;
-  end if;
-
   select x.exception_type into v_exception_type
   from public.schoolpro_instructional_calendar_exceptions x
   where x.school_id=p_school and x.session=p_session and x.calendar_date=p_day;
@@ -567,6 +562,10 @@ begin
         and t.weekday=extract(isodow from p_day)::smallint);
   end if;
 
+  if not exists(select 1 from public.schoolpro_instructional_calendar_settings s
+    where s.school_id=p_school and s.session=p_session and s.is_configured) then
+    raise exception 'Configure the weekly instructional pattern before calculating attendance';
+  end if;
   select count(*)::integer into v_weekday_count from public.schoolpro_instructional_weekdays w
   where w.school_id=p_school and w.session=p_session;
   if v_weekday_count<>7 then
@@ -579,6 +578,52 @@ end;
 $function$;
 revoke all on function private.schoolpro_is_instructional_day(uuid,text,uuid,date) from public,anon;
 grant execute on function private.schoolpro_is_instructional_day(uuid,text,uuid,date) to authenticated;
+
+create or replace function public.schoolpro_save_instructional_weekdays(
+  p_school uuid,p_session text,p_instructional_days smallint[]
+)
+returns boolean
+language plpgsql
+security definer
+set search_path=''
+as $function$
+begin
+  if auth.uid() is null or not private.is_active_account() then
+    raise exception 'An active signed-in school account is required';
+  end if;
+  if p_school is null or nullif(btrim(p_session),'') is null
+     or not private.schoolpro_valid_session(p_session) then
+    raise exception 'A valid school and academic session are required';
+  end if;
+  if not private.schoolpro_can_manage_instructional_calendar(p_school) then
+    raise exception 'Only the proprietor or school administrator can configure instructional weekdays';
+  end if;
+  if p_instructional_days is null or cardinality(p_instructional_days)=0
+     or exists(select 1 from pg_catalog.unnest(p_instructional_days) d where d<1 or d>7)
+     or cardinality(p_instructional_days)<>(select count(distinct d) from pg_catalog.unnest(p_instructional_days) d) then
+    raise exception 'Choose at least one unique instructional weekday from Monday through Sunday';
+  end if;
+
+  insert into public.schoolpro_instructional_calendar_settings(
+    school_id,session,is_configured,created_by,updated_by
+  ) values(p_school,p_session,true,auth.uid(),auth.uid())
+  on conflict (school_id,session) do update
+    set is_configured=true,updated_by=auth.uid(),updated_at=now();
+
+  delete from public.schoolpro_instructional_weekdays
+  where school_id=p_school and session=p_session;
+
+  insert into public.schoolpro_instructional_weekdays(
+    school_id,session,iso_weekday,is_instructional,created_by,updated_by
+  )
+  select p_school,p_session,d,d=any(p_instructional_days),auth.uid(),auth.uid()
+  from pg_catalog.generate_series(1,7) as d;
+
+  return true;
+end;
+$function$;
+revoke all on function public.schoolpro_save_instructional_weekdays(uuid,text,smallint[]) from public,anon;
+grant execute on function public.schoolpro_save_instructional_weekdays(uuid,text,smallint[]) to authenticated;
 
 create or replace function public.schoolpro_attendance_calendar_summary(
   p_school uuid,
@@ -626,11 +671,6 @@ begin
     raise exception 'The selected academic term does not have a valid configured date range';
   end if;
 
-  if not exists(select 1 from public.schoolpro_instructional_calendar_settings s
-    where s.school_id=p_school and s.session=p_session and s.is_configured) then
-    raise exception 'Configure the instructional calendar before calculating attendance';
-  end if;
-
   if not exists(select 1 from public.schoolpro_classes c
     where c.id=p_class and c.school_id=p_school) then
     raise exception 'The selected class was not found or is not accessible';
@@ -667,6 +707,12 @@ begin
     end if;
   end if;
 
+  if v_source='configured_weekdays' and not exists(
+    select 1 from public.schoolpro_instructional_calendar_settings s
+    where s.school_id=p_school and s.session=p_session and s.is_configured
+  ) then
+    raise exception 'Configure the weekly instructional pattern or add a class/school timetable before calculating attendance';
+  end if;
   if v_source='configured_weekdays' and
      (select count(*) from public.schoolpro_instructional_weekdays w
       where w.school_id=p_school and w.session=p_session)<>7 then

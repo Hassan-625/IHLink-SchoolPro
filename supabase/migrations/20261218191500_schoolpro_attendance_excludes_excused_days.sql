@@ -128,7 +128,15 @@ begin
       if coalesce(v_class_count,0)>1 then
         return query select false,debt,'Your school is reviewing a class transfer within this attendance period. Please contact your school.'::text; return;
       end if;
-      v_class:=coalesce(v_class,s.class_id);
+      if v_class is null then
+        if exists(select 1 from public.schoolpro_enrollment_history h where h.school_id=s.school_id) then
+          select h.class_id into v_class
+          from public.schoolpro_enrollment_history h
+          where h.school_id=s.school_id and h.session=trim(p_session) and h.student_id=s.id;
+        else
+          v_class:=s.class_id;
+        end if;
+      end if;
       if v_class is null then
         return query select false,debt,'Your school is reviewing attendance for this result. Please contact your school.'::text; return;
       end if;

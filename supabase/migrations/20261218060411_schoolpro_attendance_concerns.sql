@@ -130,13 +130,27 @@ create policy "Attendance concern leaders update"
   using ((private.is_admin(array['super_admin']::public.user_role[]) or private.has_school_access(school_id, array['proprietor','administrator']::public.school_member_role[])))
   with check ((private.is_admin(array['super_admin']::public.user_role[]) or private.has_school_access(school_id, array['proprietor','administrator']::public.school_member_role[])));
 
+create or replace function private.schoolpro_can_read_attendance_concern_events(p_school uuid,p_class uuid)
+returns boolean language sql stable security definer set search_path=''
+as $function$
+  select auth.uid() is not null and private.is_active_account() and (
+    private.is_admin(array['super_admin']::public.user_role[])
+    or private.has_school_access(p_school,array['proprietor','administrator','vice_principal','head_teacher','discipline_master']::public.school_member_role[])
+    or exists (
+      select 1 from public.schoolpro_classes c
+      join public.schoolpro_members m on m.id=c.form_teacher_id and m.school_id=c.school_id
+      where c.id=p_class and c.school_id=p_school
+        and m.user_id=auth.uid() and m.status='active'
+        and m.role::text in ('teacher','class_teacher')
+    )
+  );
+$function$;
+revoke all on function private.schoolpro_can_read_attendance_concern_events(uuid,uuid) from public,anon;
+grant execute on function private.schoolpro_can_read_attendance_concern_events(uuid,uuid) to authenticated;
+
 create policy "Attendance concern events assigned staff and linked guardians read"
   on public.schoolpro_attendance_concern_events for select to authenticated
-  using (exists (
-    select 1 from public.schoolpro_attendance_concerns c
-    where c.id=schoolpro_attendance_concern_events.concern_id
-      and private.schoolpro_can_read_attendance_concern(c.school_id,c.class_id,c.student_id)
-  ));
+  using (private.schoolpro_can_read_attendance_concern_events(school_id,class_id));
 
 revoke all on public.schoolpro_attendance_concern_settings from public,anon;
 revoke all on public.schoolpro_attendance_concerns from public,anon;

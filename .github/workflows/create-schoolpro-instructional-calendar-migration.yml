@@ -33,8 +33,8 @@ jobs:
           supabase --version
           before="$(find supabase/migrations -maxdepth 1 -type f -name '*_schoolpro_instructional_calendar.sql' -printf '%f\n' | sort)"
           cli_status=0
-output="$(supabase migration new schoolpro_instructional_calendar 2>&1)" || cli_status=$?
-echo "Supabase CLI exit code: $cli_status"
+          output="$(supabase migration new schoolpro_instructional_calendar 2>&1)" || cli_status=$?
+          echo "Supabase CLI exit code: $cli_status"
           printf '%s\n' "$output"
           migration_file="$(printf '%s\n' "$output" | tr -d '\r' | awk -F' at ' '/Created new migration at / {print $NF}' | tail -n 1)"
           if [ -z "$migration_file" ] || [ ! -f "$migration_file" ]; then

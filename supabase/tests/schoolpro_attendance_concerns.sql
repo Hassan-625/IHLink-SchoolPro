@@ -44,6 +44,13 @@ begin
     raise exception 'Calendar summary must return the exact eligible instructional dates for reports';
   end if;
 
+  fn:=pg_get_functiondef('public.schoolpro_attendance_class_calendar_summary(uuid,text,uuid,uuid[],date,date)'::regprocedure);
+  if position('v_calendar_cache' in fn)=0
+     or position('v_term_open_dates' in fn)=0
+     or position('eligible_dates:=v_open_dates' in fn)=0 then
+    raise exception 'Class calendar summaries must cache class dates once and reuse them across the roster';
+  end if;
+
   fn:=pg_get_functiondef('private.schoolpro_enforce_instructional_attendance_day()'::regprocedure);
   if position('schoolpro_is_instructional_day' in fn)=0
      or position('term_start_date' in fn)=0

@@ -73,7 +73,8 @@
     "test:schoolpro-staff-weekly-work-schedule": "node scripts/test-schoolpro-staff-weekly-work-schedule.mjs",
     "test:schoolpro-advanced-report-filter-reset": "node scripts/test-schoolpro-advanced-report-filter-reset.mjs",
     "test:schoolpro-academic-analytics-export-arm": "node scripts/test-schoolpro-academic-analytics-export-arm.mjs",
-    "test:schoolpro-class-results-print-pagination": "node scripts/test-schoolpro-class-results-print-pagination.mjs"
+    "test:schoolpro-class-results-print-pagination": "node scripts/test-schoolpro-class-results-print-pagination.mjs",
+    "test:schoolpro-student-enrolment-medical-edit-fields": "node scripts/test-schoolpro-student-enrolment-medical-edit-fields.mjs"
   },
   "dependencies": {
     "@capacitor/app": "8.1.2",

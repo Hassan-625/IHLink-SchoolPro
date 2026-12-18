@@ -190,6 +190,14 @@ declare
   v_late_start date;
   v_absence_start date;
   v_absent_start date;
+  v_late_dates date[];
+  v_absence_dates date[];
+  v_unexplained_dates date[];
+  v_term_start date;
+  v_term_end date;
+  v_admission_date date;
+  v_transfer_date date;
+  v_window_start date;
   v_window_end date;
   v_concern uuid;
   v_type text;
@@ -215,38 +223,73 @@ begin
   select c.form_teacher_id into v_form_master
     from public.schoolpro_classes c where c.id=v_class and c.school_id=v_school;
 
-  select count(*) filter(where recent.status='late'),
-         min(recent.attendance_date) filter(where recent.status='late')
+  select t.term_start_date,t.term_end_date
+    into v_term_start,v_term_end
+  from public.schoolpro_result_term_settings t
+  where t.school_id=v_school and t.session=v_session and t.term=v_term
+  limit 1;
+  if not found or v_term_start is null or v_term_end is null then return null; end if;
+
+  select s.admission_date,s.transferred_out_at::date
+    into v_admission_date,v_transfer_date
+  from public.schoolpro_students s
+  where s.id=v_student and s.school_id=v_school;
+  if not found then return null; end if;
+
+  v_window_start:=greatest(v_term_start,coalesce(v_admission_date,v_term_start));
+  v_window_end:=least(v_window_end,v_term_end,coalesce(v_transfer_date,v_term_end));
+  if v_window_end<v_window_start then return null; end if;
+
+  select coalesce(array_agg(recent.calendar_date order by recent.calendar_date desc),array[]::date[])
+    into v_late_dates
+  from (
+    select d.day::date as calendar_date
+    from pg_catalog.generate_series(v_window_start,v_window_end,interval '1 day') d(day)
+    where private.schoolpro_is_instructional_day(v_school,v_session,v_class,d.day::date)
+    order by d.day desc limit v_settings.late_lookback_instructional_days
+  ) recent;
+
+  select coalesce(array_agg(recent.calendar_date order by recent.calendar_date desc),array[]::date[])
+    into v_absence_dates
+  from (
+    select d.day::date as calendar_date
+    from pg_catalog.generate_series(v_window_start,v_window_end,interval '1 day') d(day)
+    where private.schoolpro_is_instructional_day(v_school,v_session,v_class,d.day::date)
+    order by d.day desc limit v_settings.absence_lookback_instructional_days
+  ) recent;
+
+  select coalesce(array_agg(recent.calendar_date order by recent.calendar_date desc),array[]::date[])
+    into v_unexplained_dates
+  from (
+    select d.day::date as calendar_date
+    from pg_catalog.generate_series(v_window_start,v_window_end,interval '1 day') d(day)
+    where private.schoolpro_is_instructional_day(v_school,v_session,v_class,d.day::date)
+    order by d.day desc limit v_settings.unexplained_absence_lookback_instructional_days
+  ) recent;
+
+  select count(*) filter(where a.status='late'),
+         min(a.attendance_date) filter(where a.status='late')
     into v_late_count,v_late_start
-  from (
-    select a.status,a.attendance_date
-      from public.schoolpro_attendance a
-     where a.school_id=v_school and a.student_id=v_student
-       and a.session=v_session and a.attendance_date<=v_window_end
-     order by a.attendance_date desc limit v_settings.late_lookback_instructional_days
-  ) recent;
+  from public.schoolpro_attendance a
+  where a.school_id=v_school and a.student_id=v_student
+    and a.session=v_session and coalesce(a.term,'')=v_term
+    and a.attendance_date=any(v_late_dates);
 
-  select count(*) filter(where recent.status='absent'),
-         min(recent.attendance_date) filter(where recent.status='absent')
+  select count(*) filter(where a.status='absent'),
+         min(a.attendance_date) filter(where a.status='absent')
     into v_absence_count,v_absence_start
-  from (
-    select a.status,a.attendance_date
-      from public.schoolpro_attendance a
-     where a.school_id=v_school and a.student_id=v_student
-       and a.session=v_session and a.attendance_date<=v_window_end
-     order by a.attendance_date desc limit v_settings.absence_lookback_instructional_days
-  ) recent;
+  from public.schoolpro_attendance a
+  where a.school_id=v_school and a.student_id=v_student
+    and a.session=v_session and coalesce(a.term,'')=v_term
+    and a.attendance_date=any(v_absence_dates);
 
-  select count(*) filter(where recent.status='absent' and nullif(btrim(recent.notes),'') is null),
-         min(recent.attendance_date) filter(where recent.status='absent' and nullif(btrim(recent.notes),'') is null)
+  select count(*) filter(where a.status='absent' and nullif(btrim(a.notes),'') is null),
+         min(a.attendance_date) filter(where a.status='absent' and nullif(btrim(a.notes),'') is null)
     into v_absent_count,v_absent_start
-  from (
-    select a.status,a.notes,a.attendance_date
-      from public.schoolpro_attendance a
-     where a.school_id=v_school and a.student_id=v_student
-       and a.session=v_session and a.attendance_date<=v_window_end
-     order by a.attendance_date desc limit v_settings.unexplained_absence_lookback_instructional_days
-  ) recent;
+  from public.schoolpro_attendance a
+  where a.school_id=v_school and a.student_id=v_student
+    and a.session=v_session and coalesce(a.term,'')=v_term
+    and a.attendance_date=any(v_unexplained_dates);
 
   for v_type,v_threshold,v_lookback,v_count,v_start in
     select 'repeated_lateness',v_settings.late_threshold,v_settings.late_lookback_instructional_days,v_late_count,v_late_start
@@ -421,6 +464,66 @@ $attendance_impact_constraint$;
 create index if not exists schoolpro_calendar_events_attendance_impact_idx
   on public.schoolpro_calendar_events(school_id,session,event_date,end_date,class_id,attendance_impact);
 
+create or replace function private.schoolpro_is_instructional_day(
+  p_school uuid,p_session text,p_class uuid,p_day date
+)
+returns boolean
+language plpgsql
+stable
+security invoker
+set search_path=''
+as $function$
+declare
+  v_exception_type text;
+begin
+  if not exists(select 1 from public.schoolpro_instructional_calendar_settings s
+    where s.school_id=p_school and s.session=p_session and s.is_configured) then
+    return false;
+  end if;
+
+  select x.exception_type into v_exception_type
+  from public.schoolpro_instructional_calendar_exceptions x
+  where x.school_id=p_school and x.session=p_session and x.calendar_date=p_day;
+  if found then return v_exception_type='make_up_instructional'; end if;
+
+  if exists(select 1 from public.schoolpro_calendar_events e
+    where e.school_id=p_school and (e.session=p_session or e.session is null)
+      and (e.class_id=p_class or e.class_id is null)
+      and e.event_date<=p_day and coalesce(e.end_date,e.event_date)>=p_day
+      and e.attendance_impact='school_closure') then
+    return false;
+  end if;
+
+  if exists(select 1 from public.schoolpro_calendar_events e
+    where e.school_id=p_school and (e.session=p_session or e.session is null)
+      and (e.class_id=p_class or e.class_id is null)
+      and e.event_date<=p_day and coalesce(e.end_date,e.event_date)>=p_day
+      and e.attendance_impact in ('instructional_activity','make_up_instructional_day')) then
+    return true;
+  end if;
+
+  if exists(select 1 from public.schoolpro_timetable_entries t
+    where t.school_id=p_school and t.session=p_session and t.class_id=p_class) then
+    return exists(select 1 from public.schoolpro_timetable_entries t
+      where t.school_id=p_school and t.session=p_session and t.class_id=p_class
+        and t.weekday=extract(isodow from p_day)::smallint);
+  end if;
+
+  if exists(select 1 from public.schoolpro_timetable_entries t
+    where t.school_id=p_school and t.session=p_session and t.class_id is null) then
+    return exists(select 1 from public.schoolpro_timetable_entries t
+      where t.school_id=p_school and t.session=p_session and t.class_id is null
+        and t.weekday=extract(isodow from p_day)::smallint);
+  end if;
+
+  return exists(select 1 from public.schoolpro_instructional_weekdays w
+    where w.school_id=p_school and w.session=p_session
+      and w.iso_weekday=extract(isodow from p_day)::smallint and w.is_instructional);
+end;
+$function$;
+revoke all on function private.schoolpro_is_instructional_day(uuid,text,uuid,date) from public,anon;
+grant execute on function private.schoolpro_is_instructional_day(uuid,text,uuid,date) to authenticated;
+
 create or replace function public.schoolpro_attendance_calendar_summary(
   p_school uuid,
   p_session text,
@@ -521,49 +624,7 @@ begin
 
   select count(*)::integer into v_open_days
   from pg_catalog.generate_series(v_enrollment_start,v_enrollment_end,interval '1 day') as d(day)
-  where
-    case
-      when exists (
-        select 1 from public.schoolpro_instructional_calendar_exceptions x
-        where x.school_id=p_school and x.session=p_session and x.calendar_date=d.day::date
-      ) then (
-        select x.exception_type='make_up_instructional'
-        from public.schoolpro_instructional_calendar_exceptions x
-        where x.school_id=p_school and x.session=p_session and x.calendar_date=d.day::date
-      )
-      else
-        case
-          when exists (
-            select 1 from public.schoolpro_calendar_events e
-            where e.school_id=p_school and (e.session=p_session or e.session is null)
-              and (e.class_id=p_class or e.class_id is null)
-              and e.event_date<=d.day::date and coalesce(e.end_date,e.event_date)>=d.day::date
-              and e.attendance_impact='school_closure'
-          ) then false
-          when exists (
-            select 1 from public.schoolpro_calendar_events e
-            where e.school_id=p_school and (e.session=p_session or e.session is null)
-              and (e.class_id=p_class or e.class_id is null)
-              and e.event_date<=d.day::date and coalesce(e.end_date,e.event_date)>=d.day::date
-              and e.attendance_impact in ('instructional_activity','make_up_instructional_day')
-          ) then true
-          when v_source='class_timetable' then exists (
-            select 1 from public.schoolpro_timetable_entries t
-            where t.school_id=p_school and t.session=p_session and t.class_id=p_class
-              and t.weekday=extract(isodow from d.day)::smallint
-          )
-          when v_source='school_timetable' then exists (
-            select 1 from public.schoolpro_timetable_entries t
-            where t.school_id=p_school and t.session=p_session and t.class_id is null
-              and t.weekday=extract(isodow from d.day)::smallint
-          )
-          else exists (
-            select 1 from public.schoolpro_instructional_weekdays w
-            where w.school_id=p_school and w.session=p_session
-              and w.iso_weekday=extract(isodow from d.day)::smallint and w.is_instructional
-          )
-        end
-    end;
+  where private.schoolpro_is_instructional_day(p_school,p_session,p_class,d.day::date);
 
   open_days:=coalesce(v_open_days,0);
   calendar_source:=v_source;

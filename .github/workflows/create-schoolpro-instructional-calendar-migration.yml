@@ -1,4 +1,5 @@
 # Workflow bootstrap trigger: generate the migration on this branch only.
+# Triggered to obtain a fresh CLI-generated timestamp for the calendar extension.
 name: Create SchoolPro instructional calendar migration
 
 on:

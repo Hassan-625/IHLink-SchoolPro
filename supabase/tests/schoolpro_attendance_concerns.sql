@@ -51,6 +51,13 @@ begin
     raise exception 'Active Form Masters must be able to read schoolwide timetable rows';
   end if;
 
+  if not exists(select 1 from pg_policies where schemaname='public'
+    and tablename='schoolpro_calendar_events'
+    and policyname='C0 calendar events owner and platform admin read'
+    and qual like '%private.is_admin%') then
+    raise exception 'Platform Super Admins and school owners must be able to read dated calendar events';
+  end if;
+
   fn:=pg_get_functiondef('public.schoolpro_attendance_class_calendar_summary(uuid,text,uuid,uuid[],date,date)'::regprocedure);
   if position('v_calendar_cache' in fn)=0
      or position('v_term_open_dates' in fn)=0

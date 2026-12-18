@@ -30,7 +30,7 @@ jobs:
       - name: Install stable Supabase CLI
         uses: supabase/setup-cli@v3
         with:
-          version: latest
+          version: 3.7.0
 
       - name: Create timestamped migration with Supabase CLI
         shell: bash

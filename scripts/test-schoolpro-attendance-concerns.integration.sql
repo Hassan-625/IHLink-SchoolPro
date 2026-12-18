@@ -242,6 +242,30 @@ end
 $weekday_save_assert$;
 select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
 
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000004',false);
+do $guardian_audit_visibility$
+begin
+ if not private.schoolpro_can_read_attendance_concern(
+   '20000000-0000-0000-0000-000000000001',
+   '40000000-0000-0000-0000-000000000001',
+   '50000000-0000-0000-0000-000000000001'
+ ) then raise exception 'Linked guardian should see the concern summary'; end if;
+ if private.schoolpro_can_read_attendance_concern_events(
+   '20000000-0000-0000-0000-000000000001',
+   '40000000-0000-0000-0000-000000000001'
+ ) then raise exception 'Linked guardian must not see internal staff review/audit events'; end if;
+end
+$guardian_audit_visibility$;
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
+do $form_master_audit_visibility$
+begin
+ if not private.schoolpro_can_read_attendance_concern_events(
+   '20000000-0000-0000-0000-000000000001',
+   '40000000-0000-0000-0000-000000000001'
+ ) then raise exception 'Assigned Form Master should see internal concern audit events'; end if;
+end
+$form_master_audit_visibility$;
+
 insert into public.schoolpro_guardian_links(id,school_id,student_id,guardian_user_id,status) values
  ('60000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000004','active'),
  ('60000000-0000-0000-0000-000000000002','20000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000004','active');

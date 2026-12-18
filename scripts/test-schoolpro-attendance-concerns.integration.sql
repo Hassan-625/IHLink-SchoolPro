@@ -249,6 +249,14 @@ end
 $weekday_save_assert$;
 select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
 
+select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000002',false);
+do $form_master_settings_visibility$
+begin
+ if not private.schoolpro_can_read_attendance_concern_settings('20000000-0000-0000-0000-000000000001') then
+  raise exception 'Assigned Form Master must be able to read attendance concern thresholds';
+ end if;
+end
+$form_master_settings_visibility$;
 select set_config('request.jwt.claim.sub','10000000-0000-0000-0000-000000000004',false);
 do $guardian_audit_visibility$
 begin

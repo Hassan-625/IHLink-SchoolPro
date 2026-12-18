@@ -518,8 +518,8 @@ begin
  end;
  begin
   insert into public.schoolpro_attendance(school_id,student_id,class_id,attendance_date,status,session,term)
-  values('20000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001',
-   '40000000-0000-0000-0000-000000000001',date '2026-10-02','present','2026/2027','First Term');
+  values('20000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000003',
+   '40000000-0000-0000-0000-000000000002',date '2026-10-02','present','2026/2027','First Term');
   raise exception 'ASSERT: attendance was accepted on an emergency closure';
  exception when others then
   if sqlerrm like 'ASSERT:%' then raise; end if;

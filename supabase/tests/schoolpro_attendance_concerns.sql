@@ -44,6 +44,13 @@ begin
     raise exception 'Calendar summary must return the exact eligible instructional dates for reports';
   end if;
 
+  if not exists(select 1 from pg_policies where schemaname='public'
+    and tablename='schoolpro_timetable_entries'
+    and policyname='C0 schoolwide timetable read for active staff'
+    and qual like '%class_id IS NULL%') then
+    raise exception 'Active Form Masters must be able to read schoolwide timetable rows';
+  end if;
+
   fn:=pg_get_functiondef('public.schoolpro_attendance_class_calendar_summary(uuid,text,uuid,uuid[],date,date)'::regprocedure);
   if position('v_calendar_cache' in fn)=0
      or position('v_term_open_dates' in fn)=0

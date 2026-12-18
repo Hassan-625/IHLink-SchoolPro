@@ -612,6 +612,47 @@ $function$;
 revoke all on function private.schoolpro_can_manage_instructional_calendar(uuid) from public,anon;
 grant execute on function private.schoolpro_can_manage_instructional_calendar(uuid) to authenticated;
 
+create or replace function private.schoolpro_enforce_instructional_attendance_day()
+returns trigger
+language plpgsql
+security definer
+set search_path=''
+as $function$
+begin
+  if tg_op='UPDATE'
+     and new.attendance_date is not distinct from old.attendance_date
+     and new.school_id is not distinct from old.school_id
+     and new.session is not distinct from old.session
+     and new.class_id is not distinct from old.class_id
+     and new.student_id is not distinct from old.student_id then
+    return new;
+  end if;
+
+  if new.session is null or btrim(new.session)='' then
+    raise exception 'Choose an academic session before recording attendance';
+  end if;
+  if not exists(
+    select 1 from public.schoolpro_result_term_settings t
+    where t.school_id=new.school_id and t.session=new.session
+      and t.term_start_date is not null and t.term_end_date is not null
+      and new.attendance_date between t.term_start_date and t.term_end_date
+  ) then
+    raise exception 'Attendance date must fall within a configured term in the selected academic session';
+  end if;
+  if not private.schoolpro_is_instructional_day(
+    new.school_id,new.session,new.class_id,new.attendance_date
+  ) then
+    raise exception 'Attendance cannot be recorded on a non-instructional school day';
+  end if;
+  return new;
+end;
+$function$;
+revoke all on function private.schoolpro_enforce_instructional_attendance_day() from public,anon,authenticated;
+drop trigger if exists schoolpro_validate_instructional_day on public.schoolpro_attendance;
+create trigger schoolpro_validate_instructional_day
+before insert or update on public.schoolpro_attendance
+for each row execute function private.schoolpro_enforce_instructional_attendance_day();
+
 create or replace function public.schoolpro_save_instructional_weekdays(
   p_school uuid,p_session text,p_instructional_days smallint[]
 )

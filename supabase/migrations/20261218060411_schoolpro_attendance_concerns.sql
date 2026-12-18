@@ -1113,7 +1113,25 @@ begin
           and a.attendance_date between v_summary.period_start and v_summary.period_end) then
         return query select false,debt,'Your school is reconciling overlapping daily and cumulative attendance records. Please contact your school.'::text; return;
       end if;
-      expected_days:=v_summary.open_days;
+      begin
+        select * into v_calendar
+        from public.schoolpro_attendance_calendar_summary(
+          s.school_id,trim(p_session),trim(p_term),v_summary.class_id,s.id,
+          ts.term_start_date,ts.term_end_date
+        );
+      exception when others then
+        return query select false,debt,'Your school is reviewing the instructional calendar for this result. Please contact your school.'::text;
+        return;
+      end;
+      if v_calendar.open_days is distinct from v_summary.open_days
+         or v_calendar.enrollment_start is distinct from v_summary.period_start
+         or v_calendar.enrollment_end is distinct from v_summary.period_end
+         or v_summary.present_days+v_summary.late_days+v_summary.absent_days+v_summary.excused_days
+              is distinct from v_calendar.open_days then
+        return query select false,debt,'The instructional calendar changed after attendance totals were submitted. Your school must reconcile the final attendance summary before releasing this result.'::text;
+        return;
+      end if;
+      expected_days:=v_calendar.open_days;
       attended_days:=v_summary.present_days+v_summary.late_days;
     else
       select count(distinct a.class_id)::integer,(array_agg(distinct a.class_id))[1]

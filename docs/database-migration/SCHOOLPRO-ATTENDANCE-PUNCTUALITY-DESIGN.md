@@ -131,11 +131,12 @@ Report cards must not display a percentage without its denominator context. For 
 15. New grading bands cannot retroactively mutate published results.
 16. Role and RLS checks prevent cross-school or unauthorized writes.
 17. Corrections and recalculations preserve prior values and audit reasons.
-18. Repeated lateness triggers an auditable attendance concern using school-configured thresholds and an instructional-day lookback window.
-19. An absence without a recorded reason is flagged as unexplained; repeated unexplained absences trigger an escalated concern.
-20. Attendance concerns are routed to the Form Master and designated school authorities/administrators; parent/guardian notification follows the configured review/escalation workflow.
-21. Concern notifications are deduplicated, logged, and linked to the student's dated attendance records; corrections or approved reasons update the concern history without erasing the audit trail.
-22. Student/class/section/session reports show consistent raw counts, denominators, percentages and grade.
+18. Repeated lateness triggers an auditable attendance concern using school-configured thresholds and an instructional-day lookback window; Late remains attended for the attendance percentage.
+19. Frequent absences trigger a separate concern regardless of whether a reason was supplied; schools configure its threshold and instructional-day lookback window.
+20. An absence without a recorded reason is separately flagged as unexplained; repeated unexplained absences trigger their own escalated concern.
+21. Attendance concerns are routed to the Form Master and designated school authorities/administrators; parent/guardian notification follows the configured review/escalation workflow.
+22. Concern notifications are deduplicated, logged, and linked to the student's dated attendance records; corrections or approved reasons update the concern history without erasing the audit trail.
+23. Student/class/section/session reports show consistent raw counts, denominators, percentages and grade.
 
 ## Implementation dependency
 

@@ -37,6 +37,12 @@ begin
     raise exception 'Attendance concern evaluator trigger is missing';
   end if;
 
+  fn:=pg_get_functiondef('public.schoolpro_attendance_calendar_summary(uuid,text,text,uuid,uuid,date,date)'::regprocedure);
+  if position('eligible_dates date[]' in fn)=0
+     or position('array_append(v_open_dates,v_day)' in fn)=0 then
+    raise exception 'Calendar summary must return the exact eligible instructional dates for reports';
+  end if;
+
   fn:=pg_get_functiondef('private.schoolpro_enforce_instructional_attendance_day()'::regprocedure);
   if position('schoolpro_is_instructional_day' in fn)=0
      or position('term_start_date' in fn)=0

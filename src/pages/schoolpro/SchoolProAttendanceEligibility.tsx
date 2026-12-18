@@ -23,7 +23,7 @@ export function SchoolProAttendanceEligibility(){
  const admin=profile?.role==='super_admin'||['proprietor','administrator','super_administrator','super_admin'].includes(role);
  const [classes,setClasses]=useState<ClassRow[]>([]),[classId,setClassId]=useState(''),[students,setStudents]=useState<Student[]>([]),[records,setRecords]=useState<Attendance[]>([]);
  const [start,setStart]=useState(today.slice(0,4)+'-01-01'),[end,setEnd]=useState(today),[loading,setLoading]=useState(false),[error,setError]=useState('');
- const [threshold,setThreshold]=useState(75),[enforcementEnabled,setEnforcementEnabled]=useState(false),[classDays,setClassDays]=useState<number|null>(null);
+ const [threshold,setThreshold]=useState(75),[enforcementEnabled,setEnforcementEnabled]=useState(false),[classDays,setClassDays]=useState<number|null>(null),[fullTermRange,setFullTermRange]=useState(false);
  const load=useCallback(async()=>{
   if(!supabase||!ctx.schoolId||!session||!user)return;
   setLoading(true);setError('');
@@ -39,6 +39,7 @@ export function SchoolProAttendanceEligibility(){
   setThreshold(Number(fr.data?.minimum_attendance_percent??75));
   setEnforcementEnabled(!!fr.data?.block_results_for_attendance);
   setClassDays(tr.data?.class_days?Number(tr.data.class_days):null);
+  setFullTermRange(!!tr.data);
   const member=mr.data as {id:string;role:string}|null;
   const assigned=member&&['teacher','class_teacher'].includes(member.role)?(cr.data||[]).filter((x:ClassRow)=>x.form_teacher_id===member.id):[];
   const allowed=admin?(cr.data||[]):assigned;
@@ -59,9 +60,9 @@ export function SchoolProAttendanceEligibility(){
   const present=own.filter(r=>r.status==='present').length,late=own.filter(r=>r.status==='late').length,absent=own.filter(r=>r.status==='absent').length,excused=own.filter(r=>r.status==='excused').length;
   const counted=present+late+absent,excusedDays=new Set(own.filter(r=>r.status==='excused').map(r=>r.attendance_date)).size;
   const expectedDays=classDays!==null?Math.max(classDays,new Set(own.map(r=>r.attendance_date)).size)-excusedDays:counted;
-  const rate=expectedDays>0?((present+late)/expectedDays)*100:null;
+  const rate=expectedDays>0?((present+late)/expectedDays)*100:fullTermRange?0:null;
   return {student:s,present,late,absent,excused,counted,rate,below:rate!==null&&rate<threshold};
- }),[students,classId,records,classDays,threshold]);
+ }),[students,classId,records,classDays,threshold,fullTermRange]);
  const below=report.filter(x=>x.below).length,eligible=report.filter(x=>x.rate!==null&&!x.below).length,unrecorded=report.filter(x=>x.rate===null).length;
  const userName=profile?[profile.first_name,profile.last_name].filter(Boolean).join(' ')||profile.email:'School User';
  return <ModulePage product="schoolpro" sections={schoolSections} title={`Attendance Eligibility (${threshold}%)`} description={`Monitor attendance against the school's configured ${threshold}% threshold. Result-release enforcement is ${enforcementEnabled?'enabled':'disabled'} in Fees & Finance; this report does not block examinations or promotion.`} userName={userName} userRole="School Educator" metrics={[{label:'Class size',value:String(report.length)},{label:`At / above ${threshold}%`,value:String(eligible)},{label:`Below ${threshold}%`,value:String(below),tone:below?'text-rose-600':undefined},{label:'No records',value:String(unrecorded)}]}>

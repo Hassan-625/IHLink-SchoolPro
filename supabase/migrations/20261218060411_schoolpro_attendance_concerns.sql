@@ -618,6 +618,18 @@ $attendance_impact_constraint$;
 create index if not exists schoolpro_calendar_events_attendance_impact_idx
   on public.schoolpro_calendar_events(school_id,session,event_date,end_date,class_id,attendance_impact);
 
+drop policy if exists "C0 calendar events owner and platform admin read" on public.schoolpro_calendar_events;
+create policy "C0 calendar events owner and platform admin read"
+on public.schoolpro_calendar_events
+for select to authenticated
+using (
+  private.is_admin(array['super_admin']::public.user_role[])
+  or exists(
+    select 1 from public.schoolpro_schools s
+    where s.id=schoolpro_calendar_events.school_id and s.owner_id=auth.uid()
+  )
+);
+
 drop policy if exists "C0 schoolwide timetable read for active staff" on public.schoolpro_timetable_entries;
 create policy "C0 schoolwide timetable read for active staff"
 on public.schoolpro_timetable_entries

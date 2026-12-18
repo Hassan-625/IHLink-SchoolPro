@@ -74,6 +74,7 @@ begin
   end if;
 
   guard := pg_get_functiondef('private.schoolpro_enforce_instructional_attendance_day()'::regprocedure);
+  helper := pg_get_functiondef('private.schoolpro_is_instructional_day(uuid,text,uuid,date)'::regprocedure);
   if not exists(
     select 1 from pg_constraint
     where conrelid='public.schoolpro_instructional_calendar_exceptions'::regclass
@@ -84,16 +85,20 @@ begin
       and pg_get_constraintdef(oid) like '%make_up_instructional%'
   ) then raise exception 'Instructional exception types are incomplete'; end if;
 
-  if position('schoolpro_instructional_calendar_exceptions' in guard)=0
-     or position('schoolpro_instructional_weekdays' in guard)=0
-     or position('is_configured' in guard)=0
-     or position('extract(isodow' in guard)=0
+  -- The attendance trigger delegates calendar precedence to the shared helper.
+  -- Keep term/enrollment/correction guards here and verify timetable, weekday,
+  -- exception and dated-event rules in the shared helper itself.
+  if position('private.schoolpro_is_instructional_day(' in guard)=0
      or position('term_start_date' in guard)=0
      or position('new.attendance_date is not distinct from old.attendance_date' in guard)=0
      or position('new.class_id is not distinct from old.class_id' in guard)=0
      or position('new.student_id is not distinct from old.student_id' in guard)=0
-     or position('schoolpro_calendar_events' in guard)>0 then
-    raise exception 'Attendance guard does not enforce the authoritative calendar and correction exception';
+     or position('schoolpro_instructional_calendar_exceptions' in helper)=0
+     or position('schoolpro_instructional_weekdays' in helper)=0
+     or position('is_configured' in helper)=0
+     or position('extract(isodow' in helper)=0
+     or position('schoolpro_calendar_events' in helper)=0 then
+    raise exception 'Attendance guard/shared calendar helper do not enforce the authoritative calendar and correction exception';
   end if;
 
   select tgname into stamp_name from pg_trigger

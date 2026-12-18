@@ -42,6 +42,7 @@ begin
      or position('unexplained_absence_lookback_instructional_days' in fn)=0
      or position('status=''late''' in fn)=0
      or position('status=''absent''' in fn)=0
+     or position('frequent_absence' in fn)=0
      or position('nullif(btrim(recent.notes)' in fn)=0
      or position('schoolpro_guardian_links' in fn)=0
      or position('schoolpro_notifications' in fn)=0 then

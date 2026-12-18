@@ -21,7 +21,7 @@ import { useSchoolProContext } from "@/hooks/useSchoolProContext";
 import { useSchoolProPermissions } from "@/hooks/useSchoolProPermissions";
 import { schoolSections } from './schoolShared';
 
-type School={id:string;name:string;code:string;plan:string;status:"trial"|"active"|"suspended"};
+type School={id:string;name:string;code:string;plan:string;status:"trial"|"active"|"suspended";owner_id?:string|null};
 type Student={id:string;admission_number:string;first_name:string;last_name:string;class_name:string;class_id?:string|null;status:string};
 type Fee={id:string;student_id:string;amount_due:number;amount_paid:number;term:string;session:string;created_at:string};
 

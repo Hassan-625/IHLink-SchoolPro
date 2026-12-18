@@ -362,7 +362,38 @@ begin
     union all
     select 'unexplained_absence',v_settings.unexplained_absence_threshold,v_settings.unexplained_absence_lookback_instructional_days,v_absent_count,v_absent_start
   loop
-    if coalesce(v_count,0)<v_threshold or v_start is null then continue; end if;
+    if coalesce(v_count,0)<v_threshold or v_start is null then
+      v_concern:=null;
+      update public.schoolpro_attendance_concerns
+         set observed_count=coalesce(v_count,0),
+             threshold=v_threshold,
+             lookback_instructional_days=v_lookback,
+             window_start=coalesce(v_start,window_start),
+             window_end=v_window_end,
+             status=case when status='open' then 'resolved' else status end,
+             resolution_note=case when status='open'
+               then coalesce(resolution_note,'Automatically closed after an attendance correction; the configured concern threshold is no longer met.')
+               else resolution_note end,
+             resolved_at=case when status='open' then coalesce(resolved_at,now()) else resolved_at end,
+             resolved_by=case when status='open' then coalesce(resolved_by,auth.uid()) else resolved_by end,
+             updated_at=now()
+       where school_id=v_school and student_id=v_student and session=v_session
+         and term=v_term and concern_type=v_type and status<>'resolved'
+         and (observed_count is distinct from coalesce(v_count,0)
+           or window_end is distinct from v_window_end
+           or window_start is distinct from coalesce(v_start,window_start));
+      returning id into v_concern;
+
+      if v_concern is not null then
+        perform private.schoolpro_record_attendance_concern_event(
+          v_school,v_concern,'attendance_reconciled',
+          jsonb_build_object('concern_type',v_type,'observed_count',coalesce(v_count,0),
+            'threshold',v_threshold,'status_after_correction',
+            (select status from public.schoolpro_attendance_concerns where id=v_concern))
+        );
+      end if;
+      continue;
+    end if;
 
     insert into public.schoolpro_attendance_concerns(
       school_id,student_id,class_id,session,term,concern_type,threshold,observed_count,

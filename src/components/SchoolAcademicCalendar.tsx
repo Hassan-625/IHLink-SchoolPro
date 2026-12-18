@@ -26,7 +26,7 @@ export function SchoolAcademicCalendar({schoolId,canEdit=true,selectedSession}:{
  const [exceptionForm,setExceptionForm]=useState<{type:ExceptionType;title:string;notes:string;start:string;end:string}>({type:'school_holiday',title:'',notes:'',start:'',end:''});
  const load=useCallback(async()=>{
   if(!supabase||!schoolId)return;
-  const activeSession=selectedSession||form.session;
+  const activeSession=form.session||selectedSession;
   if(!activeSession){setRows([]);setExceptions([]);return;}
   const [a,b,c]=await Promise.all([
    supabase.from('schoolpro_result_term_settings').select('id,session,term,term_start_date,term_end_date').eq('school_id',schoolId).eq('session',activeSession).order('term_start_date'),
@@ -52,7 +52,7 @@ export function SchoolAcademicCalendar({schoolId,canEdit=true,selectedSession}:{
   if(exceptionForm.end<exceptionForm.start||dates.length>366){setMessage('Enter a valid date range of no more than 366 days.');return;}
   setBusy(true);setMessage('');
   try{
-   const payload=dates.map(calendar_date=>({school_id:schoolId,session:selectedSession||form.session,calendar_date,exception_type:exceptionForm.type,title:exceptionForm.title.trim(),notes:exceptionForm.notes.trim()||null}));
+   const payload=dates.map(calendar_date=>({school_id:schoolId,session:form.session||selectedSession!,calendar_date,exception_type:exceptionForm.type,title:exceptionForm.title.trim(),notes:exceptionForm.notes.trim()||null}));
    const result=await supabase.from('schoolpro_instructional_calendar_exceptions').upsert(payload,{onConflict:'school_id,session,calendar_date'});
    if(result.error){setMessage(result.error.message||'Calendar exception could not be saved.');return;}
    setMessage(`${exceptionLabels[exceptionForm.type]} saved for ${dates.length} date${dates.length===1?'':'s'}.`);
@@ -67,7 +67,7 @@ export function SchoolAcademicCalendar({schoolId,canEdit=true,selectedSession}:{
    setMessage('Calendar exception removed.');await load();
   }catch{setMessage('Calendar exception could not be removed.');}finally{setBusy(false);}
  }
- const activeSession=selectedSession||form.session;
+ const activeSession=form.session||selectedSession;
  return <><SchoolAcademicSessionManager schoolId={schoolId} canEdit={canEdit} selectedSession={selectedSession}/>
  <section className="mb-5 min-w-0 rounded-xl border p-4">
   <h2 className="text-lg font-bold">Academic session calendar</h2>

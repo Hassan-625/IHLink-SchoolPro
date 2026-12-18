@@ -396,3 +396,182 @@ end;
 $function$;
 revoke all on function public.schoolpro_resolve_attendance_concern(uuid,text) from public,anon;
 grant execute on function public.schoolpro_resolve_attendance_concern(uuid,text) to authenticated;
+
+
+-- Canonical instructional-day denominator shared by attendance reports and term summaries.
+-- Timetable precedence: class timetable, school-wide timetable, then configured weekdays.
+-- Explicit calendar exceptions override events; ordinary events do not change attendance days.
+alter table public.schoolpro_calendar_events
+  add column if not exists attendance_impact text not null default 'ordinary';
+
+do $attendance_impact_constraint$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid='public.schoolpro_calendar_events'::regclass
+      and conname='schoolpro_calendar_events_attendance_impact_check'
+  ) then
+    alter table public.schoolpro_calendar_events
+      add constraint schoolpro_calendar_events_attendance_impact_check
+      check (attendance_impact in ('ordinary','instructional_activity','school_closure','make_up_instructional_day'));
+  end if;
+end;
+$attendance_impact_constraint$;
+
+create index if not exists schoolpro_calendar_events_attendance_impact_idx
+  on public.schoolpro_calendar_events(school_id,session,event_date,end_date,class_id,attendance_impact);
+
+create or replace function public.schoolpro_attendance_calendar_summary(
+  p_school uuid,
+  p_session text,
+  p_term text,
+  p_class uuid,
+  p_student uuid,
+  p_from date default null,
+  p_to date default null
+)
+returns table(
+  open_days integer,
+  calendar_source text,
+  period_start date,
+  period_end date,
+  enrollment_start date,
+  enrollment_end date
+)
+language plpgsql
+stable
+security invoker
+set search_path=''
+as $function$
+declare
+  v_term_start date;
+  v_term_end date;
+  v_admission_date date;
+  v_transfer_date date;
+  v_range_start date;
+  v_range_end date;
+  v_class_timetable_count integer;
+  v_school_timetable_count integer;
+  v_source text;
+  v_open_days integer;
+begin
+  select t.term_start_date,t.term_end_date
+    into v_term_start,v_term_end
+  from public.schoolpro_result_term_settings t
+  where t.school_id=p_school and t.session=p_session and t.term=p_term
+  limit 1;
+
+  if not found or v_term_start is null or v_term_end is null or v_term_end<v_term_start then
+    raise exception 'The selected academic term does not have a valid configured date range';
+  end if;
+
+  if not exists(select 1 from public.schoolpro_instructional_calendar_settings s
+    where s.school_id=p_school and s.session=p_session and s.is_configured) then
+    raise exception 'Configure the instructional calendar before calculating attendance';
+  end if;
+
+  if not exists(select 1 from public.schoolpro_classes c
+    where c.id=p_class and c.school_id=p_school and c.archived_at is null) then
+    raise exception 'The selected class was not found or is not accessible';
+  end if;
+
+  select s.admission_date,s.transferred_out_at::date
+    into v_admission_date,v_transfer_date
+  from public.schoolpro_students s
+  where s.id=p_student and s.school_id=p_school;
+
+  if not found then
+    raise exception 'The selected student was not found or is not accessible';
+  end if;
+
+  v_range_start:=greatest(coalesce(p_from,v_term_start),v_term_start);
+  v_range_end:=least(coalesce(p_to,v_term_end),v_term_end);
+  v_range_start:=greatest(v_range_start,coalesce(v_admission_date,v_term_start));
+  v_range_end:=least(v_range_end,coalesce(v_transfer_date,v_term_end));
+
+  select count(*)::integer into v_class_timetable_count
+  from public.schoolpro_timetable_entries t
+  where t.school_id=p_school and t.session=p_session and t.class_id=p_class;
+
+  if v_class_timetable_count>0 then
+    v_source:='class_timetable';
+  else
+    select count(*)::integer into v_school_timetable_count
+    from public.schoolpro_timetable_entries t
+    where t.school_id=p_school and t.session=p_session and t.class_id is null;
+    if v_school_timetable_count>0 then
+      v_source:='school_timetable';
+    else
+      v_source:='configured_weekdays';
+    end if;
+  end if;
+
+  if v_range_end<v_range_start then
+    open_days:=0;
+    calendar_source:=v_source;
+    period_start:=v_range_start;
+    period_end:=v_range_end;
+    enrollment_start:=v_range_start;
+    enrollment_end:=v_range_end;
+    return next;
+    return;
+  end if;
+
+  select count(*)::integer into v_open_days
+  from pg_catalog.generate_series(v_range_start,v_range_end,interval '1 day') as d(day)
+  where
+    case
+      when exists (
+        select 1 from public.schoolpro_instructional_calendar_exceptions x
+        where x.school_id=p_school and x.session=p_session and x.calendar_date=d.day::date
+      ) then (
+        select x.exception_type='make_up_instructional'
+        from public.schoolpro_instructional_calendar_exceptions x
+        where x.school_id=p_school and x.session=p_session and x.calendar_date=d.day::date
+      )
+      else
+        case
+          when exists (
+            select 1 from public.schoolpro_calendar_events e
+            where e.school_id=p_school and (e.session=p_session or e.session is null)
+              and (e.class_id=p_class or e.class_id is null)
+              and e.event_date<=d.day::date and coalesce(e.end_date,e.event_date)>=d.day::date
+              and e.attendance_impact='school_closure'
+          ) then false
+          when exists (
+            select 1 from public.schoolpro_calendar_events e
+            where e.school_id=p_school and (e.session=p_session or e.session is null)
+              and (e.class_id=p_class or e.class_id is null)
+              and e.event_date<=d.day::date and coalesce(e.end_date,e.event_date)>=d.day::date
+              and e.attendance_impact in ('instructional_activity','make_up_instructional_day')
+          ) then true
+          when v_source='class_timetable' then exists (
+            select 1 from public.schoolpro_timetable_entries t
+            where t.school_id=p_school and t.session=p_session and t.class_id=p_class
+              and t.weekday=extract(isodow from d.day)::smallint
+          )
+          when v_source='school_timetable' then exists (
+            select 1 from public.schoolpro_timetable_entries t
+            where t.school_id=p_school and t.session=p_session and t.class_id is null
+              and t.weekday=extract(isodow from d.day)::smallint
+          )
+          else exists (
+            select 1 from public.schoolpro_instructional_weekdays w
+            where w.school_id=p_school and w.session=p_session
+              and w.iso_weekday=extract(isodow from d.day)::smallint and w.is_instructional
+          )
+        end
+    end;
+
+  open_days:=coalesce(v_open_days,0);
+  calendar_source:=v_source;
+  period_start:=v_range_start;
+  period_end:=v_range_end;
+  enrollment_start:=v_range_start;
+  enrollment_end:=v_range_end;
+  return next;
+end;
+$function$;
+
+revoke all on function public.schoolpro_attendance_calendar_summary(uuid,text,text,uuid,uuid,date,date) from public,anon;
+grant execute on function public.schoolpro_attendance_calendar_summary(uuid,text,text,uuid,uuid,date,date) to authenticated;

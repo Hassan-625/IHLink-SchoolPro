@@ -264,7 +264,42 @@ begin
 end
 $unexplained_assert$;
 
--- The assigned Form Master reviews and sends the linked guardian notification.
+-- Parent notification is blocked until the Form Master records the school review.
+do $review_gate_assert$
+begin
+ begin
+  perform public.schoolpro_notify_attendance_concern_guardians(id)
+  from public.schoolpro_attendance_concerns
+  where student_id='50000000-0000-0000-0000-000000000001' and concern_type='repeated_lateness';
+  raise exception 'ASSERT: guardian notification bypassed the school review step';
+ exception when others then
+  if sqlerrm like 'ASSERT:%' then raise; end if;
+  if position('Complete and record the school review' in sqlerrm)=0 then raise; end if;
+ end;
+end
+$review_gate_assert$;
+
+select public.schoolpro_review_attendance_concern(id,'Form Master checked the dated register and contacted the class teacher.')
+from public.schoolpro_attendance_concerns
+where student_id='50000000-0000-0000-0000-000000000001' and concern_type='repeated_lateness';
+
+do $review_audit_assert$
+begin
+ if not exists(select 1 from public.schoolpro_attendance_concerns
+  where student_id='50000000-0000-0000-0000-000000000001'
+    and concern_type='repeated_lateness' and status='under_review'
+    and reviewed_at is not null and reviewed_by='10000000-0000-0000-0000-000000000002'
+    and review_note is not null) then
+  raise exception 'School review was not recorded before parent escalation';
+ end if;
+ if not exists(select 1 from public.schoolpro_attendance_concern_events
+  where event_type='school_review_completed') then
+  raise exception 'School review audit event is missing';
+ end if;
+end
+$review_audit_assert$;
+
+-- The reviewed concern may now notify the linked guardian.
 select public.schoolpro_notify_attendance_concern_guardians(id)
 from public.schoolpro_attendance_concerns
 where student_id='50000000-0000-0000-0000-000000000001' and concern_type='repeated_lateness';
@@ -300,4 +335,4 @@ begin
 end
 $resolution_assert$;
 
-\echo 'PASS: calendar-based concern lookbacks, class timetable, weekday fallback, exceptions/events, enrollment boundaries, multi-term summaries, role-scoped RPC, guardian escalation and audit.'
+\echo 'PASS: calendar-based concern lookbacks, class timetable, weekday fallback, exceptions/events, enrollment boundaries, multi-term summaries, school-review gate, guardian escalation and audit.'

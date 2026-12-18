@@ -773,6 +773,15 @@ begin
   if not found then
     raise exception 'The selected student was not found or is not accessible';
   end if;
+  if exists(select 1 from public.schoolpro_enrollment_history h where h.school_id=p_school) then
+    if not exists(select 1 from public.schoolpro_enrollment_history h
+      where h.school_id=p_school and h.session=p_session and h.student_id=p_student and h.class_id=p_class) then
+      raise exception 'Student is not enrolled in this class for the selected academic session';
+    end if;
+  elsif not exists(select 1 from public.schoolpro_students s
+      where s.id=p_student and s.school_id=p_school and s.class_id=p_class) then
+    raise exception 'Student is not assigned to this class';
+  end if;
 
   v_period_start:=greatest(coalesce(p_from,v_term_start),v_term_start);
   v_period_end:=least(coalesce(p_to,v_term_end),v_term_end);
@@ -886,7 +895,7 @@ begin
     from pg_catalog.unnest(coalesce(p_student_ids,array[]::uuid[])) as x(student_id)
   loop
     if not exists(select 1 from public.schoolpro_students s
-      where s.id=v_student and s.school_id=p_school and s.class_id=p_class) then
+      where s.id=v_student and s.school_id=p_school) then
       continue;
     end if;
 

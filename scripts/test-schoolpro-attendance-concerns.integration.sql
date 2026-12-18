@@ -565,7 +565,7 @@ begin
  end if;
  if (select count(*) from public.schoolpro_notifications
      where user_id in ('10000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000003')
-       and kind='attendance_concern')<3 then
+       and kind='attendance_concern')<>3 then
   raise exception 'Form Master and school authorities were not notified';
  end if;
  if exists(select 1 from public.schoolpro_notifications where user_id='10000000-0000-0000-0000-000000000004' and kind='attendance_concern') then

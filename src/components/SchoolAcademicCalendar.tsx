@@ -100,7 +100,6 @@ export function SchoolAcademicCalendar({schoolId,canEdit=true,selectedSession}:{
    setMessage('Calendar exception removed.');await load();
   }catch{setMessage('Calendar exception could not be removed.');}finally{setBusy(false);}
  }
- const activeSession=form.session||selectedSession;
  return <><SchoolAcademicSessionManager schoolId={schoolId} canEdit={canEdit} selectedSession={selectedSession}/>
  <section className="mb-5 min-w-0 rounded-xl border p-4">
   <h2 className="text-lg font-bold">Academic session calendar</h2>

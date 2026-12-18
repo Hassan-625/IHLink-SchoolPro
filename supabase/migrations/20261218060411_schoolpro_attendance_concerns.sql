@@ -577,3 +577,106 @@ $function$;
 
 revoke all on function public.schoolpro_attendance_calendar_summary(uuid,text,text,uuid,uuid,date,date) from public,anon;
 grant execute on function public.schoolpro_attendance_calendar_summary(uuid,text,text,uuid,uuid,date,date) to authenticated;
+
+
+-- Batch the authoritative calculation for an entire class and a date range that may
+-- span more than one configured term. Each term is resolved independently, then summed.
+create or replace function public.schoolpro_attendance_class_calendar_summary(
+  p_school uuid,
+  p_session text,
+  p_class uuid,
+  p_student_ids uuid[],
+  p_from date,
+  p_to date
+)
+returns table(
+  student_id uuid,
+  open_days integer,
+  calendar_source text,
+  period_start date,
+  period_end date,
+  enrollment_start date,
+  enrollment_end date
+)
+language plpgsql
+stable
+security invoker
+set search_path=''
+as $function$
+declare
+  v_student uuid;
+  v_term record;
+  v_part record;
+  v_total integer;
+  v_sources text[];
+  v_period_start date;
+  v_period_end date;
+  v_enrollment_start date;
+  v_enrollment_end date;
+begin
+  if p_from is null or p_to is null or p_to<p_from then
+    raise exception 'Choose a valid attendance reporting date range';
+  end if;
+
+  if not exists(select 1 from public.schoolpro_classes c
+    where c.id=p_class and c.school_id=p_school and c.archived_at is null) then
+    raise exception 'The selected class was not found or is not accessible';
+  end if;
+
+  for v_student in
+    select distinct x.student_id
+    from pg_catalog.unnest(coalesce(p_student_ids,array[]::uuid[])) as x(student_id)
+  loop
+    if not exists(select 1 from public.schoolpro_students s
+      where s.id=v_student and s.school_id=p_school) then
+      continue;
+    end if;
+
+    v_total:=0;
+    v_sources:=array[]::text[];
+    v_period_start:=null;
+    v_period_end:=null;
+    v_enrollment_start:=null;
+    v_enrollment_end:=null;
+
+    for v_term in
+      select t.term,t.term_start_date,t.term_end_date
+      from public.schoolpro_result_term_settings t
+      where t.school_id=p_school and t.session=p_session
+        and t.term_start_date is not null and t.term_end_date is not null
+        and t.term_end_date>=p_from and t.term_start_date<=p_to
+      order by t.term_start_date
+    loop
+      select * into v_part
+      from public.schoolpro_attendance_calendar_summary(
+        p_school,p_session,v_term.term,p_class,v_student,
+        greatest(p_from,v_term.term_start_date),
+        least(p_to,v_term.term_end_date)
+      );
+
+      v_total:=v_total+coalesce(v_part.open_days,0);
+      if not (v_part.calendar_source=any(v_sources)) then
+        v_sources:=array_append(v_sources,v_part.calendar_source);
+      end if;
+      v_period_start:=case when v_period_start is null then v_part.period_start else least(v_period_start,v_part.period_start) end;
+      v_period_end:=case when v_period_end is null then v_part.period_end else greatest(v_period_end,v_part.period_end) end;
+      v_enrollment_start:=case when v_enrollment_start is null then v_part.enrollment_start else least(v_enrollment_start,v_part.enrollment_start) end;
+      v_enrollment_end:=case when v_enrollment_end is null then v_part.enrollment_end else greatest(v_enrollment_end,v_part.enrollment_end) end;
+    end loop;
+
+    if v_period_start is not null then
+      student_id:=v_student;
+      open_days:=v_total;
+      calendar_source:=array_to_string(v_sources,', ');
+      period_start:=v_period_start;
+      period_end:=v_period_end;
+      enrollment_start:=v_enrollment_start;
+      enrollment_end:=v_enrollment_end;
+      return next;
+    end if;
+  end loop;
+end;
+$function$;
+
+revoke all on function public.schoolpro_attendance_class_calendar_summary(uuid,text,uuid,uuid[],date,date) from public,anon;
+grant execute on function public.schoolpro_attendance_class_calendar_summary(uuid,text,uuid,uuid[],date,date) to authenticated;

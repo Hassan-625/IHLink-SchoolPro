@@ -22,5 +22,5 @@ assert.match(migration,/schoolpro_z_attendance_period_summary_no_overlap/);
 assert.match(migration,/A correction note is required/);
 assert.match(migration,/schoolpro_attendance_calendar_summary/);
 assert.match(migration,/eligible_dates date\[\]/);
-assert.match(migration,/array_append\(v_open_dates,v_day\)/);
+assert.match(migration,/array_agg\(d\.day::date order by d\.day\)/);
 console.log('PASS: eligibility reports use server-derived open days and never estimate from recorded attendance.');

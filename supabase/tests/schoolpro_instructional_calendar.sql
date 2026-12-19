@@ -318,7 +318,7 @@ begin
   -- A different school's calendar must not inherit this school's readiness.
   perform pg_temp.assert_schoolpro_attendance_insert_rejected(
     v_school_two,v_class_three,v_student_three,v_owner,date '2026-11-16','2026/2027',
-    'Configure all seven instructional weekdays');
+    'Configure the weekly instructional pattern before calculating attendance');
 
   -- Add a closure after an attendance row already exists. Ordinary corrections
   -- remain possible, but changing its date, student or class must revalidate.

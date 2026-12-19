@@ -238,7 +238,7 @@ begin
     (school_id,session,term,term_start_date,term_end_date)
   values
     (v_school,'2026/2027','First Term',date '2026-11-16',date '2026-11-22'),
-    (v_school,'2027/2028','First Term',date '2027-09-06',date '2027-09-10'),
+    (v_school,'2027/2028','First Term',date '2027-09-06',date '2027-09-12'),
     (v_school_two,'2026/2027','First Term',date '2026-11-16',date '2026-11-22');
 
   -- Seed all seven weekdays before marking the session configured.

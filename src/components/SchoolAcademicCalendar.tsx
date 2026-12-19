@@ -26,12 +26,12 @@ export function SchoolAcademicCalendar({schoolId,canEdit=true,selectedSession}:{
  const [form,setForm]=useState({session:'',term:'First Term',start:'',end:''});
  const [busy,setBusy]=useState(false),[message,setMessage]=useState('');
  const [exceptions,setExceptions]=useState<CalendarException[]>([]),[events,setEvents]=useState<CalendarEvent[]>([]),[eventImpacts,setEventImpacts]=useState<Record<string,AttendanceImpact>>({});
- const [instructionalWeekdays,setInstructionalWeekdays]=useState<boolean[]>([true,true,true,true,true,false,false]),[weekdaysConfigured,setWeekdaysConfigured]=useState(false);
+ const [instructionalWeekdays,setInstructionalWeekdays]=useState<boolean[]>([true,true,true,true,true,false,false]),[weekdaysConfigured,setWeekdaysConfigured]=useState(false),[weekdaysPatternExists,setWeekdaysPatternExists]=useState(false);
  const [exceptionForm,setExceptionForm]=useState<{type:ExceptionType;title:string;notes:string;start:string;end:string}>({type:'school_holiday',title:'',notes:'',start:'',end:''});
  const activeSession=form.session||selectedSession;
  const load=useCallback(async()=>{
   if(!supabase||!schoolId)return;
-  if(!activeSession){setRows([]);setExceptions([]);setEvents([]);setWeekdaysConfigured(false);return;}
+  if(!activeSession){setRows([]);setExceptions([]);setEvents([]);setWeekdaysConfigured(false);setWeekdaysPatternExists(false);return;}
   const [a,b,c,d,e,f]=await Promise.all([
    supabase.from('schoolpro_result_term_settings').select('id,session,term,term_start_date,term_end_date').eq('school_id',schoolId).eq('session',activeSession).order('term_start_date'),
    supabase.rpc('schoolpro_current_academic_period',{p_school:schoolId}),
@@ -43,7 +43,7 @@ export function SchoolAcademicCalendar({schoolId,canEdit=true,selectedSession}:{
   if(a.error||b.error||c.error||d.error||e.error||f.error){setMessage('The academic calendar could not be loaded. Check calendar access and migration status.');return;}
   setRows(a.data||[]);setPeriod(b.data);setExceptions((c.data||[]) as CalendarException[]);setEvents((d.data||[]) as CalendarEvent[]);setEventImpacts({});
   const weekdayRows=(f.data||[]) as Array<{iso_weekday:number;is_instructional:boolean}>;
-  setWeekdaysConfigured(!!e.data?.is_configured&&weekdayRows.length===7);
+  setWeekdaysPatternExists(weekdayRows.length>0);setWeekdaysConfigured(!!e.data?.is_configured&&weekdayRows.length===7);
   setInstructionalWeekdays(weekdayRows.length===7?Array.from({length:7},(_,i)=>!!weekdayRows.find(w=>w.iso_weekday===i+1)?.is_instructional):[true,true,true,true,true,false,false]);
  },[schoolId,selectedSession,form.session]);
  useEffect(()=>{if(selectedSession)setForm({session:selectedSession,term:'First Term',start:'',end:''});},[selectedSession]);
@@ -115,12 +115,12 @@ export function SchoolAcademicCalendar({schoolId,canEdit=true,selectedSession}:{
   <div className="mt-4 overflow-x-auto"><table className="w-full whitespace-nowrap text-left text-sm"><thead><tr>{['Session','Term','Beginning','Ending',''].map(x=><th key={x} className="p-2">{x}</th>)}</tr></thead><tbody>{rows.map(r=><tr key={r.id} className="border-t"><td className="p-2">{r.session}</td><td className="p-2">{r.term}</td><td className="p-2">{r.term_start_date||'Not set'}</td><td className="p-2">{r.term_end_date||'Not set'}</td><td className="p-2">{canEdit&&<Button size="sm" variant="secondary" onClick={()=>setForm({session:r.session,term:r.term,start:r.term_start_date||'',end:r.term_end_date||''})}>Edit dates</Button>}</td></tr>)}</tbody></table></div>
  </section>
  <section className="mb-5 min-w-0 rounded-xl border p-4">
-  <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold">Weekly instructional days</h2><span className="text-xs text-slate-500">{weekdaysConfigured?'Configured':'Not configured'}</span></div>
-  <p className="mt-1 text-sm text-slate-600">Class-specific timetable entries take priority, followed by a school-wide timetable. This weekly pattern is the explicit fallback when neither timetable is configured. The suggested Monday–Friday selection is only a draft until an administrator saves it.</p>
+  <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold">Weekly instructional days</h2><span className="text-xs text-slate-500">{weekdaysConfigured?'School override saved':weekdaysPatternExists?'Incomplete configuration':'Platform default'}</span></div>
+  <p className="mt-1 text-sm text-slate-600">Every school automatically uses Monday–Friday as its instructional baseline. Class-specific timetable entries take priority, followed by a school-wide timetable; a complete school-saved weekday pattern is used when neither timetable applies. Administrators can override the default for this session. Holidays, emergency closures and make-up days take precedence over the weekly schedule.</p>
   <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
    {WEEKDAY_LABELS.map((day,index)=><label key={day} className="flex items-center gap-2 rounded-lg border p-3 text-sm"><input type="checkbox" disabled={!canEdit||busy} checked={instructionalWeekdays[index]} onChange={e=>setInstructionalWeekdays(v=>v.map((value,i)=>i===index?e.target.checked:value))}/>{day}</label>)}
   </div>
-  {canEdit&&<div className="mt-3 flex flex-wrap items-center gap-3"><Button disabled={busy||!instructionalWeekdays.some(Boolean)} onClick={()=>void saveInstructionalWeekdays()}>{busy?'Saving…':'Save weekly pattern'}</Button><span className="text-xs text-slate-500">Saved pattern: {instructionalWeekdays.filter(Boolean).length} instructional days per week.</span></div>}
+  {canEdit&&<div className="mt-3 flex flex-wrap items-center gap-3"><Button disabled={busy||!instructionalWeekdays.some(Boolean)} onClick={()=>void saveInstructionalWeekdays()}>{busy?'Saving…':'Save weekly pattern'}</Button><span className="text-xs text-slate-500">{weekdaysConfigured?'Saved school pattern':'Selected pattern'}: {instructionalWeekdays.filter(Boolean).length} instructional days per week.</span></div>}
  </section>
  <section className="mb-5 min-w-0 rounded-xl border p-4">
   <h2 className="text-lg font-bold">Holidays, emergency closures and make-up days</h2>
@@ -150,7 +150,7 @@ export function SchoolAcademicCalendar({schoolId,canEdit=true,selectedSession}:{
     </select></label>
     {canEdit&&<Button size="sm" variant="secondary" disabled={busy||(eventImpacts[row.id]??row.attendance_impact)===(row.attendance_impact??'ordinary')} onClick={()=>void saveEventImpact(row)}>Save impact</Button>}
    </div>)}
-   {!events.length&&<p className="text-sm text-slate-500">No dated calendar events are recorded for this session. Add recurring lesson days through the class timetable; add one-off closures and make-up days in the calendar exceptions above.</p>}
+   {!events.length&&<p className="text-sm text-slate-500">No dated calendar events are recorded for this session. The Monday–Friday platform default applies unless a timetable or saved school pattern overrides it. Add one-off closures and make-up days in the calendar exceptions above.</p>}
   </div>
  </section>
  </>;

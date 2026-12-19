@@ -310,15 +310,20 @@ begin
     v_school,v_class_one,v_student_one,v_owner,date '2026-11-23','2026/2027',
     'Attendance date must fall within a configured term');
 
-  -- A session without all seven configured weekdays is not attendance-ready.
-  perform pg_temp.assert_schoolpro_attendance_insert_rejected(
-    v_school,v_class_one,v_student_one,v_owner,date '2027-09-06','2027/2028',
-    'Configure the weekly instructional pattern before calculating attendance');
+  -- A session with no school override inherits the global Monday-Friday baseline,
+  -- even when a settings placeholder exists but no custom weekday rows are saved.
+  insert into public.schoolpro_attendance
+    (school_id,class_id,student_id,attendance_date,status,marked_by,session)
+  values
+    (v_school,v_class_one,v_student_one,date '2027-09-06','present',v_owner,'2027/2028'),
+    (v_school_two,v_class_three,v_student_three,date '2026-11-16','present',v_owner,'2026/2027');
 
-  -- A different school's calendar must not inherit this school's readiness.
   perform pg_temp.assert_schoolpro_attendance_insert_rejected(
-    v_school_two,v_class_three,v_student_three,v_owner,date '2026-11-16','2026/2027',
-    'Configure the weekly instructional pattern before calculating attendance');
+    v_school,v_class_one,v_student_one,v_owner,date '2027-09-12','2027/2028',
+    'Attendance cannot be recorded on a non-instructional school day');
+  perform pg_temp.assert_schoolpro_attendance_insert_rejected(
+    v_school_two,v_class_three,v_student_three,v_owner,date '2026-11-21','2026/2027',
+    'Attendance cannot be recorded on a non-instructional school day');
 
   -- Add a closure after an attendance row already exists. Ordinary corrections
   -- remain possible, but changing its date, student or class must revalidate.

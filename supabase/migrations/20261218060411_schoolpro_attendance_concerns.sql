@@ -303,6 +303,14 @@ begin
   if not found then return null; end if;
 
   v_window_start:=greatest(v_term_start,coalesce(v_admission_date,v_term_start));
+  -- Re-evaluate against the latest attendance date for the whole student/term,
+  -- not merely the date of the row being corrected. Otherwise correcting an
+  -- earlier absence would silently exclude later absences from the lookback.
+  select greatest(v_window_end,coalesce(max(a.attendance_date),v_window_end))
+    into v_window_end
+  from public.schoolpro_attendance a
+  where a.school_id=v_school and a.student_id=v_student
+    and a.session=v_session and coalesce(a.term,'')=v_term;
   v_window_end:=least(v_window_end,v_term_end,coalesce(v_transfer_date,v_term_end));
   if v_window_end<v_window_start then return null; end if;
 

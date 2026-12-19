@@ -17,7 +17,7 @@ interface SchoolProLoginProps {
 }
 
 const roleConfig = {
-  school: { title: 'School Login', desc: 'Choose the right secure portal for your school account.', icon: Award, color: 'purple', dashboard: '/schoolpro/proprietor-dashboard' },
+  school: { title: 'School Portal Login', desc: 'For the person who created or registered the school, and for school accounts routed to their correct workspace.', icon: Award, color: 'purple', dashboard: '/schoolpro/proprietor-dashboard' },
   proprietor: { title: 'Proprietor Login', desc: 'Secure access for school owners and proprietors.', icon: Award, color: 'purple', dashboard: '/schoolpro/proprietor-dashboard' },
   administrator: { title: 'Administrator Login', desc: 'Manage daily school operations, staff and academic administration.', icon: Award, color: 'indigo', dashboard: '/schoolpro/admin-dashboard' },
   parent: { title: 'Parent Login', desc: 'View your child\'s results and submit fee receipts', icon: Users, color: 'indigo', dashboard: '/schoolpro/parent-dashboard' },
@@ -72,9 +72,9 @@ export function SchoolProLogin({ role: initialRole }: SchoolProLoginProps) {
 
   if(!chosenRole){
     const choices=[
+      {id:'school',label:'School Portal',desc:'For the person who created or registered the school; routes each school account to its authorised workspace',icon:Award},
       {id:'proprietor',label:'Proprietor',desc:'School ownership, oversight and workspace control',icon:Award},
       {id:'administrator',label:'Administrator',desc:'Manage daily school operations and administration',icon:Award},
-      {id:'school',label:'All School Portals',desc:'Choose another school account type',icon:Award},
       {id:'teacher',label:'Staff',desc:'Access staff tools, classes and results',icon:BookOpen},
       {id:'parent',label:'Parent',desc:'View your child\'s results and school updates',icon:Users},
       {id:'student',label:'Student',desc:'View your results and assignments',icon:GraduationCap},
@@ -113,17 +113,17 @@ export function SchoolProLogin({ role: initialRole }: SchoolProLoginProps) {
           <div className="w-full max-w-sm">
             <nav aria-label="Choose SchoolPro login portal" className="mb-6 grid grid-cols-2 gap-2">
               {([
+                {id:'school',label:'School Portal',path:'/schoolpro/login'},
                 {id:'proprietor',label:'Proprietor',path:'/schoolpro/proprietor-login'},
                 {id:'administrator',label:'Administrator',path:'/schoolpro/administrator-login'},
-                {id:'student',label:'Student Portal',path:'/schoolpro/student-login'},
-                {id:'school',label:'All portals',path:'/schoolpro/login'}, 
-                {id:'parent',label:'Parent Portal',path:'/schoolpro/parent-login'},
                 {id:'teacher',label:'Staff Portal',path:'/schoolpro/teacher-login'},
+                {id:'parent',label:'Parent Portal',path:'/schoolpro/parent-login'},
+                {id:'student',label:'Student Portal',path:'/schoolpro/student-login'},
               ] as const).map(item=><Link key={item.id} to={item.path} aria-current={role===item.id?'page':undefined} className={`rounded-xl border px-3 py-3 text-center text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-purple-600 ${role===item.id?'border-purple-600 bg-purple-50 text-purple-800':'border-gray-200 bg-white text-gray-700 hover:border-purple-300 hover:bg-purple-50'}`}>{item.label}</Link>)}
             </nav>
             <Badge className="mb-3 bg-purple-50 text-purple-700 border-purple-200">{config.title}</Badge>
             <h1 className="text-2xl font-extrabold text-ink mb-2">{challenge?'Choose your password':'Welcome Back'}</h1>
-            {native&&!challenge&&<label className="mb-4 block text-sm font-semibold">Sign in as<select className="mt-2 w-full rounded-xl border p-3" value={role} onChange={event=>navigate(event.target.value==='school'?'/schoolpro/login':`/schoolpro/${event.target.value}-login`)}><option value="proprietor">Proprietor</option><option value="administrator">Administrator</option><option value="teacher">Staff</option><option value="parent">Parent</option><option value="student">Student</option></select></label>}
+            {native&&!challenge&&<label className="mb-4 block text-sm font-semibold">Sign in as<select className="mt-2 w-full rounded-xl border p-3" value={role} onChange={event=>navigate(event.target.value==='school'?'/schoolpro/login':`/schoolpro/${event.target.value}-login`)}><option value="school">School Portal</option><option value="proprietor">Proprietor</option><option value="administrator">Administrator</option><option value="teacher">Staff</option><option value="parent">Parent</option><option value="student">Student</option></select></label>}
             <p className="text-sm text-muted mb-6">{native&&!challenge?(role==='student'?'Use the details from your school.':'Sign in to your school account.'):challenge?'Set your own password before opening your school records.':role==='student'?'Use your school code and admission number. Your surname is the first-time password.':role==='parent'?'Sign in with your IHLink email and password. New guardians must verify their email before using the school code.':'Sign in with your email. New staff use their surname first, then choose a new password.'}</p>
 
             <div className="space-y-4">

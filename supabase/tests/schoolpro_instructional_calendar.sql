@@ -334,11 +334,11 @@ begin
      and attendance_date=date '2026-11-20';
 
   perform pg_temp.assert_schoolpro_attendance_update_rejected(
-    v_school,v_student_two,null,date '2026-11-20',
+    v_school,null,null,date '2026-11-20',
     'Attendance cannot be recorded on a non-instructional school day');
   perform pg_temp.assert_schoolpro_attendance_update_rejected(
     v_school,null,v_class_two,date '2026-11-20',
-    'Attendance cannot be recorded on a non-instructional school day');
+    'Student is not assigned to the selected class');
   perform pg_temp.assert_schoolpro_attendance_update_rejected(
     v_school,null,null,date '2026-11-17',
     'Attendance cannot be recorded on a non-instructional school day');

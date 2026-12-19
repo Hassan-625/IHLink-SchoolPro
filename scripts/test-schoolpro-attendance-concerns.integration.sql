@@ -721,8 +721,8 @@ begin
   '20000000-0000-0000-0000-000000000001','2026/2027','First Term',
   '40000000-0000-0000-0000-000000000003','50000000-0000-0000-0000-000000000004',null,null
  );
- if v.open_days<>10 or v.calendar_source<>'school_timetable' then
-  raise exception 'School-wide timetable fallback expected 10 days; got %, source %',v.open_days,v.calendar_source;
+ if v.open_days<>9 or v.calendar_source<>'school_timetable' then
+  raise exception 'School-wide timetable fallback expected 9 instructional days after the emergency closure; got %, source %',v.open_days,v.calendar_source;
  end if;
 end
 $school_timetable_assert$;

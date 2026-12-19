@@ -66,6 +66,3 @@ begin
       and w.iso_weekday=extract(isodow from p_day)::smallint and w.is_instructional);
 end;
 $function$;
-
-revoke all on function private.schoolpro_is_instructional_day(uuid,text,uuid,date) from public,anon,authenticated;
-grant execute on function private.schoolpro_is_instructional_day(uuid,text,uuid,date) to authenticated;

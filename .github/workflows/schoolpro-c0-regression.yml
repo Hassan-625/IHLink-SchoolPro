@@ -149,6 +149,7 @@ jobs:
             supabase/tests/schoolpro_board_module_rls_runtime.sql \
             supabase/tests/schoolpro_c0_lifecycle_regression.sql \
             supabase/tests/schoolpro_instructional_calendar.sql \
+            supabase/tests/schoolpro_attendance_concerns.sql \
             supabase/tests/schoolpro_protected_workspace_removal.sql
           do
             echo "Running $test_file"

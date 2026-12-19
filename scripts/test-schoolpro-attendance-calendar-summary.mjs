@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+
+const source=readFileSync(new URL('../src/pages/schoolpro/SchoolProAttendanceEligibility.tsx',import.meta.url),'utf8');
+assert.match(source,/schoolpro_attendance_class_calendar_summary/);
+assert.match(source,/p_student_ids:classRoster\.map\(s=>s\.id\)/);
+assert.match(source,/p_from:start,p_to:end/);
+assert.match(source,/const expectedDays=calendar\?\.open_days\?\?saved\?\.open_days\?\?null/);
+assert.match(source,/eligible_dates\?\.includes\(r\.attendance_date\)/);
+assert.match(source,/\(present\+late\)\/expectedDays/);
+assert.doesNotMatch(source,/Math\.max\(classDays,recordedDays\)/);
+assert.doesNotMatch(source,/const expectedDays=classDays/);
+assert.match(source,/Excused absences remain in the denominator/);
+assert.match(source,/Form Master: final term attendance totals/);
+assert.match(source,/schoolpro_save_attendance_period_summary/);
+assert.match(source,/p_present_days:present/);
+assert.match(source,/attendance_percentage/);
+const migration=readFileSync(new URL('../supabase/migrations/20261218060411_schoolpro_attendance_concerns.sql',import.meta.url),'utf8');
+assert.match(migration,/schoolpro_attendance_period_summaries/);
+assert.match(migration,/present_days\+late_days\+absent_days\+excused_days=open_days/);
+assert.match(migration,/schoolpro_z_attendance_period_summary_no_overlap/);
+assert.match(migration,/A correction note is required/);
+assert.match(migration,/schoolpro_attendance_calendar_summary/);
+assert.match(migration,/eligible_dates date\[\]/);
+assert.match(migration,/array_agg\(d\.day::date order by d\.day\)/);
+console.log('PASS: eligibility reports use server-derived open days and never estimate from recorded attendance.');

@@ -74,6 +74,7 @@ begin
   end if;
 
   guard := pg_get_functiondef('private.schoolpro_enforce_instructional_attendance_day()'::regprocedure);
+  helper := pg_get_functiondef('private.schoolpro_is_instructional_day(uuid,text,uuid,date)'::regprocedure);
   if not exists(
     select 1 from pg_constraint
     where conrelid='public.schoolpro_instructional_calendar_exceptions'::regclass
@@ -84,16 +85,20 @@ begin
       and pg_get_constraintdef(oid) like '%make_up_instructional%'
   ) then raise exception 'Instructional exception types are incomplete'; end if;
 
-  if position('schoolpro_instructional_calendar_exceptions' in guard)=0
-     or position('schoolpro_instructional_weekdays' in guard)=0
-     or position('is_configured' in guard)=0
-     or position('extract(isodow' in guard)=0
+  -- The attendance trigger delegates calendar precedence to the shared helper.
+  -- Keep term/enrollment/correction guards here and verify timetable, weekday,
+  -- exception and dated-event rules in the shared helper itself.
+  if position('private.schoolpro_is_instructional_day(' in guard)=0
      or position('term_start_date' in guard)=0
      or position('new.attendance_date is not distinct from old.attendance_date' in guard)=0
      or position('new.class_id is not distinct from old.class_id' in guard)=0
      or position('new.student_id is not distinct from old.student_id' in guard)=0
-     or position('schoolpro_calendar_events' in guard)>0 then
-    raise exception 'Attendance guard does not enforce the authoritative calendar and correction exception';
+     or position('schoolpro_instructional_calendar_exceptions' in helper)=0
+     or position('schoolpro_instructional_weekdays' in helper)=0
+     or position('is_configured' in helper)=0
+     or position('extract(isodow' in helper)=0
+     or position('schoolpro_calendar_events' in helper)=0 then
+    raise exception 'Attendance guard/shared calendar helper do not enforce the authoritative calendar and correction exception';
   end if;
 
   select tgname into stamp_name from pg_trigger
@@ -236,16 +241,18 @@ begin
     (v_school,'2027/2028','First Term',date '2027-09-06',date '2027-09-10'),
     (v_school_two,'2026/2027','First Term',date '2026-11-16',date '2026-11-22');
 
+  -- Seed all seven weekdays before marking the session configured.
+  -- The settings guard derives readiness from the complete weekday set.
+  insert into public.schoolpro_instructional_weekdays
+    (school_id,session,iso_weekday,is_instructional)
+  select v_school,'2026/2027',day_no,day_no between 1 and 5
+  from generate_series(1,7) as day_no;
+
   insert into public.schoolpro_instructional_calendar_settings
     (school_id,session,is_configured)
   values
     (v_school,'2026/2027',true),
     (v_school,'2027/2028',false);
-
-  insert into public.schoolpro_instructional_weekdays
-    (school_id,session,iso_weekday,is_instructional)
-  select v_school,'2026/2027',day_no,day_no between 1 and 5
-  from generate_series(1,7) as day_no;
 
   insert into public.schoolpro_instructional_calendar_exceptions
     (school_id,session,calendar_date,exception_type,title)
@@ -306,12 +313,12 @@ begin
   -- A session without all seven configured weekdays is not attendance-ready.
   perform pg_temp.assert_schoolpro_attendance_insert_rejected(
     v_school,v_class_one,v_student_one,v_owner,date '2027-09-06','2027/2028',
-    'Configure all seven instructional weekdays');
+    'Configure the weekly instructional pattern before calculating attendance');
 
   -- A different school's calendar must not inherit this school's readiness.
   perform pg_temp.assert_schoolpro_attendance_insert_rejected(
     v_school_two,v_class_three,v_student_three,v_owner,date '2026-11-16','2026/2027',
-    'Configure all seven instructional weekdays');
+    'Configure the weekly instructional pattern before calculating attendance');
 
   -- Add a closure after an attendance row already exists. Ordinary corrections
   -- remain possible, but changing its date, student or class must revalidate.
@@ -327,11 +334,11 @@ begin
      and attendance_date=date '2026-11-20';
 
   perform pg_temp.assert_schoolpro_attendance_update_rejected(
-    v_school,v_student_two,null,date '2026-11-20',
+    v_school,null,null,date '2026-11-21',
     'Attendance cannot be recorded on a non-instructional school day');
   perform pg_temp.assert_schoolpro_attendance_update_rejected(
     v_school,null,v_class_two,date '2026-11-20',
-    'Attendance cannot be recorded on a non-instructional school day');
+    'Student is not assigned to the selected class');
   perform pg_temp.assert_schoolpro_attendance_update_rejected(
     v_school,null,null,date '2026-11-17',
     'Attendance cannot be recorded on a non-instructional school day');

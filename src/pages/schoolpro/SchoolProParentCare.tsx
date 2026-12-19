@@ -13,34 +13,39 @@ import {parentSections,status} from './schoolShared';
 type Child={id:string;first_name:string;middle_name?:string|null;last_name:string;class_name:string};
 type Concern={id:string;student_id:string;reference_code:string;category:string;subject:string;description:string;status:string;staff_summary:string|null;created_at:string;updated_at:string};
 type Update={id:string;concern_id:string;message:string;created_at:string;author_user_id:string};
+type AttendanceConcern={id:string;student_id:string;concern_type:'repeated_lateness'|'frequent_absence'|'unexplained_absence';observed_count:number;threshold:number;lookback_instructional_days:number;window_start:string;window_end:string;status:string;parent_notified_at:string|null;last_triggered_at:string};
 type Health={id:string;student_id:string;title:string;parent_safe_summary:string;action_required:string|null;follow_up_at:string|null;published_at:string};
 const fullName=(c:Child)=>[c.first_name,c.middle_name,c.last_name].filter(Boolean).join(' ');
 const date=(v:string)=>new Date(v).toLocaleString('en-NG',{dateStyle:'medium',timeStyle:'short'});
 const concernCategories=['academic','attendance','bullying','safety','behaviour','wellbeing','transport','other'];
 const concernStatus:Record<string,string>={submitted:'amber',under_review:'gray',action_required:'rose',resolved:'emerald',closed:'gray'};
+const attendanceConcernLabel:Record<AttendanceConcern['concern_type'],string>={repeated_lateness:'Repeated late arrivals',frequent_absence:'Frequent absences',unexplained_absence:'Unexplained absences'};
+const attendanceConcernStatus:Record<string,string>={open:'amber',under_review:'gray',parent_notified:'emerald',resolved:'emerald'};
+const shortDate=(v:string)=>new Date(v+'T00:00:00').toLocaleDateString('en-NG',{dateStyle:'medium'});
 
 export function SchoolProParentCare({view='concerns'}:{view?:'concerns'|'health'}){
  const {user}=useAuth();const ctx=useSchoolProContext();
- const [children,setChildren]=useState<Child[]>([]),[concerns,setConcerns]=useState<Concern[]>([]),[updates,setUpdates]=useState<Update[]>([]),[health,setHealth]=useState<Health[]>([]);
+ const [children,setChildren]=useState<Child[]>([]),[concerns,setConcerns]=useState<Concern[]>([]),[updates,setUpdates]=useState<Update[]>([]),[health,setHealth]=useState<Health[]>([]),[attendanceConcerns,setAttendanceConcerns]=useState<AttendanceConcern[]>([]);
  const [childId,setChildId]=useParentPortalSelection(ctx.schoolId,user?.id);
  const [category,setCategory]=useState('wellbeing'),[subject,setSubject]=useState(''),[description,setDescription]=useState('');
  const [selectedConcern,setSelectedConcern]=useState(''),[reply,setReply]=useState(''),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
  const load=useCallback(async()=>{
-  if(!supabase||!user||!ctx.schoolId){setChildren([]);setConcerns([]);setUpdates([]);setHealth([]);setLoading(false);return;}
+  if(!supabase||!user||!ctx.schoolId){setChildren([]);setConcerns([]);setUpdates([]);setHealth([]);setAttendanceConcerns([]);setLoading(false);return;}
   setLoading(true);setMessage('');
   try{
    const links=await supabase.from('schoolpro_guardian_links').select('student_id').eq('school_id',ctx.schoolId).eq('guardian_user_id',user.id).eq('status','active');
    if(links.error){setMessage(customerMessage(links.error.message));return;}
    const ids=(links.data||[]).map(x=>x.student_id);
-   if(!ids.length){setChildren([]);setConcerns([]);setUpdates([]);setHealth([]);return;}
-   const [s,c,h]=await Promise.all([
+   if(!ids.length){setChildren([]);setConcerns([]);setUpdates([]);setHealth([]);setAttendanceConcerns([]);return;}
+   const [s,c,h,attendance]=await Promise.all([
     supabase.from('schoolpro_students').select('id,first_name,middle_name,last_name,class_name').eq('school_id',ctx.schoolId).in('id',ids).order('first_name'),
     supabase.from('schoolpro_parent_concerns').select('id,student_id,reference_code,category,subject,description,status,staff_summary,created_at,updated_at').eq('school_id',ctx.schoolId).eq('parent_user_id',user.id).in('student_id',ids).order('created_at',{ascending:false}),
-    supabase.from('schoolpro_family_health_updates').select('id,student_id,title,parent_safe_summary,action_required,follow_up_at,published_at').eq('school_id',ctx.schoolId).in('student_id',ids).eq('published',true).order('published_at',{ascending:false})
+    supabase.from('schoolpro_family_health_updates').select('id,student_id,title,parent_safe_summary,action_required,follow_up_at,published_at').eq('school_id',ctx.schoolId).in('student_id',ids).eq('published',true).order('published_at',{ascending:false}),
+    view==='concerns'?supabase.from('schoolpro_attendance_concerns').select('id,student_id,concern_type,observed_count,threshold,lookback_instructional_days,window_start,window_end,status,parent_notified_at,last_triggered_at').eq('school_id',ctx.schoolId).in('student_id',ids).order('last_triggered_at',{ascending:false}).limit(30):Promise.resolve({data:[],error:null})
    ]);
-   const err=s.error||c.error||h.error;if(err){setMessage(customerMessage(err.message));return;}
+   const err=s.error||c.error||h.error||attendance.error;if(err){setMessage(customerMessage(err.message));return;}
    const childRows=(s.data||[]) as Child[];const concernRows=(c.data||[]) as Concern[];
-   setChildren(childRows);setConcerns(concernRows);setHealth((h.data||[]) as Health[]);
+   setChildren(childRows);setConcerns(concernRows);setHealth((h.data||[]) as Health[]);setAttendanceConcerns((attendance.data||[]) as AttendanceConcern[]);
    setChildId(current=>ids.includes(current)?current:ids[0]||'');
    setSelectedConcern(current=>concernRows.some(x=>x.id===current)?current:concernRows[0]?.id||'');
    if(concernRows.length){
@@ -53,12 +58,13 @@ export function SchoolProParentCare({view='concerns'}:{view?:'concerns'|'health'
   }finally{
    setLoading(false);
   }
- },[user?.id,ctx.schoolId]);
+ },[user?.id,ctx.schoolId,view]);
  useEffect(()=>{void load();},[load]);
  const childById=useMemo(()=>new Map(children.map(x=>[x.id,x])),[children]);
  const visibleConcerns=concerns.filter(x=>!childId||x.student_id===childId);
  const currentConcern=visibleConcerns.find(x=>x.id===selectedConcern);
  const visibleHealth=health.filter(x=>!childId||x.student_id===childId);
+ const visibleAttendanceConcerns=attendanceConcerns.filter(x=>!childId||x.student_id===childId);
  async function submitConcern(){
   if(!supabase||!user||!ctx.schoolId||!childId||subject.trim().length<4||description.trim().length<10||busy)return;
   setBusy(true);
@@ -89,6 +95,7 @@ export function SchoolProParentCare({view='concerns'}:{view?:'concerns'|'health'
   <div className="flex justify-end"><Button size="sm" variant="secondary" leftIcon={<RefreshCw className="h-4 w-4"/>} onClick={()=>void load()}>Refresh</Button></div>
   {message&&<p role="status" className="rounded-xl border p-3 text-sm">{message}</p>}
   {loading?<Card><p className="text-sm text-muted">Loading your family care records…</p></Card>:!children.length?<Card><div className="py-8 text-center"><Users className="mx-auto h-9 w-9 text-muted"/><h2 className="mt-3 font-bold">No linked children found</h2><p className="mt-2 text-sm text-muted">Ask the school administrator to confirm your guardian link.</p></div></Card>:<>
+   {view==="concerns"&&<Card><div className="flex items-center gap-2"><MessageSquareWarning className="h-5 w-5"/><h2 className="font-bold">Attendance follow-up from the school</h2></div><p className="mt-1 text-sm text-muted">These are attendance patterns the school has shared with your family under its notification policy. Contact the school if you need clarification or support.</p><div className="mt-3 space-y-3">{visibleAttendanceConcerns.map(item=><div key={item.id} className="rounded-xl border p-3"><div className="flex flex-wrap items-center justify-between gap-2"><b>{attendanceConcernLabel[item.concern_type]}</b>{status(item.status.replaceAll('_',' '),attendanceConcernStatus[item.status]||'gray')}</div><p className="mt-1 text-sm">{item.observed_count} recorded in the last {item.lookback_instructional_days} instructional days (school trigger: {item.threshold}).</p><p className="mt-1 text-xs text-muted">Review period: {shortDate(item.window_start)} – {shortDate(item.window_end)} · {fullName(childById.get(item.student_id)||{id:'',first_name:'',last_name:'',class_name:''})}</p>{item.parent_notified_at&&<p className="mt-1 text-xs text-muted">Shared with parent/guardian: {date(item.parent_notified_at)}</p>}</div>)}{!visibleAttendanceConcerns.length&&<p className="py-4 text-sm text-muted">There are no attendance follow-ups to display for this child.</p>}</div></Card>}
    {view==="concerns"&&<><Card><div className="flex items-center gap-2"><MessageSquareWarning className="h-5 w-5"/><h2 className="font-bold">Report a student concern</h2></div><p className="mt-1 text-sm text-muted">Use this for academic difficulties, attendance, bullying, safety, behaviour, wellbeing or transport concerns. For immediate danger, contact the school or emergency services directly.</p>
     <div className="mt-4 grid gap-3 md:grid-cols-2">
      <label className="text-sm font-semibold">Child<select className="mt-1 w-full rounded-xl border p-3" value={childId} onChange={e=>setChildId(e.target.value)}>{children.map(c=><option key={c.id} value={c.id}>{fullName(c)}</option>)}</select></label>

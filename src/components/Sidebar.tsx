@@ -7,7 +7,7 @@ import {useSchoolProPermissions} from '@/hooks/useSchoolProPermissions';
 import {schoolRoleLabel} from '@/lib/schoolRoles';
 import {permissionForSchoolPath} from '@/lib/schoolPermissions';
 import {useSchoolProHouseMasterAccess} from '@/hooks/useSchoolProHouseMasterAccess';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Menu, X, ChevronDown, LogOut, Settings, Bell, Search } from 'lucide-react';
 import { Logo } from './Logo';
@@ -91,6 +91,18 @@ export function DashboardLayout({
   const [searchOpen, setSearchOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const sidebarNavRef = useRef<HTMLElement | null>(null);
+  const sidebarScrollStorageKey = `workspace-sidebar-scroll:${product}:${profile?.id || 'anonymous'}`;
+  useEffect(() => {
+    const nav = sidebarNavRef.current;
+    if (!nav) return;
+    try {
+      const savedScrollTop = window.sessionStorage.getItem(sidebarScrollStorageKey);
+      if (savedScrollTop !== null) nav.scrollTop = Number(savedScrollTop) || 0;
+    } catch {
+      // Sidebar navigation remains usable when browser storage is unavailable.
+    }
+  }, [location.pathname, sidebarScrollStorageKey]);
   const navigate = useNavigate();
   const accountDisplayName=product==='schoolpro'&&userName.includes('@students.ihlink.invalid')?[profile?.first_name,profile?.last_name].filter(Boolean).join(' ')||'Student':userName;
   const roleKey = String(profile?.role || '');
@@ -123,7 +135,7 @@ export function DashboardLayout({
           </button>
         )}
 
-        <nav className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto py-4 px-2">
+        <nav ref={sidebarNavRef} onScroll={(event) => { try { window.sessionStorage.setItem(sidebarScrollStorageKey, String(event.currentTarget.scrollTop)); } catch { /* Ignore unavailable browser storage. */ } }} className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto py-4 px-2">
           {visibleSections.map((section, si) => (
             <div key={si} className="mb-4">
               {section.title && !collapsed && (

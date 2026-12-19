@@ -48,6 +48,6 @@ assert.match(remedial,/\['proprietor','administrator','vice_principal','head_tea
 assert.match(sickness,/const staffRoles=\['proprietor','administrator','vice_principal','head_teacher','nurse'\]/);
 assert.match(staffAssessment,/if\(!canAssess\)return 'My assessment'/);
 assert.match(admissionOperations,/finalize_schoolpro_enrollment/);
-assert.match(operations,/\['First Aid Register','schoolpro_first_aid_incidents','first-aid'\]/,'Operations launchpad incident count must query the same first-aid incident table used by the register.');
+assert.match(operations,/\['Medical Records & First Aid','schoolpro_first_aid_incidents','first-aid'\]/,'Operations launchpad medical/first-aid count must query the same first-aid incident table used by the register.');
 
 console.log('SchoolPro module route, role-default, custom finance, and self-assessment access checks passed.');

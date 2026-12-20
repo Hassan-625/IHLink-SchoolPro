@@ -8,7 +8,8 @@ create table if not exists public.schoolpro_application_number_settings (
  constraint schoolpro_application_number_template_valid check (
   length(number_template) between 1 and 100
   and (length(number_template)-length(replace(number_template,'{SEQ}',''))) / 5 = 1
-  and number_template !~ '\\{[^}]+\\}'
+  and position('{' in replace(replace(replace(replace(number_template,'{PREFIX}',''),'{YYYY}',''),'{YY}',''),'{SEQ}','')) = 0
+  and position('}' in replace(replace(replace(replace(number_template,'{PREFIX}',''),'{YYYY}',''),'{YY}',''),'{SEQ}','')) = 0
  )
 );
 alter table public.schoolpro_application_number_settings enable row level security;
@@ -36,8 +37,16 @@ begin
  if p_school_id is null then raise exception 'A school is required to generate an application number'; end if;
  select * into v_settings from public.schoolpro_application_number_settings where school_id=p_school_id;
  if not found then
-  select coalesce(max(((regexp_match(application_number,'([0-9]+)$'))[1])::bigint),0) into v_existing_max
-  from public.schoolpro_admissions where school_id=p_school_id and application_number ~ '[0-9]+
+  select coalesce(max(serial),0) into v_existing_max from (
+   select ((regexp_match(application_number,'([0-9]+)$'))[1])::bigint as serial
+   from public.schoolpro_admissions where school_id=p_school_id and application_number ~ '[0-9]+$'
+    and application_number !~ '^APP-[A-F0-9]{10}$'
+    and length((regexp_match(application_number,'([0-9]+)$'))[1])<18
+   union all
+   select ((regexp_match(application_number,'([0-9]+)$'))[1])::bigint as serial
+   from public.schoolpro_students where school_id=p_school_id and application_number ~ '[0-9]+$'
+    and length((regexp_match(application_number,'([0-9]+)$'))[1])<18
+  ) existing_serials;
   insert into public.schoolpro_application_number_settings(school_id,number_template,sequence_width,next_sequence,updated_by,updated_at)
   values(p_school_id,'{PREFIX}/{YYYY}/{SEQ}',4,greatest(v_existing_max+1,1),auth.uid(),now()) on conflict(school_id) do nothing;
  end if;
@@ -65,11 +74,21 @@ begin
  end if;
  if p_template is null or length(btrim(p_template))=0 or length(p_template)>100
  or (length(p_template)-length(replace(p_template,'{SEQ}','')))/5<>1
- or p_template ~ '\\{[^}]+\\}' or p_sequence_width not between 1 and 12 then
+ or position('{' in replace(replace(replace(replace(p_template,'{PREFIX}',''),'{YYYY}',''),'{YY}',''),'{SEQ}','')) > 0
+ or position('}' in replace(replace(replace(replace(p_template,'{PREFIX}',''),'{YYYY}',''),'{YY}',''),'{SEQ}','')) > 0
+ or p_sequence_width not between 1 and 12 then
   raise exception 'Use a valid template with exactly one {SEQ}, optional {PREFIX}, {YYYY} or {YY}, and 1 to 12 serial digits';
  end if;
- select coalesce(max(((regexp_match(application_number,'([0-9]+)$'))[1])::bigint),0) into v_existing_max
- from public.schoolpro_admissions where school_id=p_school_id and application_number ~ '[0-9]+
+ select coalesce(max(serial),0) into v_existing_max from (
+  select ((regexp_match(application_number,'([0-9]+)$'))[1])::bigint as serial
+  from public.schoolpro_admissions where school_id=p_school_id and application_number ~ '[0-9]+$'
+   and application_number !~ '^APP-[A-F0-9]{10}$'
+   and length((regexp_match(application_number,'([0-9]+)$'))[1])<18
+  union all
+  select ((regexp_match(application_number,'([0-9]+)$'))[1])::bigint as serial
+  from public.schoolpro_students where school_id=p_school_id and application_number ~ '[0-9]+$'
+   and length((regexp_match(application_number,'([0-9]+)$'))[1])<18
+ ) existing_serials;
  insert into public.schoolpro_application_number_settings(school_id,number_template,sequence_width,next_sequence,updated_by,updated_at)
  values(p_school_id,btrim(p_template),p_sequence_width,greatest(v_existing_max+1,1),auth.uid(),now())
  on conflict(school_id) do update set number_template=excluded.number_template,sequence_width=excluded.sequence_width,

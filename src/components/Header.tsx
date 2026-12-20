@@ -1,7 +1,7 @@
 import {isNativeApp} from '@/lib/nativeAuth';
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ChevronDown, Search, Bell, Menu, X, Phone, Mail, MapPin, ArrowRight } from 'lucide-react';
+import { ChevronDown, Search, Bell, Menu, X, Phone, Mail, MapPin, ArrowRight, UserRound } from 'lucide-react';
 import { Logo } from './Logo';
 import { EcosystemLogo, type EcosystemKey } from './EcosystemLogo';
 import { Dropdown, DropdownItem, DropdownDivider, DropdownLabel } from '@/components/ui/Dropdown';
@@ -252,7 +252,7 @@ export function Header({ product = 'corporate', showAnnouncement = true, announc
                 )}
               </Dropdown>}
 
-              {user ? <>{profile?.role==="super_admin"&&<Link to="/admin" className="hidden xl:flex items-center whitespace-nowrap"><Button size="md" themeClass={theme.btnClass}>Super Admin</Button></Link>}</> : <><Link to="/signin" className="hidden xl:flex items-center whitespace-nowrap"><Button variant="ghost" size="md">Sign In</Button></Link><Link to="/register" className="hidden xl:flex items-center whitespace-nowrap"><Button size="md" themeClass={theme.btnClass}>Get Started</Button></Link></>}
+              {user ? <><Link aria-label="Open profile" title="Profile" to={product === "schoolpro" ? "/schoolpro/profile" : "/account/profile"} className="xl:hidden grid min-h-10 min-w-10 place-items-center rounded-lg border border-border text-ink hover:bg-gray-50"><UserRound className="h-5 w-5" /></Link>{profile?.role==="super_admin"&&<Link to="/admin" className="hidden xl:flex items-center whitespace-nowrap"><Button size="md" themeClass={theme.btnClass}>Super Admin</Button></Link>}</> : <><Link to="/signin" className="hidden xl:flex items-center whitespace-nowrap"><Button variant="ghost" size="md">Sign In</Button></Link><Link to="/register" className="hidden xl:flex items-center whitespace-nowrap"><Button size="md" themeClass={theme.btnClass}>Get Started</Button></Link></>}
 
               <button className="xl:hidden p-2 rounded-lg hover:bg-gray-100" onClick={() => setMobileOpen(!mobileOpen)}>
                 {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}

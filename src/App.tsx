@@ -130,7 +130,8 @@ const Guard=({children,permission}:{children:ReactNode;permission?:string})=>{
 const studentViews=["results","fees","attendance","timetable","exam-timetable","assignments","announcements","library"] as const;
 
 export default function App(){
- return <NativeAppShell><Routes>
+ const location=useLocation();
+ return <NativeAppShell><Routes key={location.pathname}>
   <Route path="/auth/handoff" element={<AuthHandoffPage/>}/>
   <Route path="/" element={<Navigate to="/schoolpro" replace/>}/>
   <Route path="/schoolpro" element={isNativeApp()?<NativeAppHome/>:<SchoolProHome/>}/>

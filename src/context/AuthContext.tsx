@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -74,6 +75,9 @@ if (typeof window !== "undefined") {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
+  // Keep the latest auth identity available to Supabase callbacks without relying
+  // on the intentionally empty-dependency subscription effect's stale closure.
+  const sessionRef = useRef<Session | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [adminAccess, setAdminAccess] = useState<AdminProductAccess[]>([]);
   const [serviceAccess, setServiceAccess] = useState<CustomerServiceAccess[]>([]);
@@ -89,6 +93,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const loadProfile = async (current: Session | null, forceRefresh = false) => {
       const requestVersion = ++profileRequestVersion;
+      sessionRef.current = current;
       setSession(current);
       if (!current?.user) {
         setProfile(null);
@@ -139,12 +144,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // but preserve the existing User object identity. Many module effects
         // depend on user; replacing it during a routine token refresh can
         // restart data loading and discard unfinished in-memory work.
-        if (event === "TOKEN_REFRESHED" && nextSession?.user) {
-          setSession((current) => current?.user?.id === nextSession.user.id
-            ? { ...nextSession, user: current.user }
-            : nextSession);
-          return;
+        if ((event === "TOKEN_REFRESHED" || event === "SIGNED_IN") && nextSession?.user) {
+          const current = sessionRef.current;
+          const sameAccount = current?.user?.id === nextSession.user.id;
+          if (event === "SIGNED_IN" && sameAccount) {
+            // Supabase can emit SIGNED_IN again when a browser tab becomes active
+            // after another tab synchronises auth state. It is not a new login:
+            // preserve profile/access state and avoid restarting workspace effects.
+            const stableSession = { ...nextSession, user: current?.user ?? nextSession.user };
+            sessionRef.current = stableSession;
+            setSession(stableSession);
+            return;
+          }
+          if (event === "TOKEN_REFRESHED") {
+            const refreshedSession = sameAccount
+              ? { ...nextSession, user: current?.user ?? nextSession.user }
+              : nextSession;
+            sessionRef.current = refreshedSession;
+            setSession(refreshedSession);
+            return;
+          }
         }
+        sessionRef.current = nextSession;
         setSession(nextSession);
         if (!nextSession?.user) {
           authEventVersion++;
@@ -252,6 +273,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (supabase) {
           await supabase.auth.signOut({ scope: "local" });
           if(androidVault)vaultReady();
+          sessionRef.current = null;
           setSession(null);
           window.dispatchEvent(new Event("ihlink:account-change"));
           setProfile(null);

@@ -5,6 +5,7 @@ type LifecycleRecord = {
   visibility: DocumentVisibilityState;
   navigationType?: string;
   persisted?: boolean;
+  detail?: string;
 };
 
 const STORAGE_KEY = "ihlink.browser-lifecycle-diagnostics.v1";
@@ -31,7 +32,7 @@ export function installBrowserLifecycleDiagnostics() {
     }
   };
 
-  const record = (event: string, details: Pick<LifecycleRecord, "persisted"> = {}) => {
+  const record = (event: string, details: Pick<LifecycleRecord, "persisted" | "detail"> = {}) => {
     const next: LifecycleRecord = {
       at: Date.now(),
       documentId,
@@ -49,12 +50,24 @@ export function installBrowserLifecycleDiagnostics() {
   };
 
   const onVisibility = () => record("visibilitychange");
+  const onFocus = () => record("window-focus");
+  const onBlur = () => record("window-blur");
+  const onOnline = () => record("network-online");
+  const onOffline = () => record("network-offline");
+  const onAppSignal = (event: Event) => {
+    const detail = (event as CustomEvent<{ name?: string }>).detail;
+    record("app-signal", { detail: detail?.name || event.type });
+  };
   const onPageHide = (event: PageTransitionEvent) => record("pagehide", { persisted: event.persisted });
   const onPageShow = (event: PageTransitionEvent) => record("pageshow", { persisted: event.persisted });
   const onBeforeUnload = () => record("beforeunload");
 
-  window.addEventListener("visibilitychange", onVisibility);
   document.addEventListener("visibilitychange", onVisibility);
+  window.addEventListener("focus", onFocus);
+  window.addEventListener("blur", onBlur);
+  window.addEventListener("online", onOnline);
+  window.addEventListener("offline", onOffline);
+  ["ihlink:account-change", "ihlink:school-refresh", "ihlink:auth-diagnostic", "ihlink:school-context-diagnostic"].forEach((name) => window.addEventListener(name, onAppSignal));
   window.addEventListener("pagehide", onPageHide);
   window.addEventListener("pageshow", onPageShow);
   window.addEventListener("beforeunload", onBeforeUnload);
@@ -63,4 +76,6 @@ export function installBrowserLifecycleDiagnostics() {
 
   (window as Window & { __IHLINK_LIFECYCLE_DIAGNOSTICS__?: () => LifecycleRecord[] })
     .__IHLINK_LIFECYCLE_DIAGNOSTICS__ = read;
+  (window as Window & { __IHLINK_RECORD_DIAGNOSTIC__?: (event: string, detail?: string) => void })
+    .__IHLINK_RECORD_DIAGNOSTIC__ = (event, detail) => record(event, { detail });
 }

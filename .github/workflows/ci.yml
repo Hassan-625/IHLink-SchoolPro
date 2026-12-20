@@ -95,6 +95,7 @@ jobs:
       - run: node scripts/test-operational-roles.mjs
       - run: node scripts/test-schoolpro-sports-operations.mjs
       - run: node scripts/test-native-entry-security.mjs
+      - run: node scripts/test-ecosystem-navigation.mjs
       - run: node scripts/test-browser-vault.mjs
       - run: node scripts/test-app-idle-lock.mjs
       - run: node scripts/school-billing-visibility-test.mjs

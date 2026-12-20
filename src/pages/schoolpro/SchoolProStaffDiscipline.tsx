@@ -7,7 +7,8 @@ import {Card} from '@/components/ui/Card';
 import {Button} from '@/components/ui/Button';
 import {schoolSections} from './schoolShared';
 
-type Member={id:string;user_id:string;role:string;status:string;employment_status:string;profile?:{first_name:string|null;last_name:string|null;email:string}[]|null};
+type Profile={first_name:string|null;last_name:string|null;email:string};
+type Member={id:string;user_id:string;role:string;status:string;employment_status:string;profile?:Profile|Profile[]|null};
 type CaseRow={id:string;member_id:string;action_type:string;severity:string;summary:string;details:string|null;status:string;effective_at:string;staff_response:string|null;response_at:string|null;appeal_status:string;appeal_review_note:string|null;closure_note:string|null;created_at:string};
 
 const managers=['proprietor','administrator','hr_officer','super administrator','super_admin'];
@@ -30,13 +31,13 @@ export function SchoolProStaffDiscipline(){
   ]);
   if(m.error||c.error||contacts.error){setMessage('Staff disciplinary records could not be loaded.');return;}
   const contactByUser=new Map((contacts.data||[]).map((contact:any)=>[contact.user_id,contact]));
-  const namedMembers=(m.data||[]).map((member:any)=>{const contact=contactByUser.get(member.user_id) as any;return contact?{...member,profile:[{...(member.profile?.[0]||{}),first_name:contact.first_name||member.profile?.[0]?.first_name,last_name:contact.last_name||member.profile?.[0]?.last_name}]}:member;});
+  const namedMembers=(m.data||[]).map((member:any)=>{const contact=contactByUser.get(member.user_id) as any;const profile=Array.isArray(member.profile)?member.profile[0]||null:member.profile||null;return {...member,profile:profile||contact?{...(profile||{}),first_name:contact?.first_name||profile?.first_name||null,last_name:contact?.last_name||profile?.last_name||null}:null};});
   setMembers(namedMembers as Member[]);setCases((c.data||[]) as CaseRow[]);
  },[ctx.schoolId]);
  useEffect(()=>{setMembers([]);setCases([]);setMessage('');void load();},[load]);
  const ownMemberIds=useMemo(()=>new Set(members.filter(m=>m.user_id===user?.id).map(m=>m.id)),[members,user?.id]);
  const scopedCases=useMemo(()=>canManage?cases:cases.filter(c=>ownMemberIds.has(c.member_id)),[cases,canManage,ownMemberIds]);
- const memberNames=useMemo(()=>new Map(members.map(m=>[m.id,[m.profile?.[0]?.first_name,m.profile?.[0]?.last_name].filter(Boolean).join(' ')||m.profile?.[0]?.email||m.role])),[members]);
+ const memberNames=useMemo(()=>new Map(members.map(m=>{const profile=Array.isArray(m.profile)?m.profile[0]:m.profile;return [m.id,[profile?.first_name,profile?.last_name].filter(Boolean).join(' ')||profile?.email||label(m.role)];})),[members]);
  const visibleCases=useMemo(()=>{const q=search.trim().toLowerCase();return scopedCases.filter(c=>(statusFilter==='all'||c.status===statusFilter)&&(actionFilter==='all'||c.action_type===actionFilter)&&(!q||[memberNames.get(c.member_id),c.summary,c.details,c.staff_response,c.appeal_review_note,c.closure_note,c.action_type,c.severity].filter(Boolean).join(' ').toLowerCase().includes(q)));},[scopedCases,statusFilter,actionFilter,search,memberNames]);
  const openCount=scopedCases.filter(c=>c.status!=='closed').length;
  const appealCount=scopedCases.filter(c=>c.appeal_status==='pending').length;
@@ -66,7 +67,7 @@ export function SchoolProStaffDiscipline(){
  }
  return <ModulePage product="schoolpro" sections={schoolSections} title="Staff disciplinary management" description="Record investigations, warnings, performance concerns, suspension, dismissal, staff responses and appeals with an auditable case history." userName={ctx.schoolName} userRole={ctx.role}>
   {canManage&&<Card><h2 className="font-bold">Open a staff case</h2><div className="mt-3 grid gap-3 md:grid-cols-2">
-   <label className="text-sm font-semibold">Staff member<select className="mt-1 w-full rounded-xl border p-3" value={memberId} onChange={e=>setMemberId(e.target.value)}><option value="">Select active staff</option>{members.filter(m=>['active'].includes((m.status||'').toLowerCase())||['active'].includes((m.employment_status||'').toLowerCase())).filter(m=>!['dismissed','terminated','expelled','inactive'].includes((m.employment_status||'').toLowerCase())).map(m=><option key={m.id} value={m.id}>{memberNames.get(m.id)} · {label(m.role)} · {label(m.employment_status||m.status)}</option>)}</select></label>
+   <label className="text-sm font-semibold">Staff member<select className="mt-1 w-full rounded-xl border p-3" value={memberId} onChange={e=>setMemberId(e.target.value)}><option value="">Select active staff</option>{members.filter(m=>['active'].includes((m.status||'').toLowerCase())||['active'].includes((m.employment_status||'').toLowerCase())).filter(m=>!['dismissed','terminated','expelled','inactive'].includes((m.employment_status||'').toLowerCase())).filter(m=>!['proprietor','board_member'].includes((m.role||'').toLowerCase())).sort((a,b)=>(memberNames.get(a.id)||'').localeCompare(memberNames.get(b.id)||'')).map(m=><option key={m.id} value={m.id}>{memberNames.get(m.id)} · {label(m.role)} · {label(m.employment_status||m.status)}</option>)}</select></label>
    <label className="text-sm font-semibold">Action<select className="mt-1 w-full rounded-xl border p-3" value={action} onChange={e=>setAction(e.target.value)}>{['verbal_warning','query','written_warning','final_warning','investigation','performance_plan','suspension','dismissal','expulsion'].map(v=><option key={v} value={v}>{label(v)}</option>)}</select></label>
    <label className="text-sm font-semibold">Severity<select className="mt-1 w-full rounded-xl border p-3" value={severity} onChange={e=>setSeverity(e.target.value)}>{['low','moderate','high','critical'].map(v=><option key={v} value={v}>{label(v)}</option>)}</select></label>
    <label className="text-sm font-semibold md:col-span-2">Case summary<input className="mt-1 w-full rounded-xl border p-3" maxLength={500} value={summary} onChange={e=>setSummary(e.target.value)} placeholder="Brief, factual summary (10–500 characters)"/></label>

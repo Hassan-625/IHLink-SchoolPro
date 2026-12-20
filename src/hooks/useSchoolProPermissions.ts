@@ -57,7 +57,7 @@ export function useSchoolProPermissions(){
   const db=supabase;
   void schoolAccessRequest(
    'permissions:'+key,
-   async()=>await db.rpc('schoolpro_user_permissions',{p_school:ctx.schoolId})
+   async()=>{const result=await db.rpc('schoolpro_user_permissions',{p_school:ctx.schoolId});if(result.error)throw result.error;return result;}
   ).then(({data,error})=>{
    if(active){
     setState({
@@ -67,7 +67,7 @@ export function useSchoolProPermissions(){
      error:error?.message||null
     });
    }
-  });
+  }).catch(error=>{if(active)setState({key,permissions:[],loading:false,error:error?.message||'School permissions could not be checked.'});});
 
   return()=>{active=false};
  },[key,ctx.schoolId,ctx.loading,ctx.error,ctx.role]);

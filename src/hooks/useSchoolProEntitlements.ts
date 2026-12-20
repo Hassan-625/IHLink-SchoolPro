@@ -22,9 +22,8 @@ export function useSchoolProEntitlements(){
   }
   void refresh();
   const onFocus=()=>{void refresh();};
-  const interval=window.setInterval(onFocus,30000);
   window.addEventListener('focus',onFocus);
-  return()=>{active=false;window.clearInterval(interval);window.removeEventListener('focus',onFocus);};
+  return()=>{active=false;window.removeEventListener('focus',onFocus);};
  },[key,ctx.loading,ctx.error]);
  const current=state.key===key;const cached=cachedSchoolAccess<any>('entitlements:'+key,true);
  return {entitlements:current?state.data:cached?.data||null,loading:ctx.loading||(!cached&&(!current||state.loading)),error:current?state.error:cached?.error?'School access could not be checked.':null};

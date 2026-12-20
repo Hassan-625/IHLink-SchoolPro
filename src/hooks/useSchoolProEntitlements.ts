@@ -16,7 +16,7 @@ export function useSchoolProEntitlements(){
   async function refresh(){
    const sequence=++request;
    try{
-    const {data,error}=await schoolAccessRequest('entitlements:'+key,async()=>await db.rpc('schoolpro_subscription_entitlements',{p_school:school}));
+    const {data,error}=await schoolAccessRequest('entitlements:'+key,async()=>{const result=await db.rpc('schoolpro_subscription_entitlements',{p_school:school});if(result.error)throw result.error;return result;});
     if(active&&sequence===request)setState({key,data:error?null:data,loading:false,error:error?'School access could not be checked.':null});
    }catch{if(active&&sequence===request)setState({key,data:null,loading:false,error:'School access could not be checked.'});}
   }

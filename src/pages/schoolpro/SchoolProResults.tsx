@@ -36,22 +36,7 @@ export function SchoolProResults(){
  const [visibleStudentIds,setVisibleStudentIds]=useState<string[]>([]);const [subjectTableId,setSubjectTableId]=useState("");const [editingRegisterStudent,setEditingRegisterStudent]=useState("");const [classSubjectAssignments,setClassSubjectAssignments]=useState<{class_id:string;subject_id:string;session:string;teacher_member_id?:string|null}[]>([]); const [readinessClasses,setReadinessClasses]=useState<{id:string;name:string;arm?:string|null;level:string;form_teacher_id?:string|null}[]>([]);const [ratingMode,setRatingMode]=useState("letters");
  const [domainDefs,setDomainDefs]=useState<any[]>([]); const [ratingScale,setRatingScale]=useState<any[]>([]); const [domainRatings,setDomainRatings]=useState<Record<string,string>>({}); const [ratingStudent,setRatingStudent]=useState(""); const [subjectForm,setSubjectForm]=useState({name:"",code:"",className:""}); const [schemeName,setSchemeName]=useState("Nursery & Primary Standard"); const [schemeLevel,setSchemeLevel]=useState("nursery_primary"); const [schemeComponents,setSchemeComponents]=useState<Component[]>(starter); const [editingSchemeId,setEditingSchemeId]=useState("");
  const [importRows,setImportRows]=useState<any[]>([]); const [importFile,setImportFile]=useState("");
- const [scoreForm,setScoreForm]=useState({studentId:rememberedStudentId,subjectId:"",term:"First Term",session:"",schemeId:"",scores:{} as Record<string,string>});
- const scoreDraftKey="ihlink.schoolpro.score-draft:"+String(user?.id||"")+":"+String(ctx.schoolId||"");
- const [scoreDraftReadyKey,setScoreDraftReadyKey]=useState("");
- useEffect(()=>{
-  if(!user?.id||!ctx.schoolId)return;
-  let draft:{studentId?:string;subjectId?:string;term?:string;session?:string;schemeId?:string;scores?:Record<string,string>}|null=null;
-  try{const raw=sessionStorage.getItem(scoreDraftKey);if(raw)draft=JSON.parse(raw);}catch{/* Ignore an unreadable local draft. */}
-  if(draft&&(!activeSchoolSession||!draft.session||draft.session===activeSchoolSession)){
-   setScoreForm(current=>({...current,...draft,scores:draft.scores||{}}));
-  }
-  setScoreDraftReadyKey(scoreDraftKey);
- },[scoreDraftKey,user?.id,ctx.schoolId]);
- useEffect(()=>{
-  if(scoreDraftReadyKey!==scoreDraftKey||!user?.id||!ctx.schoolId||!scoreForm.session)return;
-  try{sessionStorage.setItem(scoreDraftKey,JSON.stringify(scoreForm));}catch{/* Draft recovery is best-effort if browser storage is unavailable. */}
- },[scoreDraftReadyKey,scoreDraftKey,scoreForm,user?.id,ctx.schoolId]); const [pinStudent,setPinStudent]=useState(""); const [generatedPin,setGeneratedPin]=useState(""); const [gradeScale,setGradeScale]=useState<any[]>([]); const [gradeForm,setGradeForm]=useState({id:"",label:"",min:"",max:"",remark:"",overall_remark:"",position:"0",active:true});
+ const [scoreForm,setScoreForm]=useState({studentId:rememberedStudentId,subjectId:"",term:"First Term",session:"",schemeId:"",scores:{} as Record<string,string>}); const [pinStudent,setPinStudent]=useState(""); const [generatedPin,setGeneratedPin]=useState(""); const [gradeScale,setGradeScale]=useState<any[]>([]); const [gradeForm,setGradeForm]=useState({id:"",label:"",min:"",max:"",remark:"",overall_remark:"",position:"0",active:true});
  const handleVisibleStudents=useCallback((ids:string[])=>{setVisibleStudentIds(previous=>previous.length===ids.length&&previous.every((id,index)=>id===ids[index])?previous:ids);},[]);
  const userName=profile?[profile.first_name,profile.last_name].filter(Boolean).join(" ")||profile.email:"School User";
  const loadSchools=useCallback(async()=>{if(!supabase||!user||ctx.loading)return;if(ctx.schoolId){setSchools([{id:ctx.schoolId,name:ctx.schoolName}]);setSchoolId(ctx.schoolId);}else{setSchools([]);setSchoolId("");}},[user,ctx.loading,ctx.schoolId,ctx.schoolName]);

@@ -16,14 +16,15 @@ export function useSchoolProEntitlements(){
   async function refresh(){
    const sequence=++request;
    try{
-    const {data,error}=await schoolAccessRequest('entitlements:'+key,async()=>{const result=await db.rpc('schoolpro_subscription_entitlements',{p_school:school});if(result.error)throw result.error;return result;});
+    const {data,error}=await schoolAccessRequest('entitlements:'+key,async()=>await db.rpc('schoolpro_subscription_entitlements',{p_school:school}));
     if(active&&sequence===request)setState({key,data:error?null:data,loading:false,error:error?'School access could not be checked.':null});
    }catch{if(active&&sequence===request)setState({key,data:null,loading:false,error:'School access could not be checked.'});}
   }
   void refresh();
   const onFocus=()=>{void refresh();};
+  const interval=window.setInterval(onFocus,30000);
   window.addEventListener('focus',onFocus);
-  return()=>{active=false;window.removeEventListener('focus',onFocus);};
+  return()=>{active=false;window.clearInterval(interval);window.removeEventListener('focus',onFocus);};
  },[key,ctx.loading,ctx.error]);
  const current=state.key===key;const cached=cachedSchoolAccess<any>('entitlements:'+key,true);
  return {entitlements:current?state.data:cached?.data||null,loading:ctx.loading||(!cached&&(!current||state.loading)),error:current?state.error:cached?.error?'School access could not be checked.':null};

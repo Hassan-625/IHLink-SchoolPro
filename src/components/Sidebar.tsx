@@ -144,7 +144,7 @@ export function DashboardLayout({
               <div className="space-y-0.5">
                 {section.items.map((item) => (
                   <Link
-                    reloadDocument
+                    reloadDocument={product === 'schoolpro'}
                     key={item.href}
                     to={item.href}
                     onClick={() => setMobileOpen(false)}
@@ -209,7 +209,7 @@ export function DashboardLayout({
               {searchOpen && <div className="absolute right-0 top-11 z-50 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-white p-3 shadow-xl">
                 <input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search dashboard…" className="w-full rounded-lg border border-border px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-royal-200" />
                 <div className="mt-2 max-h-64 overflow-y-auto">
-                  {searchableItems.slice(0, 8).map((item) => <Link reloadDocument key={item.href} to={item.href} onClick={() => setSearchOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-gray-50">{item.icon}<span>{item.label}</span></Link>)}
+                  {searchableItems.slice(0, 8).map((item) => <Link reloadDocument={product === 'schoolpro'} key={item.href} to={item.href} onClick={() => setSearchOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-gray-50">{item.icon}<span>{item.label}</span></Link>)}
                   {searchableItems.length === 0 && <p className="px-3 py-2 text-sm text-muted">No matching dashboard page.</p>}
                 </div>
               </div>}

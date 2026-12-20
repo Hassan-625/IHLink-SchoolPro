@@ -136,7 +136,7 @@ export function SchoolProAuditLogs() {
   }, [rows, query]);
 
   return (
-    <ModulePage product="schoolpro" sections={schoolSections} title="School Audit Logs" description="Review school-scoped activity, result publication actions and family report downloads." userName={ctx.schoolName} userRole={ctx.role} metrics={[
+    <ModulePage product="schoolpro" sections={schoolSections} title="School Audit & Access History" description="Review administrative activity and separately recorded access to published student reports." userName={ctx.schoolName} userRole={ctx.role} metrics={[
       { label: 'Recorded events', value: String(rows.length) },
       { label: 'Family report views', value: String(views.length) },
       { label: 'Family report downloads', value: String(downloads.length) },
@@ -171,7 +171,7 @@ export function SchoolProAuditLogs() {
       <Card padding="lg">
         <div className="mb-4 flex items-center gap-2">
           <Search className="h-5 w-5 text-muted" />
-          <div><h2 className="font-semibold">Family report views</h2><p className="text-xs text-muted">Successful authorized views of published and locked reports. No marks or report contents are stored in this audit.</p></div>
+          <div><h2 className="font-semibold">Family report access — views</h2><p className="text-xs text-muted">Security history: records who successfully opened a published and locked student report, and when. It does not store marks, comments or report contents. This is separate from ordinary staff activity logs.</p></div>
         </div>
         {viewError && <p role="status" className="mb-3 text-sm text-amber-700">{viewError}</p>}
         {viewLoading ? <p className="py-6 text-center text-sm text-muted">Loading report view history…</p> : views.length ? (
@@ -194,7 +194,7 @@ export function SchoolProAuditLogs() {
       <Card padding="lg">
         <div className="mb-4 flex items-center gap-2">
           <Download className="h-5 w-5 text-muted" />
-          <div><h2 className="font-semibold">Family report downloads</h2><p className="text-xs text-muted">Successful PDF downloads for published and locked student reports in this school.</p></div>
+          <div><h2 className="font-semibold">Family report access — PDF downloads</h2><p className="text-xs text-muted">Security history: records successful PDF downloads of published and locked reports, including the student, report period, downloader and time. It does not store the PDF or its marks.</p></div>
         </div>
         {downloadError && <p role="status" className="mb-3 text-sm text-amber-700">{downloadError}</p>}
         {downloadLoading ? <p className="py-6 text-center text-sm text-muted">Loading download history…</p> : downloads.length ? (

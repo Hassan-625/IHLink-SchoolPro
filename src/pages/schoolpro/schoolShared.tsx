@@ -51,7 +51,7 @@ export const schoolSections:SidebarSection[]=[
   {label:'Staff Disciplinary Cases',href:'/schoolpro/staff-discipline',icon:<ClipboardCheck className="w-4 h-4"/>},
   {label:'Payroll',href:'/schoolpro/payroll',icon:<CreditCard className="w-4 h-4"/>},
   {label:'Leave Management',href:'/schoolpro/leave',icon:<CalendarDays className="w-4 h-4"/>},
-  {label:'Staff Promotions',href:'/schoolpro/promotions',icon:<GraduationCap className="w-4 h-4"/>},
+  {label:'Student Promotion',href:'/schoolpro/promotions',icon:<GraduationCap className="w-4 h-4"/>},
   {label:'Roles & Permissions',href:'/schoolpro/roles-permissions',icon:<UserCog className="w-4 h-4"/>},
   {label:'Audit Logs',href:'/schoolpro/audit-logs',icon:<ClipboardCheck className="w-4 h-4"/>}
  ]},

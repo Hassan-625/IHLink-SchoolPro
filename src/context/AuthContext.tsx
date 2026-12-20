@@ -60,6 +60,17 @@ interface AuthValue {
 
 const AuthContext = createContext<AuthValue | undefined>(undefined);
 const REMEMBER_KEY = "ih_remember_device";
+const AUTH_SNAPSHOT_TTL = 5 * 60 * 1000;
+if (typeof window !== "undefined") {
+  window.addEventListener("ihlink:account-change", () => {
+    try {
+      for (let i = sessionStorage.length - 1; i >= 0; i--) {
+        const key = sessionStorage.key(i);
+        if (key?.startsWith("ihlink.schoolpro.auth-snapshot:")) sessionStorage.removeItem(key);
+      }
+    } catch { /* Account state still clears in memory if storage is unavailable. */ }
+  });
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
@@ -76,7 +87,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let authEventVersion = 0;
     let profileRequestVersion = 0;
 
-    const loadProfile = async (current: Session | null) => {
+    const loadProfile = async (current: Session | null, forceRefresh = false) => {
       const requestVersion = ++profileRequestVersion;
       setSession(current);
       if (!current?.user) {
@@ -86,16 +97,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setLoading(false);
         return;
       }
+      const snapshotKey = "ihlink.schoolpro.auth-snapshot:" + current.user.id;
+      // Rehydrate this browser tab's last verified snapshot immediately after a
+      // document navigation. It is a UX cache only; fresh server data replaces it.
+      try {
+        const raw = sessionStorage.getItem(snapshotKey);
+        if (raw) {
+          const snapshot = JSON.parse(raw) as { profile: UserProfile | null; adminAccess: AdminProductAccess[]; serviceAccess: CustomerServiceAccess[]; savedAt: number };
+          if (Date.now() - snapshot.savedAt < AUTH_SNAPSHOT_TTL) {
+            setProfile(snapshot.profile);
+            setAdminAccess(snapshot.adminAccess || []);
+            setServiceAccess(snapshot.serviceAccess || []);
+            setLoading(false);
+            if (!forceRefresh) return;
+          }
+        }
+      } catch { /* Continue with authoritative server lookup if storage is unavailable. */ }
       const [{ data }, { data: accessRows }, { data: serviceRows }] = await Promise.all([
         client.from("profiles").select("*").eq("id", current.user.id).maybeSingle(),
         client.from("admin_product_access").select("product,can_view,can_edit,can_approve,can_delete,can_manage,can_use_website_builder,can_use_command_center").eq("user_id", current.user.id),
         client.from("customer_service_access").select("product,status,plan_name").eq("user_id", current.user.id),
       ]);
       if (active && requestVersion === profileRequestVersion) {
-        setProfile((data as UserProfile | null) || null);
-        setAdminAccess((accessRows || []) as AdminProductAccess[]);
-        setServiceAccess((serviceRows || []) as CustomerServiceAccess[]);
+        const nextProfile = (data as UserProfile | null) || null;
+        const nextAdminAccess = (accessRows || []) as AdminProductAccess[];
+        const nextServiceAccess = (serviceRows || []) as CustomerServiceAccess[];
+        setProfile(nextProfile);
+        setAdminAccess(nextAdminAccess);
+        setServiceAccess(nextServiceAccess);
         setLoading(false);
+        try {
+          sessionStorage.setItem(snapshotKey, JSON.stringify({ profile: nextProfile, adminAccess: nextAdminAccess, serviceAccess: nextServiceAccess, savedAt: Date.now() }));
+        } catch { /* Storage is optional; the live session remains authoritative. */ }
       }
     };
 
@@ -129,7 +162,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setServiceAccess([]);
         setLoading(true);
         window.setTimeout(() => {
-          if (active && eventVersion === authEventVersion) void loadProfile(nextSession);
+          if (active && eventVersion === authEventVersion) void loadProfile(nextSession, event !== "INITIAL_SESSION");
         }, 0);
       },
     );

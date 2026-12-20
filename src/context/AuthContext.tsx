@@ -60,6 +60,16 @@ interface AuthValue {
 
 const AuthContext = createContext<AuthValue | undefined>(undefined);
 const REMEMBER_KEY = "ih_remember_device";
+if (typeof window !== "undefined") {
+  window.addEventListener("ihlink:account-change", () => {
+    try {
+      for (let i = sessionStorage.length - 1; i >= 0; i--) {
+        const key = sessionStorage.key(i);
+        if (key?.startsWith("ihlink.schoolpro.auth-snapshot:")) sessionStorage.removeItem(key);
+      }
+    } catch { /* Account state still clears in memory if storage is unavailable. */ }
+  });
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);

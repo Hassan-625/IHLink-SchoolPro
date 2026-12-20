@@ -151,14 +151,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             // Supabase can emit SIGNED_IN again when a browser tab becomes active
             // after another tab synchronises auth state. It is not a new login:
             // preserve profile/access state and avoid restarting workspace effects.
-            const stableSession = { ...nextSession, user: current.user };
+            const stableSession = { ...nextSession, user: current?.user ?? nextSession.user };
             sessionRef.current = stableSession;
             setSession(stableSession);
             return;
           }
           if (event === "TOKEN_REFRESHED") {
             const refreshedSession = sameAccount
-              ? { ...nextSession, user: current.user }
+              ? { ...nextSession, user: current?.user ?? nextSession.user }
               : nextSession;
             sessionRef.current = refreshedSession;
             setSession(refreshedSession);

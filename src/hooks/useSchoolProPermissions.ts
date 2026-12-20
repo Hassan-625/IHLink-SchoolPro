@@ -11,6 +11,12 @@ type PermissionCache = {
  error: {message: string} | null;
 };
 
+const permissionErrorMessage=(value:unknown):string|null=>{
+ if(value instanceof Error)return value.message;
+ if(value&&typeof value==='object'&&'message' in value)return String((value as {message:unknown}).message);
+ return null;
+};
+
 export function useSchoolProPermissions(){
  const {user,profile}=useAuth();
  const ctx=useSchoolProContext();
@@ -39,7 +45,7 @@ export function useSchoolProPermissions(){
   const cached=cachedSchoolAccess<PermissionCache>('permissions:'+key,true);
 
   setState(cached
-   ?{key,permissions:cached.data||[],loading:false,error:cached.error?.message||null}
+   ?{key,permissions:cached.data||[],loading:false,error:cached.permissionErrorMessage(error)||null}
    :{key,permissions:[],loading:true,error:null});
 
   if(ctx.loading)return;
@@ -64,7 +70,7 @@ export function useSchoolProPermissions(){
      key,
      permissions:error?[]:(data||[]) as string[],
      loading:false,
-     error:error?.message||null
+     error:permissionErrorMessage(error)||null
     });
    }
   });

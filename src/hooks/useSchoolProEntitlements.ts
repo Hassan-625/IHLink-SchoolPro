@@ -21,9 +21,9 @@ export function useSchoolProEntitlements(){
    }catch{if(active&&sequence===request)setState({key,data:null,loading:false,error:'School access could not be checked.'});}
   }
   void refresh();
-  const onFocus=()=>{void refresh();};
-  window.addEventListener('focus',onFocus);
-  return()=>{active=false;window.removeEventListener('focus',onFocus);};
+  // Do not refetch on window focus: Chrome tab switches must not restart module work.
+  // Access is refreshed on identity/workspace changes and through the cache expiry policy.
+  return()=>{active=false;};
  },[key,ctx.loading,ctx.error]);
  const current=state.key===key;const cached=cachedSchoolAccess<any>('entitlements:'+key,true);
  return {entitlements:current?state.data:cached?.data||null,loading:ctx.loading||(!cached&&(!current||state.loading)),error:current?state.error:cached?.error?'School access could not be checked.':null};

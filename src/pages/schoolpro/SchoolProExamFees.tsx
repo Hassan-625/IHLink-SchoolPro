@@ -1,5 +1,6 @@
 import {useCallback,useEffect,useMemo,useState} from 'react';
 import {ModulePage} from '@/components/ModulePage';
+import {useSessionDraftState} from '@/hooks/useSessionDraftState';
 import {Card} from '@/components/ui/Card';
 import {Button} from '@/components/ui/Button';
 import {useAuth} from '@/context/AuthContext';
@@ -18,7 +19,7 @@ const field='w-full rounded-lg border border-border bg-white p-2.5 text-sm';
 export function SchoolProExamFees(){
  const {profile}=useAuth();const ctx=useSchoolProContext();const schoolId=ctx.schoolId;
  const [students,setStudents]=useState<Student[]>([]),[classes,setClasses]=useState<{id:string;name:string;arm:string;level:string}[]>([]),[schedules,setSchedules]=useState<Schedule[]>([]),[candidates,setCandidates]=useState<Candidate[]>([]);
- const [exam,setExam]=useState('common_entrance'),[session,setSession]=useState(''),[candidateClass,setCandidateClass]=useState(''),[amount,setAmount]=useState(''),[dueDate,setDueDate]=useState(''),[selected,setSelected]=useState<string[]>([]);
+ const [exam,setExam]=useSessionDraftState(`schoolpro:exam-fees:${ctx.schoolId||'no-school'}`+`:exam`,'common_entrance'),[session,setSession]=useSessionDraftState(`schoolpro:exam-fees:${ctx.schoolId||'no-school'}`+`:session`,''),[candidateClass,setCandidateClass]=useSessionDraftState(`schoolpro:exam-fees:${ctx.schoolId||'no-school'}`+`:class`,''),[amount,setAmount]=useSessionDraftState(`schoolpro:exam-fees:${ctx.schoolId||'no-school'}`+`:amount`,''),[dueDate,setDueDate]=useSessionDraftState(`schoolpro:exam-fees:${ctx.schoolId||'no-school'}`+`:due-date`,''),[selected,setSelected]=useSessionDraftState<string[]>(`schoolpro:exam-fees:${ctx.schoolId||'no-school'}`+`:selected-candidates`,[]);
  const [busy,setBusy]=useState(false),[message,setMessage]=useState<{error:boolean;text:string}|null>(null);
  const load=useCallback(async()=>{
   if(!supabase||!schoolId)return;

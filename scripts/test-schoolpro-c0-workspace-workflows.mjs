@@ -144,7 +144,7 @@ assert.ok(admissionsPage.includes('min-w-[900px]'));
 assert.match(admissionsPage,/max-h-\[60vh\] w-full min-w-0 overflow-auto/);
 assert.match(admissionsPage,/whitespace-nowrap/);
 assert.ok(leave.includes('profile?.[0]'));
-assert.ok(staff.includes('profile?.[0]'));
+assert.ok(staff.includes('Array.isArray(member.profile)?member.profile[0]||null:member.profile||null'));
 assert.ok(sidebar.includes('/schoolpro/staff-discipline'));
 assert.ok(sidebar.includes('/schoolpro/leave'));
 assert.match(migrations,/m\.status='active'/);

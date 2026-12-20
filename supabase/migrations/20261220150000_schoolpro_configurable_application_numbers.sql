@@ -168,3 +168,37 @@ drop trigger if exists schoolpro_copy_application_number_to_student on public.sc
 create trigger schoolpro_copy_application_number_to_student
  after insert or update of admitted_student_id,application_number on public.schoolpro_admissions
  for each row execute function private.schoolpro_copy_application_number_to_student();
+
+-- Existing-student imports and manual student records also advance the application serial.
+create or replace function private.schoolpro_sync_application_sequence_from_student()
+returns trigger language plpgsql security definer set search_path=''
+as $function$
+declare v_serial bigint; v_existing_max bigint:=0;
+begin
+ if new.application_number ~ '[0-9]+$'
+  and length((regexp_match(new.application_number,'([0-9]+)$'))[1])<18 then
+  v_serial:=((regexp_match(new.application_number,'([0-9]+)$'))[1])::bigint;
+  select coalesce(max(serial),0) into v_existing_max from (
+   select ((regexp_match(application_number,'([0-9]+)$'))[1])::bigint serial
+    from public.schoolpro_admissions where school_id=new.school_id and application_number ~ '[0-9]+$'
+     and application_number !~ '^APP-[A-F0-9]{10}$'
+     and length((regexp_match(application_number,'([0-9]+)$'))[1])<18
+   union all
+   select ((regexp_match(application_number,'([0-9]+)$'))[1])::bigint serial
+    from public.schoolpro_students where school_id=new.school_id and application_number ~ '[0-9]+$'
+     and length((regexp_match(application_number,'([0-9]+)$'))[1])<18
+  ) existing_serials;
+  insert into public.schoolpro_application_number_settings(school_id,number_template,sequence_width,next_sequence,updated_by,updated_at)
+  values(new.school_id,'{PREFIX}/{YYYY}/{SEQ}',4,greatest(v_existing_max+1,v_serial+1,1),auth.uid(),now())
+  on conflict(school_id) do update set
+   next_sequence=greatest(public.schoolpro_application_number_settings.next_sequence,v_existing_max+1,v_serial+1),
+   updated_at=now();
+ end if;
+ return new;
+end;
+$function$;
+revoke all on function private.schoolpro_sync_application_sequence_from_student() from public,anon,authenticated;
+drop trigger if exists schoolpro_sync_application_sequence_from_student on public.schoolpro_students;
+create trigger schoolpro_sync_application_sequence_from_student
+ after insert or update of school_id,application_number on public.schoolpro_students
+ for each row execute function private.schoolpro_sync_application_sequence_from_student();

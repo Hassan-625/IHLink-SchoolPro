@@ -1,13 +1,23 @@
 import {cachedSchoolAccess,saveSchoolAccess,schoolAccessRequest} from '@/lib/schoolAccessCache';
 import {getSchoolMembership} from '@/lib/schoolMembershipCache';
-import {useEffect,useState} from 'react';
+import {createContext,createElement,useContext,useEffect,useState,type ReactNode} from 'react';
 import {useLocation} from 'react-router-dom';
 import {supabase} from '@/lib/supabase';
 import {useAuth} from '@/context/AuthContext';
 import '@/lib/browserLifecycleDiagnostics';
 export type SchoolContext={schoolId:string|null;schoolName:string;role:string;loading:boolean;error:string|null};
 const empty:SchoolContext={schoolId:null,schoolName:'SchoolPro',role:'User',loading:false,error:null};
+const SchoolProContext=createContext<SchoolContext|null>(null);
+export function SchoolProContextProvider({children}:{children:ReactNode}){
+ const value=useSchoolProContextValue();
+ return createElement(SchoolProContext.Provider,{value},children);
+}
 export function useSchoolProContext():SchoolContext{
+ const value=useContext(SchoolProContext);
+ if(!value)throw new Error('useSchoolProContext must be used inside SchoolProContextProvider');
+ return value;
+}
+function useSchoolProContextValue():SchoolContext{
  const {user,profile,loading:authLoading}=useAuth();const {search,pathname}=useLocation();
  const rememberedPortal=user?localStorage.getItem('ihlink_schoolpro_portal_'+user.id):null;
  const sharedPortal=/^\/schoolpro\/(profile|report-card|transcript|receipts|invoices|payments|notifications)(\/|$)/.test(pathname);

@@ -59,11 +59,11 @@ export function SchoolProAdmissions(){
   if(form.guardian_email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.guardian_email.trim()))return setNotice('Enter a valid parent / guardian email address.');
   setBusy(true);
   try{
-   const applicationNumber='APP-'+Date.now().toString().slice(-8);
    const profile=Object.fromEntries(Object.entries(form).map(([key,value])=>[key,typeof value==='string'?(value.trim()||null):value]));
-   const payload={...profile,class_id:selectedClass.id,class_applied:selectedClass.name+(selectedClass.arm?' '+selectedClass.arm:''),school_id:ctx.schoolId,applicant_name:[form.first_name.trim(),form.middle_name.trim(),form.last_name.trim()].filter(Boolean).join(' '),application_number:applicationNumber,status:'pending'};
-   const r=await supabase.from('schoolpro_admissions').insert(payload);
+   const payload={...profile,class_id:selectedClass.id,class_applied:selectedClass.name+(selectedClass.arm?' '+selectedClass.arm:''),school_id:ctx.schoolId,applicant_name:[form.first_name.trim(),form.middle_name.trim(),form.last_name.trim()].filter(Boolean).join(' '),status:'pending'};
+   const r=await supabase.from('schoolpro_admissions').insert(payload).select('application_number').single();
    if(r.error)throw r.error;
+   const applicationNumber=r.data?.application_number||'Application saved';
    setNotice('Application registered: '+applicationNumber+'. Continue in the Admissions Officer Workspace to review requirements, documents, screening and offers.');
    setForm({...initialForm});
    await load();

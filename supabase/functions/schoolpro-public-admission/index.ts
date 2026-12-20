@@ -147,7 +147,13 @@ Deno.serve(async (req) => {
       console.error('Public admissions RPC failed.');
       return reply({ error: 'The application could not be submitted. Please try again.' }, 500, origin);
     }
-    return reply({ application_number: data?.application_number, public_token: data?.public_token }, 200, origin);
+    const applicationId = typeof data?.application_id === 'string' ? data.application_id : '';
+    const stored = applicationId ? await admin.from('schoolpro_admissions').select('application_number').eq('id', applicationId).eq('school_id', school).maybeSingle() : null;
+    if (stored?.error || !stored?.data?.application_number) {
+      console.error('Public admission reference could not be confirmed.');
+      return reply({ error: 'The application was received but its reference could not be confirmed. Please contact the school.' }, 500, origin);
+    }
+    return reply({ application_number: stored.data.application_number, public_token: data?.public_token }, 200, origin);
   } catch {
     console.error('Public admissions gateway failed.');
     return reply({ error: 'The application could not be submitted. Please try again.' }, 500, origin);

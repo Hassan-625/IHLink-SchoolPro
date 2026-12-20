@@ -3,6 +3,9 @@ import {readFileSync} from 'node:fs';
 import './test-schoolpro-tenant-scope-migration.mjs';
 
 const source=readFileSync('src/context/AuthContext.tsx','utf8');
+assert.match(source,/const AUTH_SNAPSHOT_TTL\\s*=\\s*5\\s*\\*\\s*60\\s*\\*\\s*1000/,'fresh verified account snapshots should suppress repeat access queries for five minutes');
+assert.match(source,/if \\(!forceRefresh\\) return/,'initial document navigation should reuse a fresh account snapshot without repeating access queries');
+assert.match(source,/loadProfile\\(nextSession, event !== "INITIAL_SESSION"\\)/,'explicit sign-in and profile changes must force fresh account authorization data');
 assert.match(source,/let authEventVersion\s*=\s*0/,'auth events need a monotonic generation');
 assert.match(source,/let profileRequestVersion\s*=\s*0/,'profile loads need a monotonic generation');
 assert.match(source,/const requestVersion\s*=\s*\+\+profileRequestVersion/,'each profile load must supersede prior loads');

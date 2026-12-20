@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 type SchoolMembership={id:string;school_id:string;role:string;schoolpro_schools?:{name?:string}|null}|null;
 const memberships=new Map<string,Promise<SchoolMembership>>();
 const PREFIX="ihlink.schoolpro.membership:";
-const TTL=30*60*1000;
+const TTL=5*60*1000;
 function readMembership(key:string):SchoolMembership|undefined{
  try{const raw=typeof window!=="undefined"?sessionStorage.getItem(PREFIX+key):null;if(!raw)return;const saved=JSON.parse(raw) as {expires:number;value:SchoolMembership};if(saved.expires<=Date.now()){sessionStorage.removeItem(PREFIX+key);return;}return saved.value;}catch{return;}
 }

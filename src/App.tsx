@@ -131,7 +131,7 @@ const studentViews=["results","fees","attendance","timetable","exam-timetable","
 
 export default function App(){
  const location=useLocation();
- return <NativeAppShell><Routes key={location.pathname}>
+ return <NativeAppShell><Routes location={location} key={`${location.pathname}:${location.key}`}>
   <Route path="/auth/handoff" element={<AuthHandoffPage/>}/>
   <Route path="/" element={<Navigate to="/schoolpro" replace/>}/>
   <Route path="/schoolpro" element={isNativeApp()?<NativeAppHome/>:<SchoolProHome/>}/>

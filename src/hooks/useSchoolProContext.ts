@@ -4,6 +4,7 @@ import {useEffect,useState} from 'react';
 import {useLocation} from 'react-router-dom';
 import {supabase} from '@/lib/supabase';
 import {useAuth} from '@/context/AuthContext';
+import '@/lib/browserLifecycleDiagnostics';
 export type SchoolContext={schoolId:string|null;schoolName:string;role:string;loading:boolean;error:string|null};
 const empty:SchoolContext={schoolId:null,schoolName:'SchoolPro',role:'User',loading:false,error:null};
 export function useSchoolProContext():SchoolContext{
@@ -21,10 +22,10 @@ export function useSchoolProContext():SchoolContext{
  const [state,setState]=useState<SchoolContext&{key:string}>(()=>{const cached=cachedSchoolAccess<SchoolContext>('context:'+key,true);return cached?{...cached,key}:{...empty,key:'',loading:true}});
  useEffect(()=>{const refresh=()=>setRevision(v=>v+1);window.addEventListener('ihlink:school-refresh',refresh);return()=>window.removeEventListener('ihlink:school-refresh',refresh);},[]);
  useEffect(()=>{
-  let current=true;if(profile?.role==='super_admin'&&user&&valid)localStorage.setItem('ihlink_schoolpro_admin_school_'+user.id,valid);setState(previous=>!authLoading&&user&&previous.key===key&&previous.schoolId?previous:{...empty,key,loading:authLoading||Boolean(user&&supabase)});
+  let current=true;window.dispatchEvent(new CustomEvent("ihlink:school-context-diagnostic",{detail:{name:"context-effect-start"}}));if(profile?.role==='super_admin'&&user&&valid)localStorage.setItem('ihlink_schoolpro_admin_school_'+user.id,valid);setState(previous=>!authLoading&&user&&previous.key===key&&previous.schoolId?previous:{...empty,key,loading:authLoading||Boolean(user&&supabase)});
   if(authLoading||!supabase||!user)return()=>{current=false};
   const db=supabase;const uid=user.id;
-  const commit=(value:SchoolContext)=>{if(!current)return;if(value.schoolId){localStorage.setItem(storageKey,value.schoolId);if(portalScope!=='general')localStorage.setItem('ihlink_schoolpro_portal_'+uid,portalScope);saveSchoolAccess('context:'+uid+':'+value.schoolId+':'+portalScope,value);}saveSchoolAccess('context:'+key,value);setState({...value,key});};
+  const commit=(value:SchoolContext)=>{if(!current)return;window.dispatchEvent(new CustomEvent("ihlink:school-context-diagnostic",{detail:{name:`context-commit:${value.schoolId?"resolved":"empty"}:${value.error?"error":"ok"}`}}));if(value.schoolId){localStorage.setItem(storageKey,value.schoolId);if(portalScope!=='general')localStorage.setItem('ihlink_schoolpro_portal_'+uid,portalScope);saveSchoolAccess('context:'+uid+':'+value.schoolId+':'+portalScope,value);}saveSchoolAccess('context:'+key,value);setState({...value,key});};
   void schoolAccessRequest<SchoolContext>('context:'+key,async()=>{
    if(profile?.role==='super_admin'&&selected){const r=await db.from('schoolpro_schools').select('id,name').eq('id',selected).maybeSingle();if(r.error)throw r.error;if(r.data){return ({schoolId:r.data.id,schoolName:r.data.name,role:'Super Administrator',loading:false,error:null});}return ({schoolId:null,schoolName:'Select a school',role:'Super Administrator',loading:false,error:'The selected school is unavailable. Choose a school from the Super Admin workspace selector.'});}
    // Platform Super Admin is a global identity, never a school owner/member fallback.
@@ -63,7 +64,7 @@ export function useSchoolProContext():SchoolContext{
    if(selected&&!valid){localStorage.removeItem(storageKey);setRevision(v=>v+1);}
    return ({...empty,error:selected?'This school workspace is not linked to your account.':null});
   }).then(commit).catch(()=>commit({...empty,error:'School access could not be loaded. Please try again.'}));
-  return()=>{current=false};
+  return()=>{current=false;window.dispatchEvent(new CustomEvent("ihlink:school-context-diagnostic",{detail:{name:"context-effect-cleanup"}}));};
  },[key,profile?.role,authLoading,revision,studentPortal,parentPortal,staffPortal]);
  const cached=cachedSchoolAccess<SchoolContext>('context:'+key,true);return state.key===key?state:cached?{...cached,loading:false}:{...empty,loading:authLoading||Boolean(user)};
 }

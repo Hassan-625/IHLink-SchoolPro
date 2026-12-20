@@ -134,6 +134,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const { data: listener } = client.auth.onAuthStateChange(
       (event, nextSession) => {
+        window.dispatchEvent(new CustomEvent("ihlink:auth-diagnostic", { detail: { name: `auth:${event}:${nextSession?.user ? "session" : "no-session"}` } }));
         // Token rotation is not a new sign-in. Keep the access token current,
         // but preserve the existing User object identity. Many module effects
         // depend on user; replacing it during a routine token refresh can

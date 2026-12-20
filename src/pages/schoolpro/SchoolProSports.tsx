@@ -38,7 +38,7 @@ export function SchoolProSports(){
  const [resultHistory,setResultHistory]=useState<ResultHistory[]>([]),[fixtureAudit,setFixtureAudit]=useState<FixtureAudit[]>([]);
  const [events,setEvents]=useState<{id:string;title:string;event_type:string;status:string}[]>([]),[competitionEntries,setCompetitionEntries]=useState<CompetitionEntry[]>([]);
  const [message,setMessage]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false);
- const draftScope=`schoolpro:sports:${user?.id||'anonymous'}:${ctx.schoolId||'no-school}`;
+ const draftScope=`schoolpro:sports:${user?.id||'anonymous'}:${ctx.schoolId||'no-school'}`;
  const [teamForm,setTeamForm]=useSessionDraftState(draftScope+':team-form',{name:'',sport:'',age_group:'',section_key:'',house_id:'',exclusive_membership:true});
  const [coachForm,setCoachForm]=useSessionDraftState(draftScope+':coach-form',{team_id:'',member_id:''});
  const [memberForm,setMemberForm]=useSessionDraftState(draftScope+':member-form',{team_id:'',student_id:''});

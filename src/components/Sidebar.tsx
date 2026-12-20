@@ -144,6 +144,7 @@ export function DashboardLayout({
               <div className="space-y-0.5">
                 {section.items.map((item) => (
                   <Link
+                    reloadDocument
                     key={item.href}
                     to={item.href}
                     onClick={() => setMobileOpen(false)}

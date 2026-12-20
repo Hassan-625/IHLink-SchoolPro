@@ -58,15 +58,17 @@ export const schoolSections:SidebarSection[]=[
  {title:'Student Welfare & Care',items:[
   {label:'Student Concerns & Discipline',href:'/schoolpro/discipline',icon:<MessageSquareWarning className="w-4 h-4"/>},
   {label:'Family Behaviour Updates',href:'/schoolpro/family-behaviour-management',icon:<ShieldCheck className="w-4 h-4"/>},
-  {label:'Clinic & Health',href:'/schoolpro/medical',icon:<HeartPulse className="w-4 h-4"/>},
+  {label:'Student Health Management',href:'/schoolpro/medical',icon:<HeartPulse className="w-4 h-4"/>},
   {label:'First Aid Register',href:'/schoolpro/first-aid',icon:<HeartPulse className="w-4 h-4"/>},
-  {label:'Sickness Reports & Medical Profiles',href:'/schoolpro/sickness-reports',icon:<HeartPulse className="w-4 h-4"/>},
-  {label:'Parent Care & Health Responses',href:'/schoolpro/care-management',icon:<HeartPulse className="w-4 h-4"/>},
-  {label:'Parent Meeting Requests',href:'/schoolpro/meeting-requests',icon:<CalendarClock className="w-4 h-4"/>},
+  {label:'Student Sickness Reports & Health Profiles',href:'/schoolpro/sickness-reports',icon:<HeartPulse className="w-4 h-4"/>},
+  {label:'Student Health Updates & Parent Responses',href:'/schoolpro/care-management',icon:<HeartPulse className="w-4 h-4"/>},
   {label:'Parent Consent Forms',href:'/schoolpro/consent-management',icon:<ClipboardCheck className="w-4 h-4"/>},
   {label:'Student Documents & Certificates',href:'/schoolpro/documents',icon:<FileText className="w-4 h-4"/>},
-  {label:'Announcements',href:'/schoolpro/announcements',icon:<MessageSquare className="w-4 h-4"/>},
-  {label:'School Calendar',href:'/schoolpro/calendar',icon:<CalendarDays className="w-4 h-4"/>}
+ ]},
+ {title:'Events & Parent Communication',items:[
+  {label:'Events & School Calendar',href:'/schoolpro/calendar',icon:<CalendarDays className="w-4 h-4"/>},
+  {label:'Parent Meeting Requests',href:'/schoolpro/meeting-requests',icon:<CalendarClock className="w-4 h-4"/>},
+  {label:'School Announcements',href:'/schoolpro/announcements',icon:<MessageSquare className="w-4 h-4"/>}
  ]},
  {title:'Campus, Transport & Activities',items:[
   {label:'Transport',href:'/schoolpro/transport',icon:<Bus className="w-4 h-4"/>},
@@ -118,8 +120,8 @@ export const parentSections:SidebarSection[]=[{title:'Parent / Guardian',items:[
  {label:'School Calendar',href:'/schoolpro/parent-calendar',icon:<CalendarDays className="w-4 h-4"/>},
  {label:'Activities & Competitions',href:'/schoolpro/parent-activities',icon:<GraduationCap className="w-4 h-4"/>},
  {label:'Student Care & Concerns',href:'/schoolpro/parent-concerns',icon:<MessageSquareWarning className="w-4 h-4"/>},
- {label:'Health Updates',href:'/schoolpro/parent-health',icon:<HeartPulse className="w-4 h-4"/>},
- {label:'Report a Child Sickness',href:'/schoolpro/parent-sickness',icon:<HeartPulse className="w-4 h-4"/>},
+ {label:'Student Health Updates',href:'/schoolpro/parent-health',icon:<HeartPulse className="w-4 h-4"/>},
+ {label:'Report Student Sickness',href:'/schoolpro/parent-sickness',icon:<HeartPulse className="w-4 h-4"/>},
  {label:'Behaviour & Wellbeing',href:'/schoolpro/parent-behaviour',icon:<ShieldCheck className="w-4 h-4"/>},
  {label:'Notifications',href:'/schoolpro/notifications',icon:<Bell className="w-4 h-4"/>},
  {label:'My profile',href:'/schoolpro/profile',icon:<UserCog className="w-4 h-4"/>},

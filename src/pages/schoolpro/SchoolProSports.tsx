@@ -1,4 +1,5 @@
 import {useCallback,useEffect,useMemo,useState} from 'react';
+import {useSessionDraftState} from '@/hooks/useSessionDraftState';
 import {useAuth} from '@/context/AuthContext';
 import {useSchoolProContext} from '@/hooks/useSchoolProContext';
 import {supabase} from '@/lib/supabase';
@@ -37,13 +38,17 @@ export function SchoolProSports(){
  const [resultHistory,setResultHistory]=useState<ResultHistory[]>([]),[fixtureAudit,setFixtureAudit]=useState<FixtureAudit[]>([]);
  const [events,setEvents]=useState<{id:string;title:string;event_type:string;status:string}[]>([]),[competitionEntries,setCompetitionEntries]=useState<CompetitionEntry[]>([]);
  const [message,setMessage]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false);
- const [teamForm,setTeamForm]=useState({name:'',sport:'',age_group:'',section_key:'',house_id:'',exclusive_membership:true});
- const [coachForm,setCoachForm]=useState({team_id:'',member_id:''}),[memberForm,setMemberForm]=useState({team_id:'',student_id:''}),[visibleStudentIds,setVisibleStudentIds]=useState<string[]>([]),[studentFilterActive,setStudentFilterActive]=useState(false);
- const [sessionForm,setSessionForm]=useState({team_id:'',title:'',starts_at:'',ends_at:'',venue:'',details:''});
- const [fixtureForm,setFixtureForm]=useState({event_id:'',home_entry_id:'',away_entry_id:'',home_team_id:'',away_team_id:'',scheduled_at:'',venue:''});
- const [resultForm,setResultForm]=useState({fixture_id:'',home_score:'',away_score:'',notes:'',complete:true});
- const [search,setSearch]=useState('');
- const [scheduleDrafts,setScheduleDrafts]=useState<Record<string,string>>({});
+ const draftScope=`schoolpro:sports:${user?.id||'anonymous'}:${ctx.schoolId||'no-school}`;
+ const [teamForm,setTeamForm]=useSessionDraftState(draftScope+':team-form',{name:'',sport:'',age_group:'',section_key:'',house_id:'',exclusive_membership:true});
+ const [coachForm,setCoachForm]=useSessionDraftState(draftScope+':coach-form',{team_id:'',member_id:''});
+ const [memberForm,setMemberForm]=useSessionDraftState(draftScope+':member-form',{team_id:'',student_id:''});
+ const [visibleStudentIds,setVisibleStudentIds]=useSessionDraftState<string[]>(draftScope+':visible-students',[]);
+ const [studentFilterActive,setStudentFilterActive]=useSessionDraftState(draftScope+':student-filter-active',false);
+ const [sessionForm,setSessionForm]=useSessionDraftState(draftScope+':session-form',{team_id:'',title:'',starts_at:'',ends_at:'',venue:'',details:''});
+ const [fixtureForm,setFixtureForm]=useSessionDraftState(draftScope+':fixture-form',{event_id:'',home_entry_id:'',away_entry_id:'',home_team_id:'',away_team_id:'',scheduled_at:'',venue:''});
+ const [resultForm,setResultForm]=useSessionDraftState(draftScope+':result-form',{fixture_id:'',home_score:'',away_score:'',notes:'',complete:true});
+ const [search,setSearch]=useSessionDraftState(draftScope+':search','');
+ const [scheduleDrafts,setScheduleDrafts]=useSessionDraftState<Record<string,string>>(draftScope+':schedule-drafts',{});
  useEffect(()=>{
   if(!supabase||!ctx.schoolId||!user?.id){setHasGamesPermission(false);return;}
   setHasGamesPermission(false);
@@ -97,7 +102,9 @@ export function SchoolProSports(){
    setHouses([]);setStudentClasses([]);setStaff([]);setEvents([]);setCompetitionEntries([]);
   }
  },[ctx.schoolId,canManage]);
- useEffect(()=>{setTeams([]);setHouses([]);setStaff([]);setStudents([]);setCoaches([]);setRoster([]);setSessions([]);setFixtures([]);setResultHistory([]);setFixtureAudit([]);setCompetitionEntries([]);void load()},[load]);
+ // Keep the last successful records visible while background refreshes run. Drafted work
+ // is stored per user and school so document navigation cannot silently discard it.
+ useEffect(()=>{void load()},[load]);
  const teamName=(id:string)=>teams.find(t=>t.id===id)?.name||'Team';
  const staffName=(id:string)=>{const s=staff.find(x=>x.id===id);return [s?.profile?.first_name,s?.profile?.last_name].filter(Boolean).join(' ')||s?.profile?.email||'Teaching staff';};
  const studentName=(id:string)=>{const s=students.find(x=>x.id===id);return s?[s.first_name,s.middle_name,s.last_name].filter(Boolean).join(' '):'Student';};

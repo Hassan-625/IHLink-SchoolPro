@@ -38,7 +38,7 @@ export function SchoolProResults(){
  const [importRows,setImportRows]=useState<any[]>([]); const [importFile,setImportFile]=useState("");
  const [scoreForm,setScoreForm]=useState({studentId:rememberedStudentId,subjectId:"",term:"First Term",session:"",schemeId:"",scores:{} as Record<string,string>});
  const scoreDraftKey="ihlink.schoolpro.score-draft:"+String(user?.id||"")+":"+String(ctx.schoolId||"");
- const [scoreDraftReady,setScoreDraftReady]=useState(false);
+ const [scoreDraftReadyKey,setScoreDraftReadyKey]=useState("");
  useEffect(()=>{
   if(!user?.id||!ctx.schoolId)return;
   let draft:{studentId?:string;subjectId?:string;term?:string;session?:string;schemeId?:string;scores?:Record<string,string>}|null=null;
@@ -46,12 +46,12 @@ export function SchoolProResults(){
   if(draft&&(!activeSchoolSession||!draft.session||draft.session===activeSchoolSession)){
    setScoreForm(current=>({...current,...draft,scores:draft.scores||{}}));
   }
-  setScoreDraftReady(true);
+  setScoreDraftReadyKey(scoreDraftKey);
  },[scoreDraftKey,user?.id,ctx.schoolId]);
  useEffect(()=>{
-  if(!scoreDraftReady||!user?.id||!ctx.schoolId||!scoreForm.session)return;
+  if(scoreDraftReadyKey!==scoreDraftKey||!user?.id||!ctx.schoolId||!scoreForm.session)return;
   try{sessionStorage.setItem(scoreDraftKey,JSON.stringify(scoreForm));}catch{/* Draft recovery is best-effort if browser storage is unavailable. */}
- },[scoreDraftReady,scoreDraftKey,scoreForm,user?.id,ctx.schoolId]); const [pinStudent,setPinStudent]=useState(""); const [generatedPin,setGeneratedPin]=useState(""); const [gradeScale,setGradeScale]=useState<any[]>([]); const [gradeForm,setGradeForm]=useState({id:"",label:"",min:"",max:"",remark:"",overall_remark:"",position:"0",active:true});
+ },[scoreDraftReadyKey,scoreDraftKey,scoreForm,user?.id,ctx.schoolId]); const [pinStudent,setPinStudent]=useState(""); const [generatedPin,setGeneratedPin]=useState(""); const [gradeScale,setGradeScale]=useState<any[]>([]); const [gradeForm,setGradeForm]=useState({id:"",label:"",min:"",max:"",remark:"",overall_remark:"",position:"0",active:true});
  const handleVisibleStudents=useCallback((ids:string[])=>{setVisibleStudentIds(previous=>previous.length===ids.length&&previous.every((id,index)=>id===ids[index])?previous:ids);},[]);
  const userName=profile?[profile.first_name,profile.last_name].filter(Boolean).join(" ")||profile.email:"School User";
  const loadSchools=useCallback(async()=>{if(!supabase||!user||ctx.loading)return;if(ctx.schoolId){setSchools([{id:ctx.schoolId,name:ctx.schoolName}]);setSchoolId(ctx.schoolId);}else{setSchools([]);setSchoolId("");}},[user,ctx.loading,ctx.schoolId,ctx.schoolName]);

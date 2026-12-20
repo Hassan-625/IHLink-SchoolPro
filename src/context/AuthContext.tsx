@@ -86,16 +86,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setLoading(false);
         return;
       }
+      const snapshotKey = "ihlink.schoolpro.auth-snapshot:" + current.user.id;
+      // Rehydrate this browser tab's last verified snapshot immediately after a
+      // document navigation. It is a UX cache only; fresh server data replaces it.
+      try {
+        const raw = sessionStorage.getItem(snapshotKey);
+        if (raw) {
+          const snapshot = JSON.parse(raw) as { profile: UserProfile | null; adminAccess: AdminProductAccess[]; serviceAccess: CustomerServiceAccess[]; savedAt: number };
+          if (Date.now() - snapshot.savedAt < 30 * 60 * 1000) {
+            setProfile(snapshot.profile);
+            setAdminAccess(snapshot.adminAccess || []);
+            setServiceAccess(snapshot.serviceAccess || []);
+            setLoading(false);
+          }
+        }
+      } catch { /* Continue with authoritative server lookup if storage is unavailable. */ }
       const [{ data }, { data: accessRows }, { data: serviceRows }] = await Promise.all([
         client.from("profiles").select("*").eq("id", current.user.id).maybeSingle(),
         client.from("admin_product_access").select("product,can_view,can_edit,can_approve,can_delete,can_manage,can_use_website_builder,can_use_command_center").eq("user_id", current.user.id),
         client.from("customer_service_access").select("product,status,plan_name").eq("user_id", current.user.id),
       ]);
       if (active && requestVersion === profileRequestVersion) {
-        setProfile((data as UserProfile | null) || null);
-        setAdminAccess((accessRows || []) as AdminProductAccess[]);
-        setServiceAccess((serviceRows || []) as CustomerServiceAccess[]);
+        const nextProfile = (data as UserProfile | null) || null;
+        const nextAdminAccess = (accessRows || []) as AdminProductAccess[];
+        const nextServiceAccess = (serviceRows || []) as CustomerServiceAccess[];
+        setProfile(nextProfile);
+        setAdminAccess(nextAdminAccess);
+        setServiceAccess(nextServiceAccess);
         setLoading(false);
+        try {
+          sessionStorage.setItem(snapshotKey, JSON.stringify({ profile: nextProfile, adminAccess: nextAdminAccess, serviceAccess: nextServiceAccess, savedAt: Date.now() }));
+        } catch { /* Storage is optional; the live session remains authoritative. */ }
       }
     };
 

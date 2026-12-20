@@ -134,8 +134,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const { data: listener } = client.auth.onAuthStateChange(
       (event, nextSession) => {
-        // Token rotation is not a new sign-in. Keep the authenticated session
-        // current without repeating profile, membership, activation, or access queries.
+        // Token rotation is not a new sign-in. Keep the access token current,
+        // but preserve the existing User object identity. Many module effects
+        // depend on user; replacing it during a routine token refresh can
+        // restart data loading and discard unfinished in-memory work.
+        if (event === "TOKEN_REFRESHED" && nextSession?.user) {
+          setSession((current) => current?.user?.id === nextSession.user.id
+            ? { ...nextSession, user: current.user }
+            : nextSession);
+          return;
+        }
         setSession(nextSession);
         if (!nextSession?.user) {
           authEventVersion++;

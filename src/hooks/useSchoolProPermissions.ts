@@ -45,7 +45,7 @@ export function useSchoolProPermissions(){
   const cached=cachedSchoolAccess<PermissionCache>('permissions:'+key,true);
 
   setState(cached
-   ?{key,permissions:cached.data||[],loading:false,error:cached.permissionErrorMessage(error)||null}
+   ?{key,permissions:cached.data||[],loading:false,error:cached.error?.message||null}
    :{key,permissions:[],loading:true,error:null});
 
   if(ctx.loading)return;

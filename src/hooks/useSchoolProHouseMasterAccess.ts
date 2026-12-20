@@ -27,8 +27,9 @@ export function useSchoolProHouseMasterAccess(enabled=true){
   const db=supabase;
   void schoolAccessRequest(key,async()=>{
    const {data,error}=await db.rpc('schoolpro_house_master_roster',{p_school:ctx.schoolId});
-   return {allowed:!error&&Array.isArray(data)&&data.length>0,error:error?.message||null} satisfies HouseAccess;
-  }).then(value=>{if(active)setState({key,value,loading:false})});
+   if(error)throw error;
+   return {allowed:Array.isArray(data)&&data.length>0,error:null} satisfies HouseAccess;
+  }).then(value=>{if(active)setState({key,value,loading:false})}).catch(error=>{if(active)setState({key,value:{allowed:false,error:error?.message||'House access could not be checked.'},loading:false})});
   return()=>{active=false};
  },[key,ctx.loading,ctx.schoolId,ctx.role,user?.id,profile?.role,enabled]);
  return {

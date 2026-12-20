@@ -202,3 +202,46 @@ drop trigger if exists schoolpro_sync_application_sequence_from_student on publi
 create trigger schoolpro_sync_application_sequence_from_student
  after insert or update of school_id,application_number on public.schoolpro_students
  for each row execute function private.schoolpro_sync_application_sequence_from_student();
+
+-- Admission numbers and application numbers are distinct identifiers.
+-- Let the existing admission-number trigger allocate the student admission number.
+create or replace function public.admit_schoolpro_applicant(p_application uuid)
+returns uuid language plpgsql security definer set search_path=''
+as $function$
+declare a public.schoolpro_admissions; sid uuid; v_class uuid; v_count integer;
+begin
+ select * into a from public.schoolpro_admissions where id=p_application for update;
+ if a.id is null then raise exception 'Application not found'; end if;
+ if not private.schoolpro_module_allowed(a.school_id,'admissions') then raise exception 'Module permission denied: admissions'; end if;
+ if a.admitted_student_id is not null then
+  if not exists(select 1 from public.schoolpro_students s where s.id=a.admitted_student_id and s.school_id=a.school_id) then
+   raise exception 'Existing admitted student is not valid for this school';
+  end if;
+  return a.admitted_student_id;
+ end if;
+ v_class:=null;
+ if a.class_id is not null then
+  select c.id into v_class from public.schoolpro_classes c where c.id=a.class_id and c.school_id=a.school_id and c.archived_at is null;
+  if not found then raise exception 'Application class assignment is invalid for this school'; end if;
+ elsif nullif(btrim(a.class_applied),'') is not null then
+  select count(*),min(c.id) into v_count,v_class from public.schoolpro_classes c
+  where c.school_id=a.school_id and c.archived_at is null and (
+   lower(btrim(c.name))=lower(btrim(a.class_applied))
+   or lower(btrim(c.name||case when nullif(btrim(c.arm),'') is null then '' else ' '||btrim(c.arm) end))=lower(btrim(a.class_applied))
+  );
+  if v_count<>1 then v_class:=null; end if;
+ end if;
+ insert into public.schoolpro_students(
+  school_id,admission_number,first_name,last_name,class_name,class_id,gender,date_of_birth,
+  guardian_name,guardian_phone,guardian_email,status
+ ) values(
+  a.school_id,null,
+  coalesce(nullif(btrim(a.first_name),''),nullif(split_part(btrim(a.applicant_name),' ',1),''),'Student'),
+  coalesce(nullif(btrim(a.last_name),''),'Student'),
+  coalesce(nullif(btrim(a.class_applied),''),'Unassigned'),v_class,a.gender,a.date_of_birth,
+  a.guardian_name,a.guardian_contact,nullif(lower(btrim(coalesce(a.guardian_email,''))),''),'active'
+ ) returning id into sid;
+ update public.schoolpro_admissions set status='admitted',reviewed_by=auth.uid(),reviewed_at=now(),admitted_student_id=sid where id=a.id;
+ return sid;
+end;
+$function$;

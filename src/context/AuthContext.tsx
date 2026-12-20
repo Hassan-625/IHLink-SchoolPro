@@ -60,6 +60,7 @@ interface AuthValue {
 
 const AuthContext = createContext<AuthValue | undefined>(undefined);
 const REMEMBER_KEY = "ih_remember_device";
+const AUTH_SNAPSHOT_TTL = 5 * 60 * 1000;
 if (typeof window !== "undefined") {
   window.addEventListener("ihlink:account-change", () => {
     try {
@@ -86,7 +87,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let authEventVersion = 0;
     let profileRequestVersion = 0;
 
-    const loadProfile = async (current: Session | null) => {
+    const loadProfile = async (current: Session | null, forceRefresh = false) => {
       const requestVersion = ++profileRequestVersion;
       setSession(current);
       if (!current?.user) {
@@ -103,11 +104,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const raw = sessionStorage.getItem(snapshotKey);
         if (raw) {
           const snapshot = JSON.parse(raw) as { profile: UserProfile | null; adminAccess: AdminProductAccess[]; serviceAccess: CustomerServiceAccess[]; savedAt: number };
-          if (Date.now() - snapshot.savedAt < 30 * 60 * 1000) {
+          if (Date.now() - snapshot.savedAt < AUTH_SNAPSHOT_TTL) {
             setProfile(snapshot.profile);
             setAdminAccess(snapshot.adminAccess || []);
             setServiceAccess(snapshot.serviceAccess || []);
             setLoading(false);
+            if (!forceRefresh) return;
           }
         }
       } catch { /* Continue with authoritative server lookup if storage is unavailable. */ }
@@ -160,7 +162,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setServiceAccess([]);
         setLoading(true);
         window.setTimeout(() => {
-          if (active && eventVersion === authEventVersion) void loadProfile(nextSession);
+          if (active && eventVersion === authEventVersion) void loadProfile(nextSession, event !== "INITIAL_SESSION");
         }, 0);
       },
     );

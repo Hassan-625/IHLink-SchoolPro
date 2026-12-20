@@ -47,7 +47,7 @@ export function SchoolProStaffAssessment(){
   ]);
   const issue=memberResult.error||contactResult.error||criteriaResult.error||assessmentResult.error;
   if(issue){setError(customerMessage(issue.message));setMembers([]);setAssessments([]);setLoading(false);return;}
-  const contactByUser=new Map((contactResult.data||[]).map((contact:any)=>[contact.user_id,contact]));
+  const contactByUser=new Map<string,{first_name:string|null;last_name:string|null}>((contactResult.data||[]).map((contact:any)=>[contact.user_id,{first_name:contact.first_name,last_name:contact.last_name}]));
   setMembers((memberResult.data||[]).map((member:any)=>{const contact=contactByUser.get(member.user_id);return contact?{...member,profile:{...(member.profile||{}),first_name:contact.first_name||member.profile?.first_name,last_name:contact.last_name||member.profile?.last_name}}:member;}) as unknown as Member[]);
   setCriteria(criteriaResult.data?.length?(criteriaResult.data as any[]).map(x=>({key:x.criterion_key,label:x.label,description:x.description||'',weight:Number(x.weight),sort_order:x.sort_order})):defaults);
   setAssessments((assessmentResult.data||[]) as Assessment[]);setLoading(false);

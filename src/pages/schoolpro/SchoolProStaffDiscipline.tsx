@@ -23,12 +23,15 @@ export function SchoolProStaffDiscipline(){
  const [statusFilter,setStatusFilter]=useState('all'),[actionFilter,setActionFilter]=useState('all'),[search,setSearch]=useState('');
  const load=useCallback(async()=>{
   if(!supabase||!ctx.schoolId)return;
-  const [m,c]=await Promise.all([
+  const [m,c,contacts]=await Promise.all([
    supabase.from('schoolpro_members').select('id,user_id,role,status,employment_status,profile:profiles!schoolpro_members_user_id_fkey(first_name,last_name,email)').eq('school_id',ctx.schoolId).order('created_at'),
-   supabase.from('schoolpro_staff_disciplinary_cases').select('id,member_id,action_type,severity,summary,details,status,effective_at,staff_response,response_at,appeal_status,appeal_review_note,closure_note,created_at').eq('school_id',ctx.schoolId).order('created_at',{ascending:false}).limit(200)
+   supabase.from('schoolpro_staff_disciplinary_cases').select('id,member_id,action_type,severity,summary,details,status,effective_at,staff_response,response_at,appeal_status,appeal_review_note,closure_note,created_at').eq('school_id',ctx.schoolId).order('created_at',{ascending:false}).limit(200),
+   supabase.from('schoolpro_member_school_contacts').select('user_id,first_name,last_name').eq('school_id',ctx.schoolId)
   ]);
-  if(m.error||c.error){setMessage('Staff disciplinary records could not be loaded.');return;}
-  setMembers((m.data||[]) as Member[]);setCases((c.data||[]) as CaseRow[]);
+  if(m.error||c.error||contacts.error){setMessage('Staff disciplinary records could not be loaded.');return;}
+  const contactByUser=new Map((contacts.data||[]).map((contact:any)=>[contact.user_id,contact]));
+  const namedMembers=(m.data||[]).map((member:any)=>{const contact=contactByUser.get(member.user_id) as any;return contact?{...member,profile:[{...(member.profile?.[0]||{}),first_name:contact.first_name||member.profile?.[0]?.first_name,last_name:contact.last_name||member.profile?.[0]?.last_name}]}:member;});
+  setMembers(namedMembers as Member[]);setCases((c.data||[]) as CaseRow[]);
  },[ctx.schoolId]);
  useEffect(()=>{setMembers([]);setCases([]);setMessage('');void load();},[load]);
  const ownMemberIds=useMemo(()=>new Set(members.filter(m=>m.user_id===user?.id).map(m=>m.id)),[members,user?.id]);
@@ -63,7 +66,7 @@ export function SchoolProStaffDiscipline(){
  }
  return <ModulePage product="schoolpro" sections={schoolSections} title="Staff disciplinary management" description="Record investigations, warnings, performance concerns, suspension, dismissal, staff responses and appeals with an auditable case history." userName={ctx.schoolName} userRole={ctx.role}>
   {canManage&&<Card><h2 className="font-bold">Open a staff case</h2><div className="mt-3 grid gap-3 md:grid-cols-2">
-   <label className="text-sm font-semibold">Staff member<select className="mt-1 w-full rounded-xl border p-3" value={memberId} onChange={e=>setMemberId(e.target.value)}><option value="">Select active staff</option>{members.filter(m=>['dismissal','expulsion'].includes(action)?m.employment_status!=='dismissed':m.status==='active').map(m=><option key={m.id} value={m.id}>{memberNames.get(m.id)} · {label(m.role)} · {label(m.employment_status||m.status)}</option>)}</select></label>
+   <label className="text-sm font-semibold">Staff member<select className="mt-1 w-full rounded-xl border p-3" value={memberId} onChange={e=>setMemberId(e.target.value)}><option value="">Select active staff</option>{members.filter(m=>['active'].includes((m.status||'').toLowerCase())||['active'].includes((m.employment_status||'').toLowerCase())).filter(m=>!['dismissed','terminated','expelled','inactive'].includes((m.employment_status||'').toLowerCase())).map(m=><option key={m.id} value={m.id}>{memberNames.get(m.id)} · {label(m.role)} · {label(m.employment_status||m.status)}</option>)}</select></label>
    <label className="text-sm font-semibold">Action<select className="mt-1 w-full rounded-xl border p-3" value={action} onChange={e=>setAction(e.target.value)}>{['verbal_warning','query','written_warning','final_warning','investigation','performance_plan','suspension','dismissal','expulsion'].map(v=><option key={v} value={v}>{label(v)}</option>)}</select></label>
    <label className="text-sm font-semibold">Severity<select className="mt-1 w-full rounded-xl border p-3" value={severity} onChange={e=>setSeverity(e.target.value)}>{['low','moderate','high','critical'].map(v=><option key={v} value={v}>{label(v)}</option>)}</select></label>
    <label className="text-sm font-semibold md:col-span-2">Case summary<input className="mt-1 w-full rounded-xl border p-3" maxLength={500} value={summary} onChange={e=>setSummary(e.target.value)} placeholder="Brief, factual summary (10–500 characters)"/></label>

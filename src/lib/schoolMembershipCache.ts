@@ -25,3 +25,4 @@ export function clearSchoolMembershipCache(){
  memberships.clear();try{if(typeof window!=="undefined")for(let i=sessionStorage.length-1;i>=0;i--){const key=sessionStorage.key(i);if(key?.startsWith(PREFIX))sessionStorage.removeItem(key);}}catch{/* Ignore unavailable storage. */}
 }
 if(typeof window!=="undefined")window.addEventListener("ihlink:account-change",clearSchoolMembershipCache);
+ window.addEventListener("ihlink:school-refresh",clearSchoolMembershipCache);

@@ -103,6 +103,7 @@ jobs:
       - run: node scripts/schoolpro-account-access-test.mjs
       - run: node scripts/test-schoolpro-member-profile-correction.mjs
       - run: node scripts/test-auth-profile-race.mjs
+      - run: node scripts/test-auth-token-refresh-stability.mjs
       - run: node --check scripts/test-schoolpro-tenant-isolation-live.mjs
       - run: node scripts/test-schoolpro-family-report-media-policy.mjs
       - run: node scripts/test-schoolpro-operational-tenant-integrity.mjs

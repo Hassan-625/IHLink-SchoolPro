@@ -237,7 +237,7 @@ export function DashboardLayout({
 
         {/* Content */}
         <main className="flex-1 min-w-0 p-3 sm:p-6 lg:p-8 overflow-y-auto">
-          <div className="max-w-[1280px] mx-auto animate-fade-in">
+          <div key={location.pathname} className="max-w-[1280px] mx-auto animate-fade-in">
             {scopedChildren}
           </div>
         </main>

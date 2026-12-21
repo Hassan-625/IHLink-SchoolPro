@@ -43,12 +43,16 @@ begin
   if auth.uid() is null then raise exception 'Authentication required'; end if;
   select school_id into v_school from public.schoolpro_students where id=p_student;
   if v_school is null or not (
-    private.is_admin(array['super_admin']::public.user_role[])
-    or public.schoolpro_member_can_manage(v_school)
-    or exists (
-      select 1 from public.schoolpro_members m
-      where m.school_id=v_school and m.user_id=auth.uid()
-        and m.role::text in ('administrator','proprietor','exam_officer','head_teacher','vice_principal','registrar')
+    private.has_school_access(
+      v_school,
+      array[
+        'proprietor'::public.school_member_role,
+        'administrator'::public.school_member_role,
+        'exam_officer'::public.school_member_role,
+        'head_teacher'::public.school_member_role,
+        'vice_principal'::public.school_member_role,
+        'registrar'::public.school_member_role
+      ]::public.school_member_role[]
     )
   ) then raise exception 'Not authorized to view examination history'; end if;
   return query select e.* from public.schoolpro_external_exam_history e
@@ -86,12 +90,16 @@ begin
   select school_id into v_school from public.schoolpro_students where id=p_student;
   if v_school is null then raise exception 'Student not found'; end if;
   if not (
-    private.is_admin(array['super_admin']::public.user_role[])
-    or public.schoolpro_member_can_manage(v_school)
-    or exists (
-      select 1 from public.schoolpro_members m
-      where m.school_id=v_school and m.user_id=auth.uid()
-        and m.role::text in ('administrator','proprietor','exam_officer','head_teacher','vice_principal','registrar')
+    private.has_school_access(
+      v_school,
+      array[
+        'proprietor'::public.school_member_role,
+        'administrator'::public.school_member_role,
+        'exam_officer'::public.school_member_role,
+        'head_teacher'::public.school_member_role,
+        'vice_principal'::public.school_member_role,
+        'registrar'::public.school_member_role
+      ]::public.school_member_role[]
     )
   ) then raise exception 'Not authorized to manage examination history'; end if;
   if p_exam_type not in ('common_entrance','jssce','waec','neco','gce','nabteb','other')

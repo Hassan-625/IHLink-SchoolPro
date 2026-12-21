@@ -13,7 +13,8 @@ import {SchoolStudentSelect} from '@/components/SchoolStudentSelect';
 import {SchoolStudentFilters} from '@/components/SchoolStudentFilters';
 
 type Child={id:string;first_name:string;middle_name?:string|null;last_name:string;class_name:string;class_id?:string|null};
-type Report={id:string;student_id:string;parent_user_id:string;reference_code:string;symptoms:string;started_on:string;severity:string;parent_notes:string|null;status:string;school_response:string|null;created_at:string};
+type Report={id:string;student_id:string;parent_user_id:string;reference_code:string;symptoms:string;started_on:string;severity:string;parent_notes:string|null;status:string;school_response:string|null;first_aid_record_id:string|null;created_at:string};
+type FirstAidLink={id:string;student_id:string|null;incident_at:string;incident_type:string;severity:string;status:string};
 type Profile={id:string;student_id:string;allergies:string|null;disabilities_or_support_needs:string|null;recurrent_illnesses:string|null;blood_group:string|null;emergency_notes:string|null;updated_at?:string};
 const name=(s?:Child)=>s?[s.first_name,s.middle_name,s.last_name].filter(Boolean).join(' '):'Student';
 const date=(v:string)=>new Date(v).toLocaleString('en-NG',{dateStyle:'medium',timeStyle:'short'});
@@ -23,26 +24,27 @@ const statusTone:Record<string,string>={submitted:'amber',under_review:'gray',sc
 export function SchoolProSicknessReports({staff=false}:{staff?:boolean}){
  const {user}=useAuth(),ctx=useSchoolProContext();
  const authorised=staff&&staffRoles.includes(ctx.role.toLowerCase().replaceAll(' ','_'));
- const [children,setChildren]=useState<Child[]>([]),[reports,setReports]=useState<Report[]>([]),[profiles,setProfiles]=useState<Profile[]>([]);
+ const [children,setChildren]=useState<Child[]>([]),[reports,setReports]=useState<Report[]>([]),[profiles,setProfiles]=useState<Profile[]>([]),[firstAidRecords,setFirstAidRecords]=useState<FirstAidLink[]>([]);
  const [visibleStudentIds,setVisibleStudentIds]=useState<string[]>([]),[studentFilterActive,setStudentFilterActive]=useState(false);
  const handleRosterChange=useCallback((ids:string[])=>setVisibleStudentIds(ids),[]);
  const [childId,setChildId]=useParentPortalSelection(ctx.schoolId,user?.id);
  const [symptoms,setSymptoms]=useState(''),[startedOn,setStartedOn]=useState(new Date().toISOString().slice(0,10)),[severity,setSeverity]=useState('moderate'),[parentNotes,setParentNotes]=useState('');
- const [selected,setSelected]=useState(''),[nextStatus,setNextStatus]=useState('under_review'),[response,setResponse]=useState('');
+ const [selected,setSelected]=useState(''),[nextStatus,setNextStatus]=useState('under_review'),[response,setResponse]=useState(''),[selectedFirstAidId,setSelectedFirstAidId]=useState('');
  const [allergies,setAllergies]=useState(''),[disability,setDisability]=useState(''),[recurrent,setRecurrent]=useState(''),[bloodGroup,setBloodGroup]=useState(''),[emergency,setEmergency]=useState('');
  const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
  const load=useCallback(async()=>{
   if(!supabase||!user||!ctx.schoolId){setLoading(false);return;}
   setLoading(true);setMessage('');
   if(staff){
-   const [s,r,p]=await Promise.all([
+   const [s,r,p,a]=await Promise.all([
     supabase.from('schoolpro_students').select('id,first_name,middle_name,last_name,class_name,class_id').eq('school_id',ctx.schoolId).order('first_name'),
-    supabase.from('schoolpro_parent_sickness_reports').select('id,student_id,parent_user_id,reference_code,symptoms,started_on,severity,parent_notes,status,school_response,created_at').eq('school_id',ctx.schoolId).order('created_at',{ascending:false}).limit(300),
-    supabase.from('schoolpro_student_medical_profiles').select('id,student_id,allergies,disabilities_or_support_needs,recurrent_illnesses,blood_group,emergency_notes').eq('school_id',ctx.schoolId)
+    supabase.from('schoolpro_parent_sickness_reports').select('id,student_id,parent_user_id,reference_code,symptoms,started_on,severity,parent_notes,status,school_response,first_aid_record_id,created_at').eq('school_id',ctx.schoolId).order('created_at',{ascending:false}).limit(300),
+    supabase.from('schoolpro_student_medical_profiles').select('id,student_id,allergies,disabilities_or_support_needs,recurrent_illnesses,blood_group,emergency_notes').eq('school_id',ctx.schoolId),
+    authorised?supabase.from('schoolpro_first_aid_records').select('id,student_id,incident_at,incident_type,severity,status').eq('school_id',ctx.schoolId).eq('person_type','student').order('incident_at',{ascending:false}).limit(500):Promise.resolve({data:[],error:null})
    ]);
-   if(s.error||r.error||p.error)setMessage(customerMessage(s.error?.message||r.error?.message||p.error?.message||'Could not load health records.'));
+   if(s.error||r.error||p.error||a.error)setMessage(customerMessage(s.error?.message||r.error?.message||p.error?.message||a.error?.message||'Could not load health records.'));
    const roster=(s.data||[]) as Child[],list=(r.data||[]) as Report[],medical=(p.data||[]) as Profile[];
-   setChildren(roster);setReports(list);setProfiles(medical);setChildId(current=>roster.some(x=>x.id===current)?current:roster[0]?.id||'');setSelected(current=>list.some(x=>x.id===current)?current:list[0]?.id||'');
+   setChildren(roster);setReports(list);setProfiles(medical);setFirstAidRecords((a.data||[]) as FirstAidLink[]);setChildId(current=>roster.some(x=>x.id===current)?current:roster[0]?.id||'');setSelected(current=>list.some(x=>x.id===current)?current:list[0]?.id||'');
   }else{
    const links=await supabase.from('schoolpro_guardian_links').select('student_id').eq('school_id',ctx.schoolId).eq('guardian_user_id',user.id).eq('status','active');
    if(links.error){setMessage(customerMessage(links.error.message));setLoading(false);return;}
@@ -56,7 +58,7 @@ export function SchoolProSicknessReports({staff=false}:{staff?:boolean}){
    const roster=(s.data||[]) as Child[],list=(r.data||[]) as Report[];setChildren(roster);setReports(list);setChildId(current=>ids.includes(current)?current:ids[0]||'');
   }
   setLoading(false);
- },[user?.id,ctx.schoolId,staff]);
+ },[user?.id,ctx.schoolId,staff,authorised]);
  useEffect(()=>{void load();},[load]);
  const childMap=useMemo(()=>new Map(children.map(c=>[c.id,c])),[children]);
  const visibleChildren=useMemo(()=>staff&&studentFilterActive?children.filter(c=>visibleStudentIds.includes(c.id)):children,[staff,studentFilterActive,children,visibleStudentIds]);
@@ -65,7 +67,7 @@ export function SchoolProSicknessReports({staff=false}:{staff?:boolean}){
  useEffect(()=>{if(!staff)return;if(studentFilterActive&&!visibleStudentIds.includes(childId))setChildId(visibleStudentIds[0]||'');},[staff,studentFilterActive,visibleStudentIds,childId,setChildId]);
  useEffect(()=>{if(!staff)return;if(selected&&!visibleReports.some(r=>r.id===selected))setSelected(visibleReports[0]?.id||'');else if(!selected&&visibleReports.length)setSelected(visibleReports[0].id);},[staff,selected,visibleReports]);
  const selectedProfile=profiles.find(p=>p.student_id===childId);
- useEffect(()=>{if(current){setNextStatus(current.status);setResponse(current.school_response||'');}},[selected,current?.status,current?.school_response]);
+ useEffect(()=>{if(current){setNextStatus(current.status);setResponse(current.school_response||'');setSelectedFirstAidId(current.first_aid_record_id||'');}},[selected,current?.status,current?.school_response,current?.first_aid_record_id]);
  useEffect(()=>{setAllergies(selectedProfile?.allergies||'');setDisability(selectedProfile?.disabilities_or_support_needs||'');setRecurrent(selectedProfile?.recurrent_illnesses||'');setBloodGroup(selectedProfile?.blood_group||'');setEmergency(selectedProfile?.emergency_notes||'');},[childId,selectedProfile?.id,selectedProfile?.updated_at]);
  async function submit(){
   if(!supabase||!user||!ctx.schoolId||!childId||symptoms.trim().length<5||busy)return;
@@ -76,6 +78,12 @@ export function SchoolProSicknessReports({staff=false}:{staff?:boolean}){
   if(!supabase||!user||!current||busy)return;setBusy(true);
   const {data,error}=await supabase.rpc('schoolpro_review_parent_sickness_report',{p_report:current.id,p_status:nextStatus,p_response:response.trim()||null});
   setBusy(false);if(error){setMessage(customerMessage(error.message));return;}if(!data){setMessage('The report was not updated. Check your clinic access.');return;}setMessage('Sickness report reviewed, parent response saved and audit history recorded.');await load();
+ }
+ async function saveFirstAidLink(){
+  if(!supabase||!current||!authorised||busy)return;setBusy(true);
+  const {data,error}=await supabase.rpc('schoolpro_link_parent_sickness_first_aid',{p_report:current.id,p_first_aid_record:selectedFirstAidId||null});
+  setBusy(false);if(error){setMessage(customerMessage(error.message));return;}if(!data){setMessage('The First Aid link was not saved. Check clinic permissions.');return;}
+  setMessage(selectedFirstAidId?'Existing First Aid record linked to the sickness report.':'First Aid link removed from the sickness report.');await load();
  }
  async function saveProfile(){
   if(!supabase||!user||!childId||busy)return;setBusy(true);
@@ -96,7 +104,7 @@ export function SchoolProSicknessReports({staff=false}:{staff?:boolean}){
     <Button className="mt-3" disabled={busy||!childId} onClick={()=>void saveProfile()}>Save private medical profile</Button>
    </Card>
    <Card><div className="flex items-center gap-2"><AlertTriangle className="h-5 w-5"/><h2 className="font-bold">Parent sickness alert queue</h2></div><div className="mt-3 space-y-2">{visibleReports.map(r=><button key={r.id} onClick={()=>setSelected(r.id)} className={'w-full rounded-xl border p-3 text-left '+(selected===r.id?'border-blue-500 bg-blue-50/50':'')}><div className="flex flex-wrap justify-between gap-2"><b className="text-sm">{name(childMap.get(r.student_id))} · {r.reference_code}</b>{status(r.severity.toUpperCase(),r.severity==='urgent'?'rose':r.severity==='mild'?'emerald':'amber')}</div><p className="mt-1 text-sm">{r.symptoms}</p><p className="mt-1 text-xs text-muted">{date(r.created_at)} · {r.status.replaceAll('_',' ')}</p></button>)}{!visibleReports.length&&<p className="py-4 text-sm text-muted">{studentFilterActive?'No parent sickness reports match the selected section, class and arm.':'No parent sickness reports received.'}</p>}</div>
-    {current&&<div className="mt-4 border-t pt-4"><b>{current.reference_code} · {name(childMap.get(current.student_id))}</b><p className="mt-2 whitespace-pre-wrap text-sm">{current.symptoms}</p>{current.parent_notes&&<p className="mt-2 text-sm">Parent notes: {current.parent_notes}</p>}<p className="mt-1 text-xs text-muted">Symptoms began: {current.started_on} · Severity: {current.severity}</p><label className="mt-3 block text-sm font-semibold">Review status<select className="mt-1 w-full rounded-xl border p-3" value={nextStatus} onChange={e=>setNextStatus(e.target.value)}>{['under_review','school_contacted','resolved','closed'].map(v=><option key={v} value={v}>{v.replaceAll('_',' ')}</option>)}</select></label><label className="mt-3 block text-sm font-semibold">Response to parent<textarea className="mt-1 w-full rounded-xl border p-3" rows={3} value={response} onChange={e=>setResponse(e.target.value)} maxLength={2000} placeholder="Record the school action and guidance for the parent."/></label><Button className="mt-3" disabled={busy} onClick={()=>void review()}>Save review and send parent response</Button></div>}
+    {current&&<div className="mt-4 border-t pt-4"><b>{current.reference_code} · {name(childMap.get(current.student_id))}</b><p className="mt-2 whitespace-pre-wrap text-sm">{current.symptoms}</p>{current.parent_notes&&<p className="mt-2 text-sm">Parent notes: {current.parent_notes}</p>}<p className="mt-1 text-xs text-muted">Symptoms began: {current.started_on} · Severity: {current.severity}</p>{authorised&&<div className="mt-3 rounded-xl border p-3"><p className="text-sm font-semibold">First Aid Register link</p><select className="mt-1 w-full rounded-xl border p-3 text-sm" value={selectedFirstAidId} onChange={e=>setSelectedFirstAidId(e.target.value)}><option value="">No First Aid record linked</option>{selectedFirstAidId&&!firstAidRecords.some(r=>r.id===selectedFirstAidId)&&<option value={selectedFirstAidId}>Existing linked record</option>}{firstAidRecords.filter(r=>r.student_id===current.student_id).map(r=><option key={r.id} value={r.id}>{date(r.incident_at)} · {r.incident_type.replaceAll("_"," ")} · {r.severity} · {r.status.replaceAll("_"," ")}</option>)}</select><p className="mt-1 text-xs text-muted">Link an existing First Aid entry for this same student. Clinical notes remain in the First Aid Register and are not shown to parents.</p><Button className="mt-2" size="sm" variant="secondary" disabled={busy||selectedFirstAidId===(current.first_aid_record_id||"")} onClick={()=>void saveFirstAidLink()}>Save First Aid link</Button></div>}<label className="mt-3 block text-sm font-semibold">Review status<select className="mt-1 w-full rounded-xl border p-3" value={nextStatus} onChange={e=>setNextStatus(e.target.value)}>{['under_review','school_contacted','resolved','closed'].map(v=><option key={v} value={v}>{v.replaceAll('_',' ')}</option>)}</select></label><label className="mt-3 block text-sm font-semibold">Response to parent<textarea className="mt-1 w-full rounded-xl border p-3" rows={3} value={response} onChange={e=>setResponse(e.target.value)} maxLength={2000} placeholder="Record the school action and guidance for the parent."/></label><Button className="mt-3" disabled={busy} onClick={()=>void review()}>Save review and send parent response</Button></div>}
    </Card>
   </div>:<div className="space-y-4">
    <Card><div className="flex items-center gap-2"><AlertTriangle className="h-5 w-5"/><h2 className="font-bold">Send a sickness alert</h2></div><p className="mt-1 text-sm text-muted">This report goes to authorised school clinic and administration staff for review. For a medical emergency, contact emergency services and the school directly; do not rely on this form alone.</p>

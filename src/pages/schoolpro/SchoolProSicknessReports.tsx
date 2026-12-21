@@ -36,7 +36,7 @@ export function SchoolProSicknessReports({staff=false}:{staff?:boolean}){
   if(!supabase||!user||!ctx.schoolId){setLoading(false);return;}
   setLoading(true);setMessage('');
   if(staff){
-   const [s,r,p]=await Promise.all([
+   const [s,r,p,a]=await Promise.all([
     supabase.from('schoolpro_students').select('id,first_name,middle_name,last_name,class_name,class_id').eq('school_id',ctx.schoolId).order('first_name'),
     supabase.from('schoolpro_parent_sickness_reports').select('id,student_id,parent_user_id,reference_code,symptoms,started_on,severity,parent_notes,status,school_response,first_aid_record_id,created_at').eq('school_id',ctx.schoolId).order('created_at',{ascending:false}).limit(300),
     supabase.from('schoolpro_student_medical_profiles').select('id,student_id,allergies,disabilities_or_support_needs,recurrent_illnesses,blood_group,emergency_notes').eq('school_id',ctx.schoolId),

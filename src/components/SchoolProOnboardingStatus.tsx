@@ -15,7 +15,7 @@ export function SchoolProOnboardingStatus(){
   setState({userId:user.id,rows:error?[]:(data||[]).map(r=>({...r,demo_status:demos.data?.find(d=>d.school_id===r.school_id)?.status,demo_submitted:Boolean(demos.data?.find(d=>d.school_id===r.school_id)?.calendar_path)})),error:Boolean(error)});
   const signature=user.id+':'+(data||[]).filter(r=>r.school_id).map(r=>r.school_id+':'+r.status).sort().join(',');if(data?.some(r=>r.school_id)&&signature!==announced.current){announced.current=signature;window.dispatchEvent(new Event('ihlink:school-refresh'));}
  }catch{setState({userId:user.id,rows:[],error:true});}finally{setBusy(false);}},[user?.id]);
- useEffect(()=>{if(!user)return;void load();const refresh=()=>{if(document.visibilityState==='visible')void load();};const timer=window.setInterval(refresh,30000);window.addEventListener('focus',refresh);return()=>{window.clearInterval(timer);window.removeEventListener('focus',refresh);};},[load,user?.id]);
+ useEffect(()=>{if(!user)return;void load();},[load,user?.id]);
  async function choose(request:Request,demo:boolean){if(!supabase||action)return;setAction(request.id);setNotice('');try{const r=await supabase.rpc(demo?'request_schoolpro_workspace_demo':'create_schoolpro_workspace',{p_request:request.id,p_tier:tier});if(r.error)throw r.error;
   setNotice(demo?'Your demo request is ready for the SchoolPro team to activate.':'Your subscription invoice is ready. Open it to view the bank details and submit payment proof.');
   if(!demo)void supabase.functions.invoke('schoolpro-owner-access',{body:{school_id:r.data.school_id}});

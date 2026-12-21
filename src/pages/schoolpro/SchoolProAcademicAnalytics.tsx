@@ -23,6 +23,9 @@ const percent=(value:number|null|undefined)=>value===null||value===undefined?'�
 export function SchoolProAcademicAnalytics(){
  const ctx=useSchoolProContext();
  const {session:workingSession}=useSchoolSession();
+ const [section,setSection]=useState('all');
+ const [arm,setArm]=useState('all');
+ const [classId,setClassId]=useState('all');
  const [term,setTerm]=useState('First Term');
  const [session,setSession]=useState('');
  const [data,setData]=useState<Analytics|null>(null);
@@ -52,19 +55,32 @@ export function SchoolProAcademicAnalytics(){
   setLoadedAt(new Date().toLocaleString());
  },[ctx.schoolId,term,session,busy]);
 
- const coverage=useMemo(()=>data?.summary.rosterStudents?data.summary.assessedStudents/data.summary.rosterStudents*100:0,[data]);
- const gradeTotal=useMemo(()=>data?.gradeDistribution.reduce((sum,grade)=>sum+number(grade.studentCount),0)||0,[data]);
+ const availableSections=useMemo(()=>Array.from(new Set((data?.classes||[]).map(item=>item.level||'Unassigned'))).sort((a,b)=>a.localeCompare(b)),[data]);
+ const sectionClasses=useMemo(()=>(data?.classes||[]).filter(item=>section==='all'||(item.level||'Unassigned')===section),[data,section]);
+ const availableArms=useMemo(()=>Array.from(new Set(sectionClasses.map(item=>item.arm||'Unassigned'))).sort((a,b)=>a.localeCompare(b)),[sectionClasses]);
+ const armClasses=useMemo(()=>sectionClasses.filter(item=>arm==='all'||(item.arm||'Unassigned')===arm),[sectionClasses,arm]);
+ const scopedClasses=useMemo(()=>armClasses.filter(item=>classId==='all'||item.classId===classId),[armClasses,classId]);
+ const scopeActive=section!=='all'||arm!=='all'||classId!=='all';
+ const scopedClassIds=useMemo(()=>new Set(scopedClasses.map(item=>item.classId)),[scopedClasses]);
+ const scopedClassSubjects=useMemo(()=>(data?.classSubjects||[]).filter(item=>scopedClassIds.has(item.classId)),[data,scopedClassIds]);
+ const scopedSubjects=useMemo(()=>{const grouped=new Map<string,ClassSubjectMetric[]>();for(const item of scopedClassSubjects){const rows=grouped.get(item.subjectId)||[];rows.push(item);grouped.set(item.subjectId,rows)}return Array.from(grouped.entries()).map(([subjectId,rows])=>{const assessedStudents=rows.reduce((sum,row)=>sum+number(row.assessedStudents),0);const weighted=rows.reduce((sum,row)=>sum+number(row.averageScore)*number(row.assessedStudents),0);return {subjectId,subjectName:rows[0].subjectName,assessedStudents,publishedRecords:rows.reduce((sum,row)=>sum+number(row.publishedRecords),0),averageScore:assessedStudents?weighted/assessedStudents:null,highestScore:rows.reduce<number|null>((value,row)=>row.highestScore===null?value:value===null?number(row.highestScore):Math.max(value,number(row.highestScore)),null),lowestScore:rows.reduce<number|null>((value,row)=>row.lowestScore===null?value:value===null?number(row.lowestScore):Math.min(value,number(row.lowestScore)),null),classCount:rows.filter(row=>number(row.assessedStudents)>0).length}}).sort((a,b)=>number(b.averageScore)-number(a.averageScore))},[scopedClassSubjects]);
+ const scopedSummary=useMemo(()=>{const rosterStudents=scopedClasses.reduce((sum,row)=>sum+number(row.rosterCount),0);const assessedStudents=scopedClasses.reduce((sum,row)=>sum+number(row.assessedCount),0);const publishedSubjectRecords=scopedClasses.reduce((sum,row)=>sum+number(row.publishedSubjectRecords),0);const weighted=scopedClasses.reduce((sum,row)=>sum+number(row.averageScore)*number(row.assessedCount),0);const passedStudents=scopedClasses.reduce((sum,row)=>sum+number(row.passedCount),0);return {rosterStudents,assessedStudents,publishedSubjectRecords,schoolAverage:assessedStudents?weighted/assessedStudents:null,passedStudents,passRate:assessedStudents&&data?.passThreshold!==null?passedStudents/assessedStudents*100:null,classCount:scopedClasses.length}},[scopedClasses,data]);
+ const scopedData=useMemo(()=>data?{...data,summary:scopedSummary,classes:scopedClasses,subjects:scopedSubjects,classSubjects:scopedClassSubjects,gradeDistribution:scopeActive?[]:scopedData.gradeDistribution}:null,[data,scopedSummary,scopedClasses,scopedSubjects,scopedClassSubjects,scopeActive]);
+ useEffect(()=>{if(arm!=='all'&&!availableArms.includes(arm))setArm('all')},[availableArms,arm]);
+ useEffect(()=>{if(classId!=='all'&&!armClasses.some(item=>item.classId===classId))setClassId('all')},[armClasses,classId]);
+ const coverage=useMemo(()=>scopedSummary.rosterStudents?scopedSummary.assessedStudents/scopedSummary.rosterStudents*100:0,[scopedSummary]);
+ const gradeTotal=useMemo(()=>scopedData?.gradeDistribution.reduce((sum,grade)=>sum+number(grade.studentCount),0)||0,[scopedData]);
 
  async function downloadWorkbook(){
-  if(!data)return;
+  if(!scopedData)return;
   try{
    const book=new ExcelJS.Workbook();
    book.creator='SchoolPro';
    const summary=book.addWorksheet('Overview');
    summary.addRows([
     [ctx.schoolName||'School','Academic Analytics'],
-    ['Academic session',session],['Term',term],
-    ['Roster students',data.summary.rosterStudents],
+    ['Academic session',session],['Term',term],['Section filter',section],['Arm filter',arm],['Class filter',classId],
+    ['Roster students',scopedData.summary.rosterStudents],
     ['Students assessed',data.summary.assessedStudents],
     ['Roster coverage (%)',Number(coverage.toFixed(1))],
     ['School average',data.summary.schoolAverage??''],
@@ -77,22 +93,22 @@ export function SchoolProAcademicAnalytics(){
    ]);
    const classes=book.addWorksheet('Class Comparison');
    classes.addRow(['Class','Section','Arm','Roster','Assessed','Published records','Average','Passed','Pass rate']);
-   for(const row of data.classes)classes.addRow([row.className,row.level||'',row.arm||'',row.rosterCount,row.assessedCount,row.publishedSubjectRecords,row.averageScore??'',row.passedCount,row.passRate??'']);
+   for(const row of scopedData.classes)classes.addRow([row.className,row.level||'',row.arm||'',row.rosterCount,row.assessedCount,row.publishedSubjectRecords,row.averageScore??'',row.passedCount,row.passRate??'']);
    const subjects=book.addWorksheet('Subject Comparison');
    subjects.addRow(['Subject','Students assessed','Published records','Average','Highest','Lowest','Classes']);
-   for(const row of data.subjects)subjects.addRow([row.subjectName,row.assessedStudents,row.publishedRecords,row.averageScore??'',row.highestScore??'',row.lowestScore??'',row.classCount]);
+   for(const row of scopedData.subjects)subjects.addRow([row.subjectName,row.assessedStudents,row.publishedRecords,row.averageScore??'',row.highestScore??'',row.lowestScore??'',row.classCount]);
    const grades=book.addWorksheet('Grade Distribution');
    grades.addRow(['Grade','Remark','Minimum score','Maximum score','Students']);
    for(const row of data.gradeDistribution)grades.addRow([row.label,row.remark||'',row.minScore,row.maxScore,row.studentCount]);
    const classSubjects=book.addWorksheet('Class Subject Detail');
    classSubjects.addRow(['Class','Section','Arm','Subject','Students assessed','Published records','Average','Highest','Lowest']);
-   for(const row of data.classSubjects)classSubjects.addRow([row.className,row.level||'',row.arm||'',row.subjectName,row.assessedStudents,row.publishedRecords,row.averageScore??'',row.highestScore??'',row.lowestScore??'']);
+   for(const row of scopedData.classSubjects)classSubjects.addRow([row.className,row.level||'',row.arm||'',row.subjectName,row.assessedStudents,row.publishedRecords,row.averageScore??'',row.highestScore??'',row.lowestScore??'']);
    for(const sheet of book.worksheets){sheet.getRow(1).font={bold:true};sheet.views=[{state:'frozen',ySplit:1}];sheet.columns.forEach((column:any,index:number)=>column.width=index===0?30:20);}
    const saved=await saveSchoolFile(new Blob([await book.xlsx.writeBuffer()],{type:XLSX_MIME}),schoolFileName([ctx.schoolName,term,session,'Academic Analytics'],'xlsx'));
    if(!saved)setNotice('Workbook download was cancelled.');
   }catch{setNotice('The academic analytics workbook could not be generated. Please try again.')}
  }
- const topSubjects=useMemo(()=>[...(data?.subjects||[])].sort((a,b)=>number(b.averageScore)-number(a.averageScore)),[data]);
+ const topSubjects=useMemo(()=>[...(scopedData?.subjects||[])].sort((a,b)=>number(b.averageScore)-number(a.averageScore)),[scopedData]);
 
  return <ModulePage product="schoolpro" sections={schoolSections} title="Academic Analytics" description="Review aggregated school, class, section and subject performance for an explicitly selected academic session and term. Only published and locked results are included." userName={ctx.schoolName||'SchoolPro'} userRole={ctx.role} metrics={[
   {label:'Students assessed',value:data?String(data.summary.assessedStudents):'—'},
@@ -101,7 +117,14 @@ export function SchoolProAcademicAnalytics(){
   {label:'Published score records',value:data?String(data.summary.publishedSubjectRecords):'—'}
  ]}>
   <Card>
-   <div className="grid min-w-0 gap-3 md:grid-cols-3">
+   <div className="grid min-w-0 gap-3 md:grid-cols-2 xl:grid-cols-5">
+    <label className="min-w-0 text-sm font-semibold">Section<select aria-label="Analytics section" value={section} onChange={e=>setSection(e.target.value)} className="mt-1 w-full rounded-lg border bg-white p-3 text-sm"><option value="all">All sections</option>{availableSections.map(value=><option key={value} value={value}>{value}</option>)}</select></label>
+    <label className="min-w-0 text-sm font-semibold">Arm<select aria-label="Analytics arm" value={arm} onChange={e=>setArm(e.target.value)} className="mt-1 w-full rounded-lg border bg-white p-3 text-sm"><option value="all">All arms</option>{availableArms.map(value=><option key={value} value={value}>{value}</option>)}</select></label>
+    <label className="min-w-0 text-sm font-semibold">Class<select aria-label="Analytics class" value={classId} onChange={e=>setClassId(e.target.value)} className="mt-1 w-full rounded-lg border bg-white p-3 text-sm"><option value="all">All classes</option>{armClasses.map(item=><option key={item.classId} value={item.classId}>{item.className}</option>)}</select></label>
+    <AcademicPeriodSelect kind="term" label="Term" value={term} onChange={e=>setTerm(e.target.value)} updateWorkingSession={false}/>
+    <AcademicPeriodSelect kind="session" label="Academic session" value={session} onChange={e=>setSession(e.target.value)}/>
+   </div>
+   <div className="mt-3"><Button className="w-full" disabled={busy||!ctx.schoolId||!term||!session} onClick={()=>void load()}>{busy?'Loading analytics…':'Generate analytics'}</Button></div>
     <AcademicPeriodSelect kind="term" label="Term" value={term} onChange={e=>setTerm(e.target.value)} updateWorkingSession={false}/>
     <AcademicPeriodSelect kind="session" label="Academic session" value={session} onChange={e=>setSession(e.target.value)}/>
     <div className="flex items-end"><Button className="w-full" disabled={busy||!ctx.schoolId||!term||!session} onClick={()=>void load()}>{busy?'Loading analytics…':'Generate analytics'}</Button></div>
@@ -111,7 +134,7 @@ export function SchoolProAcademicAnalytics(){
   </Card>
 
   {data&&<><style>{`@media print{@page{size:landscape;margin:12mm}body *{visibility:hidden!important}.schoolpro-academic-analytics-print,.schoolpro-academic-analytics-print *{visibility:visible!important}.schoolpro-academic-analytics-print{position:absolute!important;inset:0!important;width:100%!important;padding:0!important;color:#111!important;background:#fff!important}.schoolpro-academic-analytics-print button{display:none!important}.schoolpro-academic-analytics-print .overflow-x-auto{overflow:visible!important}.schoolpro-academic-analytics-print table{width:100%!important;min-width:0!important;border-collapse:collapse!important;font-size:8pt!important}.schoolpro-academic-analytics-print th,.schoolpro-academic-analytics-print td{padding:4px!important;border:1px solid #999!important;white-space:normal!important}.schoolpro-academic-analytics-print thead{display:table-header-group}.schoolpro-academic-analytics-print tr{break-inside:avoid;page-break-inside:avoid}.schoolpro-academic-analytics-print [class*=grid]{break-inside:avoid}.schoolpro-academic-analytics-print .rounded-xl{box-shadow:none!important;background:#fff!important}}`}</style><div className="schoolpro-academic-analytics-print space-y-5"><header className="border-b pb-3"><h1 className="text-xl font-bold">{ctx.schoolName||'School'} — Academic Analytics</h1><p className="text-sm">{term} · {session}</p><p className="text-xs">Generated {loadedAt} · Published and locked results only</p></header>
-   <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-bold">{term} · {session}</h2><p className="text-xs text-muted">Generated {loadedAt}. Only published, locked result rows are counted.</p></div><div className="flex flex-wrap items-center gap-2"><span className="rounded-full border px-3 py-1 text-xs">{data.summary.classCount} classes in scope</span><Button variant="secondary" onClick={()=>window.print()}>Print / Save PDF</Button><Button variant="secondary" onClick={()=>void downloadWorkbook()}>Download Excel workbook</Button></div></div>
+   <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-bold">{term} · {session}</h2><p className="text-xs text-muted">Scope: {[section==='all'?'All sections':section,arm==='all'?'All arms':arm,classId==='all'?'All classes':scopedClasses[0]?.className].join(' · ')}</p><p className="text-xs text-muted">Generated {loadedAt}. Only published, locked result rows are counted.</p></div><div className="flex flex-wrap items-center gap-2"><span className="rounded-full border px-3 py-1 text-xs">{data.summary.classCount} classes in scope</span><Button variant="secondary" onClick={()=>window.print()}>Print / Save PDF</Button><Button variant="secondary" onClick={()=>void downloadWorkbook()}>Download Excel workbook</Button></div></div>
    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
     <Card><p className="text-xs text-muted">Roster coverage</p><p className="mt-1 text-2xl font-bold tabular-nums">{coverage.toFixed(1)}%</p><p className="mt-1 text-xs text-muted">{data.summary.assessedStudents} of {data.summary.rosterStudents} rostered students</p></Card>
     <Card><p className="text-xs text-muted">Passed students</p><p className="mt-1 text-2xl font-bold tabular-nums">{data.gradeScaleConfigured?data.summary.passedStudents:'—'}</p><p className="mt-1 text-xs text-muted">{data.passThreshold===null?'Pass threshold unavailable':`Pass threshold: ${data.passThreshold}%`}</p></Card>
@@ -119,8 +142,8 @@ export function SchoolProAcademicAnalytics(){
     <Card><p className="text-xs text-muted">Subjects with published results</p><p className="mt-1 text-2xl font-bold tabular-nums">{data.subjects.length}</p><p className="mt-1 text-xs text-muted">Across {data.summary.classCount} classes</p></Card>
    </div>
    {data.summary.assessedStudents<data.summary.rosterStudents&&<p role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm">Incomplete result coverage: {data.summary.rosterStudents-data.summary.assessedStudents} rostered students do not yet have published, locked results for this period. They are excluded from averages and pass-rate denominators.</p>}
-   {!data.gradeScaleConfigured&&<p role="status" className="rounded-lg border p-3 text-sm">No active school grade scale is configured. Grade distribution and pass-rate are withheld rather than applying a default scale.</p>}
-   {data.gradeScaleConfigured&&gradeTotal<data.summary.assessedStudents&&<p role="status" className="rounded-lg border p-3 text-sm">Grade coverage is incomplete: {data.summary.assessedStudents-gradeTotal} assessed students fall outside the active grade bands and are shown as ungraded.</p>}
+   {scopeActive&&<p role="status" className="rounded-lg border p-3 text-sm">Grade distribution is shown only for the full-school scope; the current section, arm or class filter is applied to all other metrics.</p>}{!scopeActive&&!data.gradeScaleConfigured&&<p role="status" className="rounded-lg border p-3 text-sm">No active school grade scale is configured. Grade distribution and pass-rate are withheld rather than applying a default scale.</p>}
+   {!scopeActive&&data.gradeScaleConfigured&&gradeTotal<data.summary.assessedStudents&&<p role="status" className="rounded-lg border p-3 text-sm">Grade coverage is incomplete: {data.summary.assessedStudents-gradeTotal} assessed students fall outside the active grade bands and are shown as ungraded.</p>}
    <div className="grid gap-5 xl:grid-cols-2">
     <Card><h3 className="font-bold">Grade distribution</h3><p className="mt-1 text-xs text-muted">Student averages classified with the active school grade scale.</p><div className="mt-4 space-y-3">{data.gradeDistribution.map(grade=><div key={grade.label} className="grid grid-cols-[52px_1fr_44px] items-center gap-3 text-sm"><span className="font-semibold">{grade.label}</span><div className="h-3 overflow-hidden rounded-full bg-gray-100"><div className="h-full rounded-full bg-indigo-500" style={{width:gradeTotal?number(grade.studentCount)/gradeTotal*100+'%':'0%'}}/></div><span className="text-right tabular-nums">{grade.studentCount}</span></div>)}{!data.gradeDistribution.length&&<p className="text-sm text-muted">No active grade bands are available.</p>}</div></Card>
     <Card><h3 className="font-bold">Subject performance</h3><p className="mt-1 text-xs text-muted">Averages use official published marks only.</p><div className="mt-4 space-y-4">{topSubjects.map(subject=><div key={subject.subjectId}><div className="mb-1 flex flex-wrap justify-between gap-2 text-sm"><span className="font-medium">{subject.subjectName}</span><span className="tabular-nums">{percent(subject.averageScore)} · {subject.assessedStudents} assessed</span></div><div className="h-2 overflow-hidden rounded-full bg-gray-100"><div className="h-full rounded-full bg-blue-600" style={{width:Math.max(0,Math.min(100,number(subject.averageScore)))+'%'}}/></div></div>)}{!topSubjects.length&&<p className="text-sm text-muted">No published subject results are available for this period.</p>}</div></Card>

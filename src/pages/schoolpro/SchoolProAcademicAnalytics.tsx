@@ -125,7 +125,6 @@ export function SchoolProAcademicAnalytics(){
     <AcademicPeriodSelect kind="session" label="Academic session" value={session} onChange={e=>setSession(e.target.value)}/>
    </div>
    <div className="mt-3"><Button className="w-full" disabled={busy||!ctx.schoolId||!term||!session} onClick={()=>void load()}>{busy?'Loading analytics…':'Generate analytics'}</Button></div>
-   </div>
    {notice&&<p role="alert" className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm">{notice}</p>}
    {!ctx.schoolId&&<p className="mt-3 text-sm text-muted">Select a school workspace to continue.</p>}
   </Card>

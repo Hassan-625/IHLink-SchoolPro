@@ -72,9 +72,9 @@ export function SchoolProAcademicAnalytics(){
  const gradeTotal=useMemo(()=>scopedData?.gradeDistribution.reduce((sum,grade)=>sum+number(grade.studentCount),0)||0,[scopedData]);
 
  async function downloadWorkbook(){
-  const data=data;
-  const scopedData=scopedData;
-  if(!scopedData||!data)return;
+  const exportData=data;
+  const exportScopedData=scopedData;
+  if(!exportScopedData||!exportData)return;
   try{
    const book=new ExcelJS.Workbook();
    book.creator='SchoolPro';

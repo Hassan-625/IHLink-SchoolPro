@@ -19,7 +19,7 @@ type Health={id:string;student_id:string;title:string;parent_safe_summary:string
 const roles=['proprietor','administrator','vice_principal','head_teacher','counsellor','discipline_master','nurse'];
 const fullName=(s?:Student)=>s?[s.first_name,s.middle_name,s.last_name].filter(Boolean).join(' '):'Student';
 const stamp=(v:string)=>new Date(v).toLocaleString('en-NG',{dateStyle:'medium',timeStyle:'short'});
-const label=(v:string)=>v.replaceAll('_',' ').replace(/^./,x=>x.toUpperCase());
+const label=(v:string)=>v==='sickness'?'Sickness / illness':v.replaceAll('_',' ').replace(/^./,x=>x.toUpperCase());
 
 export function SchoolProCareManagement(){
  const ctx=useSchoolProContext(),{user}=useAuth();
@@ -83,7 +83,7 @@ export function SchoolProCareManagement(){
   {message&&<p role="status" className="rounded-xl border p-3 text-sm">{message}</p>}
   {loading?<Card><p className="text-sm text-muted">Loading care records…</p></Card>:<>
    <Card><SchoolStudentFilters schoolId={ctx.schoolId||''} students={students} onChange={setVisibleStudentIds} onActiveChange={setStudentFilterActive}/></Card>
-   <Card><div className="flex items-center gap-2"><MessageSquareWarning className="h-5 w-5"/><h2 className="font-bold">Parent-submitted concerns</h2></div><p className="mt-1 text-sm text-muted">Only reports submitted by linked parents appear here. Staff notes marked internal are not visible to parents.</p>
+   <Card><div className="flex items-center gap-2"><MessageSquareWarning className="h-5 w-5"/><h2 className="font-bold">Parent-submitted concerns</h2></div><p className="mt-1 text-sm text-muted">Only reports submitted by linked parents appear here. Sickness / illness reports are parent notifications for clinic review; record any examination or treatment separately in the First Aid Register. Staff notes marked internal are not visible to parents.</p>
     <div className="mt-3 grid gap-4 xl:grid-cols-2">
      <div className="max-h-[34rem] space-y-2 overflow-auto">{visibleConcerns.map(c=><button key={c.id} onClick={()=>setSelected(c.id)} className={'w-full rounded-xl border p-3 text-left '+(selected===c.id?'border-blue-500 bg-blue-50/50':'')}><div className="flex flex-wrap items-center justify-between gap-2"><b className="text-sm">{c.subject}</b>{status(label(c.status),c.status==='submitted'?'amber':c.status==='action_required'?'rose':c.status==='resolved'?'emerald':'gray')}</div><p className="mt-1 text-xs text-muted">{c.reference_code} · {fullName(studentMap.get(c.student_id))} · {stamp(c.created_at)}</p><p className="mt-2 line-clamp-2 text-sm">{c.description}</p></button>)}{!visibleConcerns.length&&<p className="py-5 text-sm text-muted">{studentFilterActive?'No parent concerns match the selected student filters.':'No parent concerns have been submitted.'}</p>}</div>
      <div className="min-w-0">{current?<><div className="rounded-xl border p-3"><div className="flex flex-wrap justify-between gap-2"><b>{current.reference_code} · {current.subject}</b><span className="text-xs text-muted">{fullName(studentMap.get(current.student_id))}</span></div><p className="mt-2 whitespace-pre-wrap text-sm">{current.description}</p><p className="mt-2 text-xs text-muted">Category: {label(current.category)} · Submitted {stamp(current.created_at)}</p></div>

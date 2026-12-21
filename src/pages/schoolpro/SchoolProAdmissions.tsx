@@ -17,7 +17,7 @@ const initialForm:any={
  disability_status:'',disability_details:'',disabilities_or_support_needs:'',learning_support_needs:'',
  accessibility_requirements:'',communication_support_needs:'',mobility_support_needs:'',medical_conditions:'',
  current_medications:'',dietary_requirements:'',preferred_language:'',languages_spoken:'',other_support_notes:'',
- blood_group:'',recurrent_illnesses:'',immunization_status:'',emergency_notes:''
+ allergies:'',blood_group:'',recurrent_illnesses:'',immunization_status:'',emergency_notes:''
 };
 const identityFields:[string,string,string?][]=[
  ['first_name','First name'],['middle_name','Middle name'],['last_name','Last name'],['gender','Gender'],['date_of_birth','Date of birth','date'],['admission_date','Proposed admission date','date']
@@ -34,11 +34,11 @@ const studentProfileFields:[string,string][]=[
 const supportFields:[string,string][]=[
  ['disability_details','Disability details'],['disabilities_or_support_needs','Disabilities or support needs'],['learning_support_needs','Learning support needs'],
  ['accessibility_requirements','Accessibility requirements'],['communication_support_needs','Communication support needs'],['mobility_support_needs','Mobility support needs'],
- ['medical_conditions','Medical conditions'],['current_medications','Current medications'],['dietary_requirements','Dietary requirements'],
+ ['allergies','Known allergies'],['medical_conditions','Medical conditions'],['current_medications','Current medications'],['dietary_requirements','Dietary requirements'],
  ['preferred_language','Preferred language'],['languages_spoken','Languages spoken'],['blood_group','Blood group'],
  ['recurrent_illnesses','Recurrent illnesses'],['immunization_status','Immunisation status'],['emergency_notes','Emergency medical notes'],['other_support_notes','Other relevant support notes']
 ];
-const longFields=new Set(['residential_address','previous_school_address','disability_details','disabilities_or_support_needs','learning_support_needs','accessibility_requirements','communication_support_needs','mobility_support_needs','medical_conditions','current_medications','dietary_requirements','recurrent_illnesses','emergency_notes','other_support_notes','notes']);
+const longFields=new Set(['residential_address','previous_school_address','disability_details','disabilities_or_support_needs','learning_support_needs','accessibility_requirements','communication_support_needs','mobility_support_needs','allergies','medical_conditions','current_medications','dietary_requirements','recurrent_illnesses','emergency_notes','other_support_notes','notes']);
 
 export function SchoolProAdmissions(){
  const ctx=useSchoolProContext();

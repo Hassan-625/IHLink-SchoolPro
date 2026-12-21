@@ -35,6 +35,7 @@ export function SchoolProAdvancedReports(){
  const sectionClasses=useMemo(()=>classes.filter(c=>section==='all'||(c.level||'').toLowerCase()===section.toLowerCase()),[classes,section]);
  const arms=useMemo(()=>Array.from(new Set(sectionClasses.map(c=>c.arm||'Unassigned'))).sort((a,b)=>a.localeCompare(b)),[sectionClasses]);
  const armClasses=useMemo(()=>sectionClasses.filter(c=>arm==='all'||(c.arm||'Unassigned')===arm),[sectionClasses,arm]);
+ useEffect(()=>{if(arm!=='all'&&!arms.includes(arm))setArm('all')},[arms,arm]);
 
  useEffect(()=>{if(workingSession&&!session)setSession(workingSession)},[workingSession,session]);
  useEffect(()=>{if(classId&&!armClasses.some(c=>c.id===classId))setClassId(armClasses.find(c=>!c.archived_at)?.id||armClasses[0]?.id||'')},[armClasses,classId]);

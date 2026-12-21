@@ -27,12 +27,17 @@ returns trigger
 language plpgsql
 security definer
 set search_path to ''
-as $function$
+as $$
 declare
   v_student uuid;
 begin
-  if new.first_aid_record_id is distinct from case when tg_op = 'UPDATE' then old.first_aid_record_id else null end
-     and not private.schoolpro_first_aid_manager(new.school_id) then
+  if tg_op = 'INSERT' then
+    if new.first_aid_record_id is not null
+       and not private.schoolpro_first_aid_manager(new.school_id) then
+      raise exception 'Only authorised clinic managers may set the First Aid Register link.';
+    end if;
+  elsif new.first_aid_record_id is distinct from old.first_aid_record_id
+        and not private.schoolpro_first_aid_manager(new.school_id) then
     raise exception 'Only authorised clinic managers may change the First Aid Register link.';
   end if;
 
@@ -51,10 +56,9 @@ begin
       raise exception 'The First Aid Register record must belong to the same student and school.';
     end if;
   end if;
-
   return new;
 end;
-$function$;
+$$;
 
 revoke all on function private.schoolpro_validate_parent_concern_first_aid_link() from public, anon, authenticated;
 

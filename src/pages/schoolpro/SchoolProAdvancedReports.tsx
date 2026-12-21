@@ -23,6 +23,7 @@ export function SchoolProAdvancedReports(){
  const {session:workingSession}=useSchoolSession();
  const [classes,setClasses]=useState<SchoolClass[]>([]);
  const [section,setSection]=useState('all');
+ const [arm,setArm]=useState('all');
  const [classId,setClassId]=useState('');
  const [term,setTerm]=useState('First Term');
  const [session,setSession]=useState('');
@@ -32,10 +33,13 @@ export function SchoolProAdvancedReports(){
  const [notice,setNotice]=useState('');
  const [loadedAt,setLoadedAt]=useState('');
  const sectionClasses=useMemo(()=>classes.filter(c=>section==='all'||(c.level||'').toLowerCase()===section.toLowerCase()),[classes,section]);
+ const arms=useMemo(()=>Array.from(new Set(sectionClasses.map(c=>c.arm||'Unassigned'))).sort((a,b)=>a.localeCompare(b)),[sectionClasses]);
+ const armClasses=useMemo(()=>sectionClasses.filter(c=>arm==='all'||(c.arm||'Unassigned')===arm),[sectionClasses,arm]);
+ useEffect(()=>{if(arm!=='all'&&!arms.includes(arm))setArm('all')},[arms,arm]);
 
  useEffect(()=>{if(workingSession&&!session)setSession(workingSession)},[workingSession,session]);
- useEffect(()=>{if(classId&&!sectionClasses.some(c=>c.id===classId))setClassId(sectionClasses.find(c=>!c.archived_at)?.id||sectionClasses[0]?.id||'')},[sectionClasses,classId]);
- useEffect(()=>{setReport(null);setNotice('');setLoadedAt('');setQuery('')},[ctx.schoolId,classId,term,session]);
+ useEffect(()=>{if(classId&&!armClasses.some(c=>c.id===classId))setClassId(armClasses.find(c=>!c.archived_at)?.id||armClasses[0]?.id||'')},[armClasses,classId]);
+ useEffect(()=>{setReport(null);setNotice('');setLoadedAt('');setQuery('')},[ctx.schoolId,section,arm,classId,term,session]);
  const loadClasses=useCallback(async()=>{
   if(!supabase||!ctx.schoolId)return;
   const result=await supabase.from('schoolpro_classes').select('id,name,arm,level,archived_at').eq('school_id',ctx.schoolId).order('name').order('arm');
@@ -93,9 +97,10 @@ export function SchoolProAdvancedReports(){
 
  return <ModulePage product="schoolpro" sections={schoolSections} title="Advanced Reports" description="Analyse class and subject performance for a selected academic session and term. Export a detailed Excel workbook for review and record keeping." userName={ctx.schoolName||'SchoolPro'} userRole={ctx.role} metrics={[{label:'Students assessed',value:String(assessed.length)},{label:'Class average',value:report?average.toFixed(1)+'%':'—'},{label:'Subjects',value:String(subjectStats.length)},{label:'Highest average',value:report?highest.toFixed(1)+'%':'—'}]}>
   <Card>
-   <div className="grid min-w-0 gap-3 md:grid-cols-2 xl:grid-cols-5">
+   <div className="grid min-w-0 gap-3 md:grid-cols-2 xl:grid-cols-6">
     <label className="min-w-0 text-sm font-semibold">Section<select aria-label="Report section" value={section} onChange={e=>setSection(e.target.value)} className="mt-1 w-full min-w-0 rounded-lg border bg-white p-3 text-sm"><option value="all">All sections</option><option value="Nursery">Nursery</option><option value="Primary">Primary</option><option value="Junior Secondary">Junior Secondary</option><option value="Senior Secondary">Senior Secondary</option></select></label>
-    <label className="min-w-0 text-sm font-semibold">Class<select aria-label="Report class" value={classId} onChange={e=>setClassId(e.target.value)} className="mt-1 w-full min-w-0 rounded-lg border bg-white p-3 text-sm"><option value="">Select class</option>{sectionClasses.map(c=><option key={c.id} value={c.id}>{c.name} {c.arm||''}{c.archived_at?' · Archived':''}</option>)}</select></label>
+    <label className="min-w-0 text-sm font-semibold">Arm<select aria-label="Report arm" value={arm} onChange={e=>setArm(e.target.value)} className="mt-1 w-full min-w-0 rounded-lg border bg-white p-3 text-sm"><option value="all">All arms</option>{arms.map(value=><option key={value} value={value}>{value}</option>)}</select></label>
+    <label className="min-w-0 text-sm font-semibold">Class<select aria-label="Report class" value={classId} onChange={e=>setClassId(e.target.value)} className="mt-1 w-full min-w-0 rounded-lg border bg-white p-3 text-sm"><option value="">Select class</option>{armClasses.map(c=><option key={c.id} value={c.id}>{c.name}{c.archived_at?' · Archived':''}</option>)}</select></label>
     <AcademicPeriodSelect kind="term" label="Term" value={term} onChange={e=>setTerm(e.target.value)} updateWorkingSession={false}/>
     <AcademicPeriodSelect kind="session" label="Academic session" value={session} onChange={e=>setSession(e.target.value)}/>
     <div className="flex items-end"><Button className="w-full" disabled={busy||!classId||!term||!session} onClick={()=>void runReport()}>{busy?'Generating…':'Generate report'}</Button></div>

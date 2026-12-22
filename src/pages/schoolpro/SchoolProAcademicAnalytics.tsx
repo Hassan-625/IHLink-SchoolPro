@@ -65,7 +65,19 @@ export function SchoolProAcademicAnalytics(){
  const scopedClassSubjects=useMemo(()=>(data?.classSubjects||[]).filter(item=>scopedClassIds.has(item.classId)),[data,scopedClassIds]);
  const scopedSubjects=useMemo(()=>{const grouped=new Map<string,ClassSubjectMetric[]>();for(const item of scopedClassSubjects){const rows=grouped.get(item.subjectId)||[];rows.push(item);grouped.set(item.subjectId,rows)}return Array.from(grouped.entries()).map(([subjectId,rows])=>{const assessedStudents=rows.reduce((sum,row)=>sum+number(row.assessedStudents),0);const weighted=rows.reduce((sum,row)=>sum+number(row.averageScore)*number(row.assessedStudents),0);return {subjectId,subjectName:rows[0].subjectName,assessedStudents,publishedRecords:rows.reduce((sum,row)=>sum+number(row.publishedRecords),0),averageScore:assessedStudents?weighted/assessedStudents:null,highestScore:rows.reduce<number|null>((value,row)=>row.highestScore===null?value:value===null?number(row.highestScore):Math.max(value,number(row.highestScore)),null),lowestScore:rows.reduce<number|null>((value,row)=>row.lowestScore===null?value:value===null?number(row.lowestScore):Math.min(value,number(row.lowestScore)),null),classCount:rows.filter(row=>number(row.assessedStudents)>0).length}}).sort((a,b)=>number(b.averageScore)-number(a.averageScore))},[scopedClassSubjects]);
  const scopedSummary=useMemo(()=>{const rosterStudents=scopedClasses.reduce((sum,row)=>sum+number(row.rosterCount),0);const assessedStudents=scopedClasses.reduce((sum,row)=>sum+number(row.assessedCount),0);const publishedSubjectRecords=scopedClasses.reduce((sum,row)=>sum+number(row.publishedSubjectRecords),0);const weighted=scopedClasses.reduce((sum,row)=>sum+number(row.averageScore)*number(row.assessedCount),0);const passedStudents=scopedClasses.reduce((sum,row)=>sum+number(row.passedCount),0);return {rosterStudents,assessedStudents,publishedSubjectRecords,schoolAverage:assessedStudents?weighted/assessedStudents:null,passedStudents,passRate:assessedStudents&&data?.passThreshold!==null?passedStudents/assessedStudents*100:null,classCount:scopedClasses.length}},[scopedClasses,data]);
- const scopedData=useMemo(()=>data?{...data,summary:scopedSummary,classes:scopedClasses,subjects:scopedSubjects,classSubjects:scopedClassSubjects,gradeDistribution:scopeActive?[]:data.gradeDistribution}:null,[data,scopedSummary,scopedClasses,scopedSubjects,scopedClassSubjects,scopeActive]);
+ const scopedGradeKey=useMemo(()=>JSON.stringify({section,arm,classId}),[section,arm,classId]);
+ const [scopedGradeDistribution,setScopedGradeDistribution]=useState<GradeMetric[]>([]);
+ useEffect(()=>{
+  if(!data||!supabase||!ctx.schoolId){setScopedGradeDistribution([]);return}
+  let active=true;
+  void supabase.rpc('schoolpro_school_academic_grade_distribution',{p_school:ctx.schoolId,p_term:term,p_session:session,p_section:section,p_arm:arm,p_class:classId==='all'?null:classId}).then(({data:rows,error})=>{
+   if(!active)return;
+   if(error){setScopedGradeDistribution([]);setNotice(customerMessage(error.message));return}
+   setScopedGradeDistribution(Array.isArray(rows)?rows as GradeMetric[]:[]);
+  });
+  return()=>{active=false};
+ },[data,ctx.schoolId,term,session,scopedGradeKey,section,arm,classId]);
+ const scopedData=useMemo(()=>data?{...data,summary:scopedSummary,classes:scopedClasses,subjects:scopedSubjects,classSubjects:scopedClassSubjects,gradeDistribution:scopedGradeDistribution}:null,[data,scopedSummary,scopedClasses,scopedSubjects,scopedClassSubjects,scopedGradeDistribution]);
  useEffect(()=>{if(arm!=='all'&&!availableArms.includes(arm))setArm('all')},[availableArms,arm]);
  useEffect(()=>{if(classId!=='all'&&!armClasses.some(item=>item.classId===classId))setClassId('all')},[armClasses,classId]);
  const coverage=useMemo(()=>scopedSummary.rosterStudents?scopedSummary.assessedStudents/scopedSummary.rosterStudents*100:0,[scopedSummary]);

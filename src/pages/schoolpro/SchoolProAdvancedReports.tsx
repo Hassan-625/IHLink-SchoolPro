@@ -57,7 +57,12 @@ export function SchoolProAdvancedReports(){
   setBusy(false);
   if(result.error){setNotice(customerMessage(result.error.message));return}
   const data=result.data||{};
-  setReport({rows:Array.isArray(data.rows)?data.rows:[],subjects:Array.isArray(data.subjects)?data.subjects:[]});
+  const rows=Array.isArray(data.rows)?data.rows as ReportStudent[]:[];
+  const subjects=(Array.isArray(data.subjects)?data.subjects as ReportSubject[]:[]).filter(subject=>rows.some(row=>{
+   const score=row.published_scores?.[subject.id];
+   return score!==null&&score!==undefined&&Number.isFinite(Number(score));
+  }));
+  setReport({rows,subjects});
   setLoadedAt(new Date().toLocaleString());
  },[ctx.schoolId,classId,term,session,busy]);
 

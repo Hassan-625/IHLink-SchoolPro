@@ -15,6 +15,9 @@ const rankMigration=readFileSync('supabase/migrations/20261222153000_schoolpro_p
 assert.match(rankMigration,/rank\(\) over\(order by case when published_subjects>0 then published_average end desc nulls last\)/);
 assert.doesNotMatch(rankMigration,/rank\(\) over\(order by case when published_subjects>0 then published_total end desc nulls last\)/);
 assert.match(page,/published_scores/);
+assert.match(page,/const rankedRows=useMemo\(\(\)=>\[\.\.\.\(report\?\.rows\|\|\[\]\)\]\.sort/);
+assert.match(page,/for\(const row of rankedRows\)results\.addRow/);
+assert.match(page,/const visibleRows=useMemo\(\(\)=>rankedRows\.filter/);
 assert.match(page,/\.filter\(subject=>rows\.some\(row=>/);
 assert.match(page,/row\.published_scores\?\.\[subject\.id\]/);
 assert.match(page,/Number\.isFinite\(Number\(score\)\)/);

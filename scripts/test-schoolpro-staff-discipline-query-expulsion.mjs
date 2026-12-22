@@ -7,5 +7,7 @@ assert.match(migration,/p_action not in \([^;]*'query'[^;]*'expulsion'/s,'creati
 assert.match(migration,/p_action in \('suspension','dismissal','expulsion'\)/,'suspension, dismissal and expulsion must be proprietor-only');
 assert.match(migration,/p_action in \('dismissal','expulsion'\)[\s\S]*employment_status='dismissed'/,'expulsion must execute the audited terminal employment transition');
 assert.match(page,/\['verbal_warning','query','written_warning','final_warning','investigation','performance_plan','suspension','dismissal','expulsion'\]/,'HR UI must offer query and expulsion actions');
+assert.match(page,/\.eq\('status','active'\)\.eq\('employment_status','active'\)/,'disciplinary staff query must only load active appointments');
+assert.match(page,/m\.status\?\.toLowerCase\(\)==='active'&&m\.employment_status\?\.toLowerCase\(\)==='active'/,'selector must require both active membership and active employment');
 assert.match(page,/Submit appeal/,'staff must retain the response and appeal workflow');
 console.log('Staff disciplinary query and expulsion contracts passed.');

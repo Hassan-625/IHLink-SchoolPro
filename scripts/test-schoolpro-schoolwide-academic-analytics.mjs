@@ -27,7 +27,7 @@ assert.match(scopedGrades,/grant execute on function public\\.schoolpro_school_a
 assert.doesNotMatch(scopedGrades,/student_name|admission_number|first_name|last_name/i);
 assert.match(migration,/'classes'/i);
 assert.match(migration,/'subjects'/i);
-assert.match(migration,/revoke all on function private\\.schoolpro_school_academic_analytics\\(uuid,uuid,text,text\\) from public, anon, authenticated/i);
+assert.match(migration,/revoke all on function private\\.schoolpro_school_academic_analytics\\(uuid,text,text\\) from public, anon, authenticated/i);
 assert.match(migration,/security definer[\\s\\S]*?select private\\.schoolpro_school_academic_analytics/i);
 assert.match(migration,/grant execute on function public\\.schoolpro_school_academic_analytics\\(uuid,uuid,text,text\\) to authenticated/i);
 assert.doesNotMatch(migration,/student_name|admission_number|first_name|last_name/i);

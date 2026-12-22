@@ -41,19 +41,17 @@ export function SchoolProAcademicAnalytics(){
   if(!supabase||!ctx.schoolId||!term||!session||busy)return;
   const requestId=++requestVersion.current;
   setBusy(true);setNotice('');setData(null);
-  const [result,detailResult,gradeResult]=await Promise.all([
+  const [result,detailResult]=await Promise.all([
    supabase.rpc('schoolpro_school_academic_analytics',{p_school:ctx.schoolId,p_term:term,p_session:session}),
-   supabase.rpc('schoolpro_school_academic_class_subject_analytics',{p_school:ctx.schoolId,p_term:term,p_session:session}),
-   supabase.rpc('schoolpro_school_academic_grade_distribution',{p_school:ctx.schoolId,p_term:term,p_session:session,p_section:'all',p_arm:'all',p_class:null})
+   supabase.rpc('schoolpro_school_academic_class_subject_analytics',{p_school:ctx.schoolId,p_term:term,p_session:session})
   ]);
   if(requestId!==requestVersion.current)return;
   setBusy(false);
-  if(result.error||detailResult.error||gradeResult.error){setNotice(customerMessage(result.error?.message||detailResult.error?.message||gradeResult.error?.message||'Academic analytics could not be loaded.'));return}
+  if(result.error||detailResult.error){setNotice(customerMessage(result.error?.message||detailResult.error?.message||'Academic analytics could not be loaded.'));return}
   const value=result.data as Analytics|null;
   if(!value||value.schoolId!==ctx.schoolId||value.term!==term||value.session!==session){setNotice('The analytics response did not match the selected school and academic period. Refresh and try again.');return}
   const classSubjects=Array.isArray(detailResult.data)?detailResult.data as ClassSubjectMetric[]:[];
-  const gradeDistribution=Array.isArray(gradeResult.data)?gradeResult.data as GradeMetric[]:[];
-  setData({...value,classSubjects,gradeDistribution});
+  setData({...value,classSubjects});
   setLoadedAt(new Date().toLocaleString());
  },[ctx.schoolId,term,session,busy]);
 
@@ -69,14 +67,11 @@ export function SchoolProAcademicAnalytics(){
  const scopedSummary=useMemo(()=>{const rosterStudents=scopedClasses.reduce((sum,row)=>sum+number(row.rosterCount),0);const assessedStudents=scopedClasses.reduce((sum,row)=>sum+number(row.assessedCount),0);const publishedSubjectRecords=scopedClasses.reduce((sum,row)=>sum+number(row.publishedSubjectRecords),0);const weighted=scopedClasses.reduce((sum,row)=>sum+number(row.averageScore)*number(row.assessedCount),0);const passedStudents=scopedClasses.reduce((sum,row)=>sum+number(row.passedCount),0);return {rosterStudents,assessedStudents,publishedSubjectRecords,schoolAverage:assessedStudents?weighted/assessedStudents:null,passedStudents,passRate:assessedStudents&&data?.passThreshold!==null?passedStudents/assessedStudents*100:null,classCount:scopedClasses.length}},[scopedClasses,data]);
  const scopedGradeKey=useMemo(()=>JSON.stringify({section,arm,classId}),[section,arm,classId]);
  const [scopedGradeDistribution,setScopedGradeDistribution]=useState<GradeMetric[]>([]);
- const [scopedGradeBusy,setScopedGradeBusy]=useState(false);
  useEffect(()=>{
   if(!data||!supabase||!ctx.schoolId){setScopedGradeDistribution([]);return}
   let active=true;
-  setScopedGradeBusy(true);
   void supabase.rpc('schoolpro_school_academic_grade_distribution',{p_school:ctx.schoolId,p_term:term,p_session:session,p_section:section,p_arm:arm,p_class:classId==='all'?null:classId}).then(({data:rows,error})=>{
    if(!active)return;
-   setScopedGradeBusy(false);
    if(error){setScopedGradeDistribution([]);setNotice(customerMessage(error.message));return}
    setScopedGradeDistribution(Array.isArray(rows)?rows as GradeMetric[]:[]);
   });

@@ -82,7 +82,7 @@ begin
   end if;
 
   update public.schoolpro_result_workflow w set status='section_approved',
-    section_approved_by=auth.uid(),section_approved_at=now(),updated_at=now()
+    approved_by=auth.uid(),approved_at=now(),updated_at=now()
   from public.schoolpro_classes c
   where c.school_id=w.school_id and c.id=w.class_id and w.school_id=p_school
     and c.level=p_section and w.term=trim(p_term) and w.session=trim(p_session)

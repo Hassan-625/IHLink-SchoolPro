@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 const migration=fs.readFileSync('supabase/migrations/20261217200000_schoolpro_academic_analytics_exclude_null_scores.sql','utf8');
 const page=fs.readFileSync('src/pages/schoolpro/SchoolProAcademicAnalytics.tsx','utf8');
+const scopedGrades=fs.readFileSync('supabase/migrations/20261222150000_schoolpro_scoped_academic_grade_distribution.sql','utf8');
 const app=fs.readFileSync('src/App.tsx','utf8');
 const shared=fs.readFileSync('src/pages/schoolpro/schoolShared.tsx','utf8');
 const permissions=fs.readFileSync('src/lib/schoolPermissions.ts','utf8');
@@ -18,6 +19,12 @@ assert.match(migration,/result\.locked is true/i);
 assert.match(migration,/public\.schoolpro_grade_scale[\s\S]*?is_active = true/i);
 assert.match(migration,/passThreshold/i);
 assert.match(migration,/'gradeDistribution'/i);
+assert.match(scopedGrades,/private\.schoolpro_can_issue_transcript\(p_school\)/i);
+assert.match(scopedGrades,/result\.status::text = 'published'/i);
+assert.match(scopedGrades,/result\.locked is true/i);
+assert.match(scopedGrades,/p_section[\s\S]*p_arm[\s\S]*p_class/i);
+assert.match(scopedGrades,/grant execute on function public\.schoolpro_school_academic_grade_distribution/i);
+assert.doesNotMatch(scopedGrades,/student_name|admission_number|first_name|last_name/i);
 assert.match(migration,/'classes'/i);
 assert.match(migration,/'subjects'/i);
 assert.match(migration,/revoke all on function private\.schoolpro_school_academic_analytics\(uuid,text,text\) from public, anon, authenticated/i);
@@ -26,6 +33,9 @@ assert.match(migration,/grant execute on function public\.schoolpro_school_acade
 assert.doesNotMatch(migration,/student_name|admission_number|first_name|last_name/i);
 
 assert.match(page,/supabase\.rpc\('schoolpro_school_academic_analytics'/);
+assert.match(page,/supabase\.rpc\('schoolpro_school_academic_grade_distribution'/);
+assert.match(page,/p_section:section,p_arm:arm,p_class:classId==='all'\?null:classId/);
+assert.match(page,/gradeDistribution:scopedGradeDistribution/);
 assert.match(page,/p_school:ctx\.schoolId/);
 assert.match(page,/p_term:term/);
 assert.match(page,/p_session:session/);

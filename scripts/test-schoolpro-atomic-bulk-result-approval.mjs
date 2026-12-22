@@ -24,7 +24,8 @@ assert.doesNotMatch(page,/review_schoolpro_results|review_schoolpro_class_result
 assert.doesNotMatch(page,/Approve selected results|Approve class results for Exam Officer/i);
 assert.doesNotMatch(results,/review_schoolpro_result/i,
   'The Results page must not approve an individual result.');
-assert.match(results,/Draft score · Check class workflow in Broadsheet/i,\n  'The Results page must label draft scores and direct staff to the authoritative class workflow.');
+assert.match(results,/Draft score · Check class workflow in Broadsheet/i,
+  'The Results page must label draft scores and direct staff to the authoritative class workflow.');
 assert.match(authority,/retire_legacy_result_rpcs/i,
   'Legacy per-result, partial-class and old publication RPCs must be revoked.');
 

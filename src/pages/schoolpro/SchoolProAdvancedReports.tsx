@@ -75,7 +75,8 @@ export function SchoolProAdvancedReports(){
   return {id:subject.id,name:subject.name,count:values.length,average:values.length?values.reduce((a,b)=>a+b,0)/values.length:0,highest:values.length?Math.max(...values):0,lowest:values.length?Math.min(...values):0};
  }).sort((a,b)=>b.average-a.average),[report]);
  const scoreBands=useMemo(()=>bands.map(band=>({...band,count:assessed.filter(r=>Number(r.published_average)>=band.min&&Number(r.published_average)<=band.max).length})),[assessed]);
- const visibleRows=useMemo(()=>[...(report?.rows||[])].filter(row=>!query||[row.student_name,row.admission_number].join(' ').toLowerCase().includes(query.toLowerCase())).sort((a,b)=>Number(a.published_position??Number.MAX_SAFE_INTEGER)-Number(b.published_position??Number.MAX_SAFE_INTEGER)||a.student_name.localeCompare(b.student_name)),[report,query]);
+ const rankedRows=useMemo(()=>[...(report?.rows||[])].sort((a,b)=>Number(a.published_position??Number.MAX_SAFE_INTEGER)-Number(b.published_position??Number.MAX_SAFE_INTEGER)||a.student_name.localeCompare(b.student_name)),[report]);
+ const visibleRows=useMemo(()=>rankedRows.filter(row=>!query||[row.student_name,row.admission_number].join(' ').toLowerCase().includes(query.toLowerCase())),[rankedRows,query]);
  const selectedClass=classes.find(c=>c.id===classId);
  const reportLabel=[ctx.schoolName,selectedClass?.level,selectedClass?.name,selectedClass?.arm,term,session,'Advanced Report'].filter(Boolean);
 
@@ -92,7 +93,7 @@ export function SchoolProAdvancedReports(){
    summary.columns.forEach((column:any,index:number)=>column.width=index===0?30:20);
    const results=book.addWorksheet('Student Results');
    results.addRow(['Position','Admission number','Student',...report.subjects.map(s=>s.name),'Total','Average','Subjects assessed']);
-   for(const row of report.rows)results.addRow([row.published_position??'',row.admission_number,row.student_name,...report.subjects.map(s=>row.published_scores?.[s.id]??''),row.published_subjects?row.published_total:'',row.published_subjects?row.published_average:'',row.published_subjects||'']);
+   for(const row of rankedRows)results.addRow([row.published_position??'',row.admission_number,row.student_name,...report.subjects.map(s=>row.published_scores?.[s.id]??''),row.published_subjects?row.published_total:'',row.published_subjects?row.published_average:'',row.published_subjects||'']);
    results.getRow(1).font={bold:true};results.views=[{state:'frozen',ySplit:1,xSplit:3}];
    results.columns.forEach((column:any,index:number)=>{column.width=index===2?30:18});
    const saved=await saveSchoolFile(new Blob([await book.xlsx.writeBuffer()],{type:XLSX_MIME}),schoolFileName(reportLabel,'xlsx'));

@@ -46,6 +46,7 @@ $old$;
         end if;
       end if;
     end if;
+  end if;
 $new$;
 
   v_definition := pg_get_functiondef(
@@ -83,6 +84,7 @@ $old$;
           end if;
         end if;
       end if;
+    end if;
 $new$;
   v_definition := pg_get_functiondef(
     'public.schoolpro_attendance_class_calendar_summary(uuid,text,uuid,uuid[],date,date)'::regprocedure

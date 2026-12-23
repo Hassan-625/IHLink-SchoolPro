@@ -31,4 +31,9 @@ assert.match(student,/SchoolProPublishedCompetitionResults/);
 assert.match(teacher,/SchoolProPublishedCompetitionResults/);
 assert.match(management,/SchoolProPublishedCompetitionResults/);
 
+assert.match(migration,/drop policy if exists "Games staff manage competition scores"/);
+assert.match(migration,/Game Masters read competition result runs/);
+assert.match(migration,/Game Masters read competition result entries/);
+assert.match(migration,/Game Masters read competition scores/);
+
 console.log('Games & Events result audience and publication contracts passed.');

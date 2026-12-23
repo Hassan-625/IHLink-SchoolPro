@@ -68,7 +68,7 @@ select public.schoolpro_submit_event_proposal(
 
 do $$
 begin
- if (select count(*) from public.schoolpro_event_proposals where id=:'proposal_id')<>1 then
+ if (select count(*) from public.schoolpro_event_proposals where id=current_setting('test.proposal_id')::uuid)<>1 then
   raise exception 'Submitting staff must be able to read their own suggestion';
  end if;
 end $$;
@@ -79,7 +79,7 @@ select set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000002'
 do $$
 begin
  begin
-  update public.schoolpro_event_proposals set status='approved',decided_by=auth.uid(),decided_at=now() where id=:'proposal_id';
+  update public.schoolpro_event_proposals set status='approved',decided_by=auth.uid(),decided_at=now() where id=current_setting('test.proposal_id')::uuid;
   raise exception 'TEST FAILURE: Game Master directly approved a proposal';
  exception when raise_exception then
   if sqlerrm='TEST FAILURE: Game Master directly approved a proposal' then raise; end if;
@@ -99,7 +99,7 @@ select set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000003'
 do $$
 begin
  begin
-  update public.schoolpro_event_proposals set title='Tampered title',status='approved',decided_by=auth.uid(),decided_at=now() where id=:'proposal_id';
+  update public.schoolpro_event_proposals set title='Tampered title',status='approved',decided_by=auth.uid(),decided_at=now() where id=current_setting('test.proposal_id')::uuid;
   raise exception 'TEST FAILURE: Approver changed the submitted event details';
  exception when raise_exception then
   if sqlerrm='TEST FAILURE: Approver changed the submitted event details' then raise; end if;
@@ -112,7 +112,7 @@ set role authenticated;
 select set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000001',false);
 do $$
 begin
- if (select count(*) from public.schoolpro_event_proposals where id=:'proposal_id')<>0 then
+ if (select count(*) from public.schoolpro_event_proposals where id=current_setting('test.proposal_id')::uuid)<>0 then
   raise exception 'Unrelated staff member can read another staff member event proposal';
  end if;
  begin
@@ -131,10 +131,10 @@ reset role;
 
 do $$
 begin
- if (select status from public.schoolpro_event_proposals where id=:'proposal_id')<>'converted' then
+ if (select status from public.schoolpro_event_proposals where id=current_setting('test.proposal_id')::uuid)<>'converted' then
   raise exception 'Approved proposal was not moved to converted status';
  end if;
- if not exists(select 1 from public.schoolpro_competition_events where id=:'event_id'
+ if not exists(select 1 from public.schoolpro_competition_events where id=current_setting('test.event_id')::uuid
    and title='Inter-house debate' and status='draft'
    and rules->>'rounds'='3' and eligibility->'eligible_houses' is not null) then
   raise exception 'Converted event did not retain the approved rules and eligibility';

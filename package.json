@@ -77,7 +77,8 @@
     "test:schoolpro-student-enrolment-medical-edit-fields": "node scripts/test-schoolpro-student-enrolment-medical-edit-fields.mjs",
     "test:schoolpro-exam-timetable-class-subjects": "node scripts/test-schoolpro-exam-timetable-class-subjects.mjs",
     "test:schoolpro-games-judge-selector": "node scripts/test-schoolpro-games-active-judge-selector.mjs",
-    "test:schoolpro-judge-portal-empty-state": "node scripts/test-schoolpro-judge-portal-empty-state.mjs"
+    "test:schoolpro-judge-portal-empty-state": "node scripts/test-schoolpro-judge-portal-empty-state.mjs",
+    "test:schoolpro-competition-result-audience": "node scripts/test-schoolpro-competition-result-audience.mjs"
   },
   "dependencies": {
     "@capacitor/app": "8.1.2",

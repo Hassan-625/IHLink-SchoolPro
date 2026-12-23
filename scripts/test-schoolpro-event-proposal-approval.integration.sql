@@ -136,11 +136,11 @@ select public.schoolpro_decide_event_proposal('10000000-0000-0000-0000-000000000
 reset role;
 
 set role authenticated;
-select set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000001',false);
-do $$
+select set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000005',false);
+do $
 begin
  if (select count(*) from public.schoolpro_event_proposals where id=current_setting('test.proposal_id')::uuid)<>0 then
-  raise exception 'Unrelated staff member can read another staff member event proposal';
+  raise exception 'Out-of-section staff member can read another section event proposal';
  end if;
  begin
   insert into public.schoolpro_competition_events(school_id,title,event_type)

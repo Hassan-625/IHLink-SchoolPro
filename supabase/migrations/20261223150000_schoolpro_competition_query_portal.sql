@@ -80,8 +80,9 @@ grant execute on function public.schoolpro_submit_competition_query(uuid,text,uu
 create or replace function public.schoolpro_competition_queries_for_viewer(p_school uuid)
 returns table(
   id uuid,event_title text,request_type text,subject text,message text,
-  class_id uuid,house_id uuid,status text,response text,created_at timestamptz,
-  responded_at timestamptz,created_by_name text
+  class_id uuid,house_id uuid,class_label text,house_name text,
+  created_by_member_id uuid,created_by_name text,status text,response text,
+  created_at timestamptz,responded_at timestamptz
 )
 language plpgsql stable security definer set search_path=''
 as $$
@@ -93,10 +94,12 @@ begin
   if private.schoolpro_is_competition_result_manager(p_school) then
     return query
       select q.id,q.event_title,q.request_type,q.subject,q.message,q.class_id,q.house_id,
-        q.status,q.response,q.created_at,q.responded_at,
-        m.role::text
+        concat_ws(' ',c.name,c.arm),h.name,q.created_by_member_id,m.role::text,
+        q.status,q.response,q.created_at,q.responded_at
       from public.schoolpro_competition_queries q
       join public.schoolpro_members m on m.id=q.created_by_member_id and m.school_id=q.school_id
+      left join public.schoolpro_classes c on c.id=q.class_id and c.school_id=q.school_id
+      left join public.schoolpro_houses h on h.id=q.house_id and h.school_id=q.school_id
       where q.school_id=p_school
       order by q.created_at desc;
   elsif exists(select 1 from public.schoolpro_members m where m.school_id=p_school
@@ -104,10 +107,12 @@ begin
       and m.role in ('teacher','class_teacher')) then
     return query
       select q.id,q.event_title,q.request_type,q.subject,q.message,q.class_id,q.house_id,
-        q.status,q.response,q.created_at,q.responded_at,
-        concat_ws(' ',m.first_name,m.last_name)
+        concat_ws(' ',c.name,c.arm),h.name,q.created_by_member_id,m.role::text,
+        q.status,q.response,q.created_at,q.responded_at
       from public.schoolpro_competition_queries q
       join public.schoolpro_members m on m.id=q.created_by_member_id and m.school_id=q.school_id
+      left join public.schoolpro_classes c on c.id=q.class_id and c.school_id=q.school_id
+      left join public.schoolpro_houses h on h.id=q.house_id and h.school_id=q.school_id
       where q.school_id=p_school and q.created_by=auth.uid()
       order by q.created_at desc;
   else

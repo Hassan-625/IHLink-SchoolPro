@@ -3,12 +3,15 @@ import assert from 'node:assert/strict';
 
 const read=(path)=>fs.readFileSync(new URL(path,import.meta.url),'utf8');
 const migration=read('../supabase/migrations/20261223130000_schoolpro_competition_result_audience_scope.sql');
+const queryMigration=read('../supabase/migrations/20261223150000_schoolpro_competition_query_portal.sql');
 const games=read('../src/pages/schoolpro/SchoolProGames.tsx');
 const viewer=read('../src/components/SchoolProPublishedCompetitionResults.tsx');
 const parent=read('../src/pages/schoolpro/SchoolProParentDashboard.tsx');
 const student=read('../src/pages/schoolpro/SchoolProStudentDashboard.tsx');
 const teacher=read('../src/pages/schoolpro/SchoolProTeacherDashboard.tsx');
 const management=read('../src/pages/schoolpro/SchoolProLiveDashboard.tsx');
+const houseDashboard=read('../src/pages/schoolpro/SchoolProHouseDashboard.tsx');
+const queries=read('../src/components/SchoolProCompetitionQueries.tsx');
 
 assert.match(migration,/private\.schoolpro_is_competition_result_manager/);
 assert.match(migration,/m\.role='game_master'/);
@@ -45,5 +48,20 @@ assert.match(migration,/Game Masters manage competition entries/);
 assert.match(migration,/Only the active Game Master can create result entries/);
 assert.match(migration,/Only the active Game Master can update result participants/);
 assert.match(migration,/Game Masters read competition scores/);
+assert.match(migration,/schoolpro_house_master_assignments hma/);
+assert.match(migration,/hma\.house_id=re\.house_id/);
+assert.match(migration,/m\.id=c\.form_teacher_id/);
+assert.match(queryMigration,/schoolpro_submit_competition_query/);
+assert.match(queryMigration,/schoolpro_competition_queries_for_viewer/);
+assert.match(queryMigration,/schoolpro_respond_competition_query/);
+assert.match(queryMigration,/Only the active Game Master can respond to Games & Events requests/);
+assert.match(queryMigration,/You can only raise a class request for a class where you are the appointed Form Master/);
+assert.match(queryMigration,/You can only raise a house request for your currently assigned house/);
+assert.match(houseDashboard,/SchoolProPublishedCompetitionResults/);
+assert.match(houseDashboard,/SchoolProCompetitionQueries/);
+assert.match(teacher,/SchoolProCompetitionQueries/);
+assert.match(games,/SchoolProCompetitionQueries/);
+assert.match(queries,/schoolpro_submit_competition_query/);
+assert.match(queries,/schoolpro_respond_competition_query/);
 
 console.log('Games & Events result audience and publication contracts passed.');

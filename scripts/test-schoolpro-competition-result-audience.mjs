@@ -26,6 +26,8 @@ assert.match(games,/schoolpro_set_competition_entry_students/);
 assert.match(games,/Submitted judging scores/);
 assert.match(games,/canPublishResults/);
 assert.match(viewer,/schoolpro_competition_results_for_viewer/);
+assert.match(migration,/private\\.schoolpro_competition_results_for_viewer/);
+assert.match(migration,/security invoker/);
 assert.match(parent,/SchoolProPublishedCompetitionResults/);
 assert.match(student,/SchoolProPublishedCompetitionResults/);
 assert.match(teacher,/SchoolProPublishedCompetitionResults/);

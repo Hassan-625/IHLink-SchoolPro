@@ -63,6 +63,10 @@ create policy "Game Masters manage competition entries"
 create policy "Game Masters read competition scores"
   on public.schoolpro_competition_scores for select to authenticated
   using (private.schoolpro_is_competition_result_manager(school_id));
+create policy "Game Masters manage competition scores"
+  on public.schoolpro_competition_scores for all to authenticated
+  using (private.schoolpro_is_competition_result_manager(school_id))
+  with check (private.schoolpro_is_competition_result_manager(school_id));
 
 drop policy if exists "Games staff read competition result runs" on public.schoolpro_competition_result_runs;
 drop policy if exists "Games staff read competition result entries" on public.schoolpro_competition_result_entries;

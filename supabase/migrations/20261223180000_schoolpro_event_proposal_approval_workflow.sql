@@ -39,7 +39,7 @@ create table public.schoolpro_event_proposals (
  constraint schoolpro_event_proposal_week check(week_end>=week_start and proposed_date between week_start and week_end),
  constraint schoolpro_event_proposal_time check(end_time is null or start_time is null or end_time>start_time),
  constraint schoolpro_event_proposal_final_time check(final_ends_at is null or final_starts_at is null or final_ends_at>=final_starts_at),
- constraint schoolpro_event_proposal_converted_event_fk foreign key(school_id,converted_event_id) references public.schoolpro_competition_events(school_id,id) on delete set null
+ constraint schoolpro_event_proposal_converted_event_fk foreign key(school_id,converted_event_id) references public.schoolpro_competition_events(school_id,id) on delete restrict
 );
 create index schoolpro_event_proposals_week_idx on public.schoolpro_event_proposals(school_id,session,week_start,proposed_date,status);
 create index schoolpro_event_proposals_proposer_idx on public.schoolpro_event_proposals(school_id,proposer_user_id,created_at desc);
@@ -185,25 +185,23 @@ begin
    or old.event_type<>new.event_type or old.proposed_date<>new.proposed_date
  then raise exception 'Submitted event proposal identity and original suggestion are immutable'; end if;
  if private.has_school_access(old.school_id,array['game_master'::public.school_member_role]) then
-  if old.status in ('submitted','returned') and new.status not in ('submitted_for_approval','returned') then
-   raise exception 'Game Master must submit proposals for school approval; cannot approve them';
-  elsif old.status='approved' and new.status<>'converted' then
-   raise exception 'Only an approved proposal may be converted to a competition event';
-  elsif old.status not in ('submitted','returned','approved') then
-   raise exception 'This proposal is not editable by the Game Master at its current stage';
-  end if;
-  if new.status='converted' and new.converted_event_id is null then
-   raise exception 'Converted proposals must reference the created competition event';
-  end if;
+  if old.status in ('submitted','returned') then
+   if new.status not in ('submitted_for_approval','returned')
+    or (to_jsonb(new)-array['status','game_master_notes','final_description','final_rules','final_eligibility','final_judging_guidelines','final_starts_at','final_ends_at','submitted_for_approval_by','submitted_for_approval_at','updated_at'])
+       is distinct from (to_jsonb(old)-array['status','game_master_notes','final_description','final_rules','final_eligibility','final_judging_guidelines','final_starts_at','final_ends_at','submitted_for_approval_by','submitted_for_approval_at','updated_at'])
+   then raise exception 'Game Master may only prepare and submit the final event proposal; cannot approve it'; end if;
+  elsif old.status='approved' then
+   if new.status<>'converted' or new.converted_event_id is null
+    or (to_jsonb(new)-array['status','converted_event_id','updated_at']) is distinct from (to_jsonb(old)-array['status','converted_event_id','updated_at'])
+   then raise exception 'Only an approved proposal may be converted to a competition event'; end if;
+  else raise exception 'This proposal is not editable by the Game Master at its current stage'; end if;
  elsif private.has_school_access(old.school_id,array[
   'proprietor'::public.school_member_role,'administrator'::public.school_member_role,
   'head_teacher'::public.school_member_role,'vice_principal'::public.school_member_role
  ]) then
   if old.status<>'submitted_for_approval' or new.status not in ('approved','rejected')
-    or new.title<>old.title or new.description<>old.description or new.rationale<>old.rationale
-    or new.final_description<>old.final_description or new.final_rules<>old.final_rules
-    or new.final_eligibility<>old.final_eligibility or new.final_judging_guidelines<>old.final_judging_guidelines
-    or new.final_starts_at is distinct from old.final_starts_at or new.final_ends_at is distinct from old.final_ends_at
+    or (to_jsonb(new)-array['status','approval_notes','decided_by','decided_at','updated_at'])
+       is distinct from (to_jsonb(old)-array['status','approval_notes','decided_by','decided_at','updated_at'])
     or new.decided_by is distinct from auth.uid() or new.decided_at is null
   then raise exception 'School approvers may only approve or reject a Game Master-submitted proposal'; end if;
  else
@@ -214,3 +212,38 @@ end $$;
 revoke all on function private.schoolpro_guard_event_proposal_transition() from public,anon,authenticated;
 create trigger schoolpro_event_proposal_transition_guard before update on public.schoolpro_event_proposals
  for each row execute function private.schoolpro_guard_event_proposal_transition();
+
+
+-- Only an approved proposal can create an official competition event.
+drop policy if exists "Games staff manage competitions" on public.schoolpro_competition_events;
+create policy "Game Master updates competition events"
+ on public.schoolpro_competition_events for update to authenticated
+ using (private.has_school_access(school_id,array['game_master'::public.school_member_role]))
+ with check (private.has_school_access(school_id,array['game_master'::public.school_member_role]));
+create policy "Game Master deletes unused draft competitions"
+ on public.schoolpro_competition_events for delete to authenticated
+ using (private.has_school_access(school_id,array['game_master'::public.school_member_role])
+  and status='draft'
+  and not exists(select 1 from public.schoolpro_competition_scores s where s.school_id=schoolpro_competition_events.school_id and s.event_id=schoolpro_competition_events.id)
+  and not exists(select 1 from public.schoolpro_competition_result_runs r where r.school_id=schoolpro_competition_events.school_id and r.event_id=schoolpro_competition_events.id));
+
+drop policy if exists "Games staff manage competition criteria" on public.schoolpro_competition_criteria;
+create policy "Game Master manages competition criteria"
+ on public.schoolpro_competition_criteria for all to authenticated
+ using (private.has_school_access(school_id,array['game_master'::public.school_member_role]))
+ with check (private.has_school_access(school_id,array['game_master'::public.school_member_role]));
+drop policy if exists "Games staff manage competition entries" on public.schoolpro_competition_entries;
+create policy "Game Master manages competition entries"
+ on public.schoolpro_competition_entries for all to authenticated
+ using (private.has_school_access(school_id,array['game_master'::public.school_member_role]))
+ with check (private.has_school_access(school_id,array['game_master'::public.school_member_role]));
+drop policy if exists "Games staff manage competition judges" on public.schoolpro_competition_judges;
+create policy "Game Master manages competition judges"
+ on public.schoolpro_competition_judges for all to authenticated
+ using (private.has_school_access(school_id,array['game_master'::public.school_member_role]))
+ with check (private.has_school_access(school_id,array['game_master'::public.school_member_role]));
+drop policy if exists "Games staff manage competition scores" on public.schoolpro_competition_scores;
+create policy "Game Master manages competition scores"
+ on public.schoolpro_competition_scores for all to authenticated
+ using (private.has_school_access(school_id,array['game_master'::public.school_member_role]))
+ with check (private.has_school_access(school_id,array['game_master'::public.school_member_role]));

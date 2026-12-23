@@ -4,7 +4,7 @@ import {Card} from '@/components/ui/Card';
 import {useAuth} from '@/context/AuthContext';
 import {supabase} from '@/lib/supabase';
 
-type QueryRow={id:string;event_title:string;request_type:string;subject:string;message:string;class_id:string|null;house_id:string|null;status:string;response:string|null;created_at:string;responded_at:string|null;created_by_name:string};
+type QueryRow={id:string;event_title:string;request_type:string;subject:string;message:string;class_id:string|null;house_id:string|null;class_label:string|null;house_name:string|null;created_by_member_id:string;status:string;response:string|null;created_at:string;responded_at:string|null;created_by_name:string};
 type ClassOption={id:string;name:string;arm:string|null};
 
 export function SchoolProCompetitionQueries({schoolId,scope,houseId,mode='submit'}:{schoolId:string|null|undefined;scope?:'class'|'house';houseId?:string|null;mode?:'submit'|'inbox'}){
@@ -29,9 +29,17 @@ export function SchoolProCompetitionQueries({schoolId,scope,houseId,mode='submit
   setLoading(true);
   const {data,error:loadError}=await supabase.rpc('schoolpro_competition_queries_for_viewer',{p_school:schoolId});
   if(loadError){setError('Games & Events requests could not be loaded.');setRows([]);}
-  else{setError('');setRows((data||[]) as QueryRow[]);}
+  else{
+   let staffNames=new Map<string,string>();
+   if(mode==='inbox'){
+    const directory=await supabase.rpc('schoolpro_class_staff_directory',{p_school:schoolId});
+    if(!directory.error)staffNames=new Map((directory.data||[]).map((m:any)=>[m.id,m.name]));
+   }
+   setError('');
+   setRows(((data||[]) as QueryRow[]).map(row=>({...row,created_by_name:staffNames.get(row.created_by_member_id)||row.created_by_name})));
+  }
   setLoading(false);
- },[schoolId]);
+ },[schoolId,mode]);
  useEffect(()=>{let active=true;
   if(!supabase||!schoolId||!user?.id){setRows([]);return()=>{active=false};}
   void (async()=>{
@@ -81,7 +89,7 @@ export function SchoolProCompetitionQueries({schoolId,scope,houseId,mode='submit
   {error&&<p role="alert" className="mt-3 text-sm text-rose-700">{error}</p>}
   {loading?<p className="mt-3 text-sm text-muted">Loading requests…</p>:!rows.length?<p className="mt-3 text-sm text-muted">No Form Master or House Master requests have been submitted.</p>:<div className="mt-3 space-y-3">{rows.map(row=><article key={row.id} className="rounded-xl border p-3">
    <div className="flex flex-wrap items-center justify-between gap-2"><b>{row.subject}</b><span className="rounded-full bg-slate-100 px-2 py-1 text-xs">{label(row.status)}</span></div>
-   <p className="mt-1 text-xs text-muted">{row.event_title} · {label(row.request_type)} · {row.created_by_name} · {new Date(row.created_at).toLocaleString('en-NG')}</p>
+   <p className="mt-1 text-xs text-muted">{row.event_title} · {label(row.request_type)} · {row.class_label||row.house_name||'School'} · {row.created_by_name} · {new Date(row.created_at).toLocaleString('en-NG')}</p>
    <p className="mt-2 whitespace-pre-wrap text-sm">{row.message}</p>
    {row.response&&<p className="mt-2 rounded-lg bg-slate-50 p-2 text-sm"><b>Previous response:</b> {row.response}</p>}
    {row.status!=='closed'&&<form onSubmit={respond} className="mt-3 space-y-2"><textarea required maxLength={5000} rows={2} className="w-full rounded-lg border bg-transparent p-2 text-sm" placeholder="Write a response or instructions for the requester…" value={replyId===row.id?reply:''} onFocus={()=>setReplyId(row.id)} onChange={e=>{setReplyId(row.id);setReply(e.target.value);}}/><button disabled={busy||replyId!==row.id||!reply.trim()} className="rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground disabled:opacity-50">Send response</button></form>}
@@ -102,7 +110,7 @@ export function SchoolProCompetitionQueries({schoolId,scope,houseId,mode='submit
   </form>
   {notice&&<p role="status" className="mt-3 text-sm text-emerald-700">{notice}</p>}
   <div className="mt-4 border-t pt-3"><div className="flex items-center justify-between gap-2"><h4 className="text-sm font-semibold">Your submitted requests</h4><button type="button" onClick={()=>void loadRows()} className="text-xs underline">Refresh</button></div>
-   {loading?<p className="mt-2 text-xs text-muted">Loading request history…</p>:!rows.length?<p className="mt-2 text-xs text-muted">You have not submitted any Games & Events requests.</p>:<div className="mt-2 space-y-2">{rows.map(row=><div key={row.id} className="rounded-lg border p-2"><div className="flex flex-wrap justify-between gap-2 text-sm"><b>{row.subject}</b><span className="text-xs text-muted">{label(row.status)}</span></div><p className="text-xs text-muted">{row.event_title} · {label(row.request_type)}</p><p className="mt-1 whitespace-pre-wrap text-sm">{row.message}</p>{row.response&&<p className="mt-2 rounded-lg bg-slate-50 p-2 text-sm"><b>Game Master response:</b> {row.response}</p>}</div>)}</div>}
+   {loading?<p className="mt-2 text-xs text-muted">Loading request history…</p>:!rows.length?<p className="mt-2 text-xs text-muted">You have not submitted any Games & Events requests.</p>:<div className="mt-2 space-y-2">{rows.map(row=><div key={row.id} className="rounded-lg border p-2"><div className="flex flex-wrap justify-between gap-2 text-sm"><b>{row.subject}</b><span className="text-xs text-muted">{label(row.status)}</span></div><p className="text-xs text-muted">{row.event_title} · {label(row.request_type)} · {row.class_label||row.house_name||'School'}</p><p className="mt-1 whitespace-pre-wrap text-sm">{row.message}</p>{row.response&&<p className="mt-2 rounded-lg bg-slate-50 p-2 text-sm"><b>Game Master response:</b> {row.response}</p>}</div>)}</div>}
   </div>
  </Card>;
 }

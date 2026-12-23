@@ -9,7 +9,7 @@ create type public.user_role as enum ('super_admin');
 create table auth.users(id uuid primary key);
 create or replace function auth.uid() returns uuid language sql stable as $$
  select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid
-$;
+$$;
 grant execute on function auth.uid() to authenticated;
 create table public.schoolpro_schools(id uuid primary key);
 create table public.schoolpro_members(

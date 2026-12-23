@@ -200,7 +200,7 @@ select set_config('request.jwt.claim.sub','90000000-0000-0000-0000-000000000005'
 do $$ begin if (select count(*) from public.schoolpro_competition_results_for_viewer('10000000-0000-0000-0000-000000000001',null))<>0 then raise exception 'Unrelated teacher can read event results'; end if; end $$;
 do $$ declare changed integer; begin
  update public.schoolpro_competition_entries set result_audience='house'
- where id=:'entry_one';
+ where school_id='10000000-0000-0000-0000-000000000001' and entry_name='Ada Solo';
  get diagnostics changed = row_count;
  if changed<>0 then raise exception 'Unassigned teacher changed participant visibility'; end if;
 end $$;

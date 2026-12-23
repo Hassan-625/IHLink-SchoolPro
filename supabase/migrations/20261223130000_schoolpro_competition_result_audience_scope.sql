@@ -62,6 +62,10 @@ create policy "Game Masters read competition scores"
 
 drop policy if exists "Games staff read competition result runs" on public.schoolpro_competition_result_runs;
 drop policy if exists "Games staff read competition result entries" on public.schoolpro_competition_result_entries;
+-- Published snapshots are exposed to parents/students/Form Masters/House Masters only
+-- through the audience-scoped RPC, never by direct table reads.
+drop policy if exists "Assigned judges read published event results" on public.schoolpro_competition_result_runs;
+drop policy if exists "Assigned judges read published result entries" on public.schoolpro_competition_result_entries;
 create policy "Game Masters read competition result runs"
   on public.schoolpro_competition_result_runs for select to authenticated
   using (private.schoolpro_is_competition_result_manager(school_id));
@@ -263,6 +267,14 @@ begin
               and m.employment_status='active'
               and m.role in ('teacher','class_teacher')
           )
+          or (re.house_id is not null and exists(
+            select 1 from public.schoolpro_house_master_assignments hma
+            join public.schoolpro_members hm on hm.id=hma.member_id and hm.school_id=hma.school_id
+            where hma.school_id=p_school and hma.house_id=re.house_id
+              and hma.ended_at is null and hm.user_id=auth.uid()
+              and hm.status='active' and hm.employment_status='active'
+              and hm.role in ('teacher','class_teacher')
+          ))
         ))
       ))
     )

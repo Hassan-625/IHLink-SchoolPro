@@ -254,13 +254,13 @@ as $$
    private.is_admin(array['super_admin'::public.user_role])
    or private.has_school_access(p_school,array['proprietor'::public.school_member_role])
    or exists(select 1 from public.schoolpro_members m
-    where m.school_id=p_school and m.user_id=auth.uid() and m.status='active'
+    where m.school_id=p_school and m.user_id=auth.uid() and m.status='active' and m.employment_status='active'
      and m.role='administrator'
      and lower(regexp_replace(trim(coalesce(m.position_title,'')),'[^a-z]+',' ','g')) not in ('principal','vice principal','head teacher','headmaster','headmistress'))
    or exists(
     select 1 from public.schoolpro_section_leaders sl
     join public.schoolpro_members m on m.id=sl.member_id and m.school_id=sl.school_id
-    where sl.school_id=p_school and sl.ended_at is null and m.user_id=auth.uid() and m.status='active'
+    where sl.school_id=p_school and sl.ended_at is null and m.user_id=auth.uid() and m.status='active' and m.employment_status='active'
      and m.role in('head_teacher','vice_principal','administrator')
      and sl.section=case regexp_replace(lower(trim(coalesce(p.suggested_section,''))),'[^a-z]+','_','g')
       when 'nursery' then 'nursery' when 'primary' then 'primary'

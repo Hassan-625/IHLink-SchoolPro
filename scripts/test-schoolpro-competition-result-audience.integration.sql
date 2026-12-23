@@ -118,6 +118,8 @@ grant execute on function private.schoolpro_operationally_active(uuid) to authen
 grant execute on function private.schoolpro_module_allowed(uuid,text) to authenticated;
 grant select on public.schoolpro_competition_scores to authenticated;
 grant select on public.schoolpro_competition_result_runs,public.schoolpro_competition_result_entries to authenticated;
+alter table public.schoolpro_competition_result_runs enable row level security;
+alter table public.schoolpro_competition_result_entries enable row level security;
 alter table public.schoolpro_competition_scores enable row level security;
 
 \ir ../supabase/migrations/20261223130000_schoolpro_competition_result_audience_scope.sql

@@ -8,6 +8,8 @@ declare
   v_trigger boolean;
   v_rpc boolean;
   v_policy boolean;
+  v_immutable boolean;
+  v_date_guard boolean;
 begin
   select exists(select 1 from information_schema.columns
     where table_schema='public' and table_name='schoolpro_promotions'
@@ -21,6 +23,16 @@ begin
     where tgrelid='public.schoolpro_promotions'::regclass
       and tgname='trg_schoolpro_record_graduation_event' and not tgisinternal) into v_trigger;
   if not v_trigger then raise exception 'Missing transactional graduation event trigger'; end if;
+
+  select exists(select 1 from pg_trigger
+    where tgrelid='public.schoolpro_graduation_events'::regclass
+      and tgname='schoolpro_graduation_events_immutable' and not tgisinternal) into v_immutable;
+  if not v_immutable then raise exception 'Missing append-only audit mutation guard'; end if;
+
+  select exists(select 1 from pg_trigger
+    where tgrelid='public.schoolpro_promotions'::regclass
+      and tgname='schoolpro_guard_effective_graduation_date' and not tgisinternal) into v_date_guard;
+  if not v_date_guard then raise exception 'Missing write-once effective date guard'; end if;
 
   select exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
     where n.nspname='public' and p.proname='schoolpro_bulk_academic_action'

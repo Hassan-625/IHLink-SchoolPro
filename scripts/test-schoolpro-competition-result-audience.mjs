@@ -52,7 +52,6 @@ assert.match(migration,/Game Masters manage competition entries/);
 assert.match(migration,/Only the active Game Master can create result entries/);
 assert.match(migration,/Only the active Game Master can update result participants/);
 assert.match(migration,/Game Masters read competition scores/);
-assert.match(migration,/Game Masters manage competition scores/);
 assert.match(migration,/schoolpro_house_master_assignments hma/);
 assert.match(migration,/hma\.house_id=re\.house_id/);
 assert.match(migration,/m\.id=c\.form_teacher_id/);

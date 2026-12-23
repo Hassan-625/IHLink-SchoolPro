@@ -234,7 +234,7 @@ select set_config('request.jwt.claim.sub','90000000-0000-0000-0000-000000000001'
 select public.schoolpro_calculate_competition_results(
  '10000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001');
 select set_config('request.jwt.claim.sub','90000000-0000-0000-0000-000000000005',false);
-do $ declare v_run uuid; begin
+do $test$ declare v_run uuid; begin
  begin
   select id into v_run from public.schoolpro_competition_result_runs
    where school_id='10000000-0000-0000-0000-000000000001'
@@ -245,6 +245,6 @@ do $ declare v_run uuid; begin
  exception when others then
   if sqlerrm='Unassigned teacher was allowed to approve a Games result' then raise; end if;
  end;
-end $;
+end $test$;
 
 rollback;

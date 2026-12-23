@@ -17,6 +17,9 @@ create table if not exists public.schoolpro_competition_entry_students (
   primary key (entry_id, student_id),
   foreign key (school_id, event_id) references public.schoolpro_competition_events(school_id, id) on delete cascade
 );
+alter table public.schoolpro_competition_entry_students
+  add constraint schoolpro_competition_entry_students_entry_fk
+  foreign key (school_id,entry_id) references public.schoolpro_competition_entries(school_id,id) on delete cascade;
 create index if not exists schoolpro_competition_entry_students_student_idx
   on public.schoolpro_competition_entry_students(school_id, student_id, event_id);
 alter table public.schoolpro_competition_entry_students enable row level security;
@@ -195,6 +198,7 @@ begin
     on re.result_run_id=rr.id and re.event_id=ev.id and re.school_id=rr.school_id
   left join public.schoolpro_houses h on h.id=re.house_id and h.school_id=rr.school_id
   left join participants pt on pt.entry_id=re.entry_id
+    and not (p_student is null and (private.schoolpro_is_school_admin(p_school) or private.schoolpro_is_competition_result_manager(p_school)))
   left join public.schoolpro_classes cl on cl.id=pt.class_id and cl.school_id=rr.school_id
   where rr.school_id=p_school and rr.status='published'
     and (

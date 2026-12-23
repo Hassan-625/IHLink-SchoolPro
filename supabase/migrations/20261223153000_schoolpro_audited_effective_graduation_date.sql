@@ -147,7 +147,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path=''
-as $
+as $$
 declare v_date text;
 begin
   if old.effective_graduation_date is not distinct from new.effective_graduation_date then

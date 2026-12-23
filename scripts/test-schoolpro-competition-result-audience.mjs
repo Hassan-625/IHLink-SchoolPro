@@ -45,6 +45,8 @@ assert.match(management,/SchoolProPublishedCompetitionResults/);
 assert.match(migration,/drop policy if exists "Games staff manage competition scores"/);
 assert.match(migration,/Game Masters read competition result runs/);
 assert.match(migration,/Game Masters read competition result entries/);
+assert.match(migration,/drop policy if exists "Games staff read competition entries"/);
+assert.match(migration,/Game Masters read competition entries/);
 assert.match(migration,/drop policy if exists "Games staff manage competition entries"/);
 assert.match(migration,/Game Masters manage competition entries/);
 assert.match(migration,/Only the active Game Master can create result entries/);

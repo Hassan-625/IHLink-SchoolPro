@@ -46,7 +46,7 @@ export function SchoolProEventProposals({mode,session,weekStart,weekEnd,onConver
    if(schedule.error){setError(customerMessage(schedule.error.message));setOfficialEvents([]);}else setOfficialEvents((schedule.data||[]) as OfficialEvent[]);
   }else setOfficialEvents([]);
   setLoading(false);
- },[ctx.schoolId,session,mode,weekStart]);
+ },[ctx.schoolId,session,mode,weekStart,weekEnd]);
  useEffect(()=>{void reload();},[reload]);
  useEffect(()=>{if(weekStart&&(!date||date<weekStart||date>(weekEnd||weekStart)))setDate(weekStart);},[weekStart,weekEnd,date]);
  const selected=rows.find(x=>x.id===selectedId)||null;

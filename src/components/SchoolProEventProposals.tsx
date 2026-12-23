@@ -17,6 +17,7 @@ type Proposal={
 const input='mt-1 w-full min-w-0 rounded-xl border border-border bg-white p-3 text-sm';
 const roleKey=(value:string)=>value.trim().toLowerCase().replaceAll(' ','_');
 const statusLabel=(value:string)=>value.replaceAll('_',' ');
+const localDateTime=(value:string)=>{const d=new Date(value);return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);};
 export function SchoolProEventProposals({mode,session,weekStart,weekEnd}:{mode:'weekly'|'games';session:string|null;weekStart?:string;weekEnd?:string}){
  const ctx=useSchoolProContext();const role=roleKey(ctx.role);
  const isGameMaster=role==='game_master';const isApprover=['proprietor','administrator','head_teacher','vice_principal'].includes(role);
@@ -53,7 +54,7 @@ export function SchoolProEventProposals({mode,session,weekStart,weekEnd}:{mode:'
  function beginReview(row:Proposal){
   setSelectedId(row.id);setGmNotes(row.game_master_notes||'');setFinalDescription(row.final_description||row.description||'');
   setRules(JSON.stringify(row.final_rules||{},null,2));setEligibility(JSON.stringify(row.final_eligibility||{},null,2));
-  setGuidelines(row.final_judging_guidelines||'');setFinalStartsAt(row.final_starts_at?new Date(row.final_starts_at).toISOString().slice(0,16):row.proposed_date+'T'+(row.start_time||'10:00').slice(0,5));setFinalEndsAt(row.final_ends_at?new Date(row.final_ends_at).toISOString().slice(0,16):row.proposed_date+'T'+(row.end_time||'12:00').slice(0,5));
+  setGuidelines(row.final_judging_guidelines||'');setFinalStartsAt(row.final_starts_at?localDateTime(row.final_starts_at):row.proposed_date+'T'+(row.start_time||'10:00').slice(0,5));setFinalEndsAt(row.final_ends_at?localDateTime(row.final_ends_at):row.proposed_date+'T'+(row.end_time||'12:00').slice(0,5));
  }
  async function sendForApproval(){
   if(!supabase||!ctx.schoolId||!selected||busy)return;

@@ -4,6 +4,7 @@ create role authenticated nologin;
 create schema auth;
 create schema private;
 create type public.school_member_role as enum ('teacher','game_master','head_teacher','vice_principal','administrator','proprietor');
+create type public.user_role as enum ('super_admin');
 create table auth.users(id uuid primary key);
 create or replace function auth.uid() returns uuid language sql stable as $$
  select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid
@@ -11,9 +12,14 @@ $$;
 create table public.schoolpro_schools(id uuid primary key);
 create table public.schoolpro_members(
  id uuid primary key,school_id uuid not null references public.schoolpro_schools(id),
- user_id uuid not null references auth.users(id),role public.school_member_role not null,
+ user_id uuid not null references auth.users(id),role public.school_member_role not null,position_title text,
  status text not null,employment_status text not null,created_at timestamptz not null default now()
 );
+create table public.schoolpro_section_leaders(
+ school_id uuid not null,member_id uuid not null,section text not null,ended_at timestamptz
+);
+create or replace function private.is_admin(p_roles public.user_role[])
+returns boolean language sql stable as $ select false $;
 create or replace function private.has_school_access(p_school uuid,p_roles public.school_member_role[])
 returns boolean language sql stable security definer set search_path=''
 as $$
@@ -51,19 +57,24 @@ insert into auth.users values
  ('20000000-0000-0000-0000-000000000001'),
  ('20000000-0000-0000-0000-000000000002'),
  ('20000000-0000-0000-0000-000000000003'),
- ('20000000-0000-0000-0000-000000000004');
-insert into public.schoolpro_members(id,school_id,user_id,role,status,employment_status) values
- ('30000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001','teacher','active','active'),
- ('30000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000002','game_master','active','active'),
- ('30000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000003','head_teacher','active','active'),
- ('30000000-0000-0000-0000-000000000004','10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000004','administrator','active','active');
+ ('20000000-0000-0000-0000-000000000004'),
+ ('20000000-0000-0000-0000-000000000005');
+insert into public.schoolpro_members(id,school_id,user_id,role,position_title,status,employment_status) values
+ ('30000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000001' ,'teacher','Teacher','active','active'),
+ ('30000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000002' ,'game_master','Game Master','active','active'),
+ ('30000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000003' ,'head_teacher','Head Teacher','active','active'),
+ ('30000000-0000-0000-0000-000000000004','10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000004' ,'administrator','School Administrator','active','active'),
+ ('30000000-0000-0000-0000-000000000005','10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000005','vice_principal','Vice Principal','active','active');
+insert into public.schoolpro_section_leaders(school_id,member_id,section,ended_at) values
+ ('10000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000003','primary',null),
+ ('10000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000005','junior_secondary',null);
 
 set role authenticated;
 select set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000001',false);
 select public.schoolpro_submit_event_proposal(
  '10000000-0000-0000-0000-000000000001','2026/2027','2026-12-21','2026-12-27','2026-12-23',
  '10:00','12:00','Inter-house debate','debate','A structured debate between houses.',
- 'Build confidence and critical thinking.','house','','','Red House','Main hall','Microphones and judges'
+ 'Build confidence and critical thinking.','section','primary','','Red House','Main hall','Microphones and judges'
 ) as proposal_id \gset
 select set_config('test.proposal_id', :'proposal_id', false);
 
@@ -93,6 +104,19 @@ select public.schoolpro_game_master_submit_event_proposal(
  'Judges score argument, evidence and delivery.',
  '2026-12-23 10:00:00+01','2026-12-23 12:00:00+01'
 );
+reset role;
+
+set role authenticated;
+select set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000005',false);
+do $
+begin
+ begin
+  perform public.schoolpro_decide_event_proposal('10000000-0000-0000-0000-000000000001',current_setting('test.proposal_id')::uuid,true,'Wrong section');
+  raise exception 'TEST FAILURE: Junior Secondary Vice Principal approved a Primary event';
+ exception when raise_exception then
+  if sqlerrm='TEST FAILURE: Junior Secondary Vice Principal approved a Primary event' then raise; end if;
+ end;
+end $;
 reset role;
 
 set role authenticated;

@@ -65,6 +65,7 @@ select public.schoolpro_submit_event_proposal(
  '10:00','12:00','Inter-house debate','debate','A structured debate between houses.',
  'Build confidence and critical thinking.','house','','','Red House','Main hall','Microphones and judges'
 ) as proposal_id \gset
+select set_config('test.proposal_id', :'proposal_id', false);
 
 do $$
 begin
@@ -127,6 +128,7 @@ reset role;
 set role authenticated;
 select set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000002',false);
 select public.schoolpro_convert_approved_event_proposal('10000000-0000-0000-0000-000000000001',:'proposal_id') as event_id \gset
+select set_config('test.event_id', :'event_id', false);
 reset role;
 
 do $$

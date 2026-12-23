@@ -46,8 +46,8 @@ $$;
 revoke all on function private.schoolpro_is_competition_result_manager(uuid) from public, anon;
 grant execute on function private.schoolpro_is_competition_result_manager(uuid) to authenticated;
 
--- Unpublished score sheets and result snapshots are visible only to the active Game Master.
--- Assigned judges retain access to their own submitted scores and published event results.
+-- Unpublished score sheets and all result snapshots are visible only to the active Game Master.
+-- Assigned judges retain access only to their own submitted score rows.
 drop policy if exists "Games staff read competition scores" on public.schoolpro_competition_scores;
 drop policy if exists "Games staff manage competition scores" on public.schoolpro_competition_scores;
 drop policy if exists "Games staff manage competition entries" on public.schoolpro_competition_entries;

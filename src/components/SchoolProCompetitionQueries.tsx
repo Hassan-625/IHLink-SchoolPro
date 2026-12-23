@@ -1,4 +1,5 @@
 import {useCallback,useEffect,useState} from 'react';
+import type {FormEvent} from 'react';
 import {Card} from '@/components/ui/Card';
 import {useAuth} from '@/context/AuthContext';
 import {supabase} from '@/lib/supabase';
@@ -50,7 +51,7 @@ export function SchoolProCompetitionQueries({schoolId,scope,houseId,mode='submit
   return()=>{active=false};
  },[schoolId,user?.id,scope,mode,loadRows]);
 
- async function submit(e:React.FormEvent){
+ async function submit(e:FormEvent){
   e.preventDefault();if(!supabase||!schoolId)return;
   const chosenClass=scope==='class'?(classId||null):null;
   if(scope==='class'&&!chosenClass){setError('Select one of your assigned classes.');return;}

@@ -173,3 +173,44 @@ begin
 end $$;
 revoke all on function public.schoolpro_convert_approved_event_proposal(uuid,uuid) from public,anon;
 grant execute on function public.schoolpro_convert_approved_event_proposal(uuid,uuid) to authenticated;
+
+
+-- Prevent either reviewer from bypassing the hand-off stages with direct table updates.
+create or replace function private.schoolpro_guard_event_proposal_transition()
+returns trigger language plpgsql set search_path=''
+as $$
+begin
+ if old.school_id<>new.school_id or old.proposer_user_id<>new.proposer_user_id
+   or old.proposer_member_id<>new.proposer_member_id or old.title<>new.title
+   or old.event_type<>new.event_type or old.proposed_date<>new.proposed_date
+ then raise exception 'Submitted event proposal identity and original suggestion are immutable'; end if;
+ if private.schoolpro_module_allowed(old.school_id,'games') then
+  if old.status in ('submitted','returned') and new.status not in ('submitted_for_approval','returned') then
+   raise exception 'Game Master must submit proposals for school approval; cannot approve them';
+  elsif old.status='approved' and new.status<>'converted' then
+   raise exception 'Only an approved proposal may be converted to a competition event';
+  elsif old.status not in ('submitted','returned','approved') then
+   raise exception 'This proposal is not editable by the Game Master at its current stage';
+  end if;
+  if new.status='converted' and new.converted_event_id is null then
+   raise exception 'Converted proposals must reference the created competition event';
+  end if;
+ elsif private.has_school_access(old.school_id,array[
+  'proprietor'::public.school_member_role,'administrator'::public.school_member_role,
+  'head_teacher'::public.school_member_role,'vice_principal'::public.school_member_role
+ ]) then
+  if old.status<>'submitted_for_approval' or new.status not in ('approved','rejected')
+    or new.title<>old.title or new.description<>old.description or new.rationale<>old.rationale
+    or new.final_description<>old.final_description or new.final_rules<>old.final_rules
+    or new.final_eligibility<>old.final_eligibility or new.final_judging_guidelines<>old.final_judging_guidelines
+    or new.final_starts_at is distinct from old.final_starts_at or new.final_ends_at is distinct from old.final_ends_at
+    or new.decided_by is distinct from auth.uid() or new.decided_at is null
+  then raise exception 'School approvers may only approve or reject a Game Master-submitted proposal'; end if;
+ else
+  raise exception 'Only the proposer, Game Master or authorised school approver may update a proposal';
+ end if;
+ return new;
+end $$;
+revoke all on function private.schoolpro_guard_event_proposal_transition() from public,anon,authenticated;
+create trigger schoolpro_event_proposal_transition_guard before update on public.schoolpro_event_proposals
+ for each row execute function private.schoolpro_guard_event_proposal_transition();

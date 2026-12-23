@@ -157,7 +157,6 @@ begin
   if old.status='applied'
      or old.decision<>'graduated'
      or new.status<>'applied'
-     or old.status='applied'
      or v_date is null
      or new.effective_graduation_date is distinct from v_date::date then
     raise exception 'Effective graduation date is write-once and must be captured during authorized application';

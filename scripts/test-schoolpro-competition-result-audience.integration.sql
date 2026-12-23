@@ -287,10 +287,10 @@ select public.schoolpro_set_competition_entry_students(
  '10000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001',:'entry_one',
  array['40000000-0000-0000-0000-000000000001'::uuid]);
 select set_config('request.jwt.claim.sub','90000000-0000-0000-0000-000000000002',false);
-do $ begin
+do $$ begin
  if (select count(*) from public.schoolpro_competition_results_for_viewer('10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001'))<>0
  then raise exception 'Old publication remained visible after participant access changed'; end if;
-end $;
+end $$;
 select set_config('request.jwt.claim.sub','90000000-0000-0000-0000-000000000001',false);
 select public.schoolpro_calculate_competition_results(
  '10000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001') as result_run_two \gset

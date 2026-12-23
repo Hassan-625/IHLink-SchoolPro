@@ -12,6 +12,9 @@ assert.match(migration,/criteria_snapshot=v_snapshot/,'assessment must preserve 
 assert.match(migration,/schoolpro_review_staff_assessment/);
 assert.match(migration,/schoolpro_apply_staff_promotion/);
 assert.match(migration,/set position_title=trim\(v_row\.proposed_position\)/,'approved promotion updates the position title');
+assert.match(page,/\.eq\('status','active'\)\.eq\('employment_status','active'\)/,'assessment candidates must have active membership and employment');
+assert.match(page,/!\['proprietor','board_member'\]\.includes\(String\(member\.role\|\|''\)\.trim\(\)\.toLowerCase\(\)\)/,'proprietor and board members must not appear as staff assessment candidates');
+assert.match(page,/return name\(a\)\.localeCompare\(name\(b\)\)/,'staff candidates must be sorted by display name');
 assert.match(page,/Configure assessment criteria/);
 assert.match(page,/Submit for approval/);
 assert.match(page,/Apply promotion/);

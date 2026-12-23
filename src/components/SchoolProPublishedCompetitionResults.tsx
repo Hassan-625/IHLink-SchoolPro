@@ -9,7 +9,7 @@ type CompetitionResultRow={
  student_id:string|null;student_name:string|null;class_id:string|null;class_name:string|null;
 };
 
-export function SchoolProPublishedCompetitionResults({schoolId,studentId,title='Published Games & Events Results',emptyMessage='No published Games or Events results are available yet.'}:{schoolId:string;studentId?:string|null;title?:string;emptyMessage?:string}){
+export function SchoolProPublishedCompetitionResults({schoolId,studentId,title='Published Games & Events Results',emptyMessage='No published Games or Events results are available yet.'}:{schoolId:string|null|undefined;studentId?:string|null;title?:string;emptyMessage?:string}){
  const [rows,setRows]=useState<CompetitionResultRow[]>([]);
  const [loading,setLoading]=useState(true);
  const [error,setError]=useState('');

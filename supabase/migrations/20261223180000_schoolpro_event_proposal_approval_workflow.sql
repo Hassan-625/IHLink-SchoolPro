@@ -49,7 +49,7 @@ create policy "School event proposal scoped read"
  on public.schoolpro_event_proposals for select to authenticated
  using (
   proposer_user_id=(select auth.uid())
-  or private.schoolpro_module_allowed(school_id,'games')
+  or private.has_school_access(school_id,array['game_master'::public.school_member_role])
   or private.has_school_access(school_id,array[
    'proprietor'::public.school_member_role,'administrator'::public.school_member_role,
    'head_teacher'::public.school_member_role,'vice_principal'::public.school_member_role
@@ -67,8 +67,8 @@ create policy "Staff submit own school event proposals"
  );
 create policy "Game Master manages event proposal review"
  on public.schoolpro_event_proposals for update to authenticated
- using (private.schoolpro_module_allowed(school_id,'games'))
- with check (private.schoolpro_module_allowed(school_id,'games'));
+ using (private.has_school_access(school_id,array['game_master'::public.school_member_role]))
+ with check (private.has_school_access(school_id,array['game_master'::public.school_member_role]));
 create policy "School leaders decide proposed events"
  on public.schoolpro_event_proposals for update to authenticated
  using (
@@ -124,7 +124,7 @@ create or replace function public.schoolpro_game_master_submit_event_proposal(
 ) returns void language plpgsql security definer set search_path=''
 as $$
 begin
- if auth.uid() is null or not private.schoolpro_module_allowed(p_school,'games') then raise exception 'Game Master permission required'; end if;
+ if auth.uid() is null or not private.has_school_access(p_school,array['game_master'::public.school_member_role]) then raise exception 'Game Master permission required'; end if;
  update public.schoolpro_event_proposals set status='submitted_for_approval',
   game_master_notes=coalesce(p_notes,''),final_description=coalesce(p_description,''),
   final_rules=coalesce(p_rules,'{}'::jsonb),final_eligibility=coalesce(p_eligibility,'{}'::jsonb),
@@ -158,7 +158,7 @@ returns uuid language plpgsql security definer set search_path=''
 as $$
 declare v public.schoolpro_event_proposals%rowtype;v_event uuid;
 begin
- if auth.uid() is null or not private.schoolpro_module_allowed(p_school,'games') then raise exception 'Game Master permission required'; end if;
+ if auth.uid() is null or not private.has_school_access(p_school,array['game_master'::public.school_member_role]) then raise exception 'Game Master permission required'; end if;
  select * into v from public.schoolpro_event_proposals where id=p_proposal and school_id=p_school and status='approved' for update;
  if not found then raise exception 'Only school-approved event proposals can become competition events'; end if;
  insert into public.schoolpro_competition_events(
@@ -184,7 +184,7 @@ begin
    or old.proposer_member_id<>new.proposer_member_id or old.title<>new.title
    or old.event_type<>new.event_type or old.proposed_date<>new.proposed_date
  then raise exception 'Submitted event proposal identity and original suggestion are immutable'; end if;
- if private.schoolpro_module_allowed(old.school_id,'games') then
+ if private.has_school_access(old.school_id,array['game_master'::public.school_member_role]) then
   if old.status in ('submitted','returned') and new.status not in ('submitted_for_approval','returned') then
    raise exception 'Game Master must submit proposals for school approval; cannot approve them';
   elsif old.status='approved' and new.status<>'converted' then

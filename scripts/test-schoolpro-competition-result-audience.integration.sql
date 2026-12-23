@@ -222,12 +222,12 @@ select set_config('request.jwt.claim.sub','90000000-0000-0000-0000-000000000004'
 select public.schoolpro_submit_competition_query(
  '10000000-0000-0000-0000-000000000001','class','30000000-0000-0000-0000-000000000001',null,
  'Inter-house quiz','complaint','Missing class score','Please review the published score for our class.'
-) as class_request \gset;
+) as class_request \gset
 select set_config('request.jwt.claim.sub','90000000-0000-0000-0000-000000000007',false);
 select public.schoolpro_submit_competition_query(
  '10000000-0000-0000-0000-000000000001','house',null,'60000000-0000-0000-0000-000000000001',
  'Inter-house quiz','correction_request','House result correction','Please verify the house total.'
-) as house_request \gset;
+) as house_request \gset
 select set_config('request.jwt.claim.sub','90000000-0000-0000-0000-000000000001',false);
 do $ begin if (select count(*) from public.schoolpro_competition_queries_for_viewer('10000000-0000-0000-0000-000000000001'))<>2 then raise exception 'Game Master cannot see the complete Games requests inbox'; end if; end $;
 select public.schoolpro_respond_competition_query('10000000-0000-0000-0000-000000000001',:'class_request','responded','The score has been checked and the published record is correct.');

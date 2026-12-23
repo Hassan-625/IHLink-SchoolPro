@@ -22,6 +22,8 @@ assert.match(migration,/s\.user_id=auth\.uid\(\)/);
 assert.match(migration,/m\.id=c\.form_teacher_id/);
 assert.match(migration,/schoolpro_house_master_assignments hma/);
 assert.match(migration,/hma\.house_id=re\.house_id/);
+assert.match(migration,/hh\.student_id=pt\.student_id/);
+assert.match(migration,/hh\.house_id=hma\.house_id/);
 assert.match(migration,/drop policy if exists "Assigned judges read published event results"/);
 assert.match(migration,/drop policy if exists "Assigned judges read published result entries"/);
 assert.match(migration,/private\.schoolpro_is_school_admin\(p_school\)/);

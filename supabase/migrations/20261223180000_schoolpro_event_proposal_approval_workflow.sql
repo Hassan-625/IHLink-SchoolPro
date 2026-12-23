@@ -292,3 +292,25 @@ create policy "School leaders decide proposed events"
  using (status='submitted_for_approval' and private.schoolpro_event_proposal_approver(school_id,id))
  with check (status in('approved','rejected') and decided_by=(select auth.uid())
   and private.schoolpro_event_proposal_approver(school_id,id));
+
+-- A limited weekly calendar feed lets active school staff see official event
+-- times without granting them access to competition rubrics, entries or scores.
+create or replace function public.schoolpro_weekly_competition_schedule(
+ p_school uuid,p_session text,p_starts_at timestamptz,p_ends_at timestamptz
+) returns table(id uuid,title text,event_type text,status text,starts_at timestamptz,ends_at timestamptz)
+language sql stable security definer set search_path=''
+as $$
+ select e.id,e.title,e.event_type,e.status,e.starts_at,e.ends_at
+ from public.schoolpro_competition_events e
+ where auth.uid() is not null
+  and private.schoolpro_operationally_active(p_school)
+  and e.school_id=p_school and e.academic_session=trim(coalesce(p_session,''))
+  and e.status in('open','scoring','completed')
+  and e.starts_at>=p_starts_at and e.starts_at<=p_ends_at
+  and exists(select 1 from public.schoolpro_members m
+   where m.school_id=p_school and m.user_id=auth.uid()
+    and m.status='active' and m.employment_status='active')
+ order by e.starts_at,e.title
+$$;
+revoke all on function public.schoolpro_weekly_competition_schedule(uuid,text,timestamptz,timestamptz) from public,anon;
+grant execute on function public.schoolpro_weekly_competition_schedule(uuid,text,timestamptz,timestamptz) to authenticated;

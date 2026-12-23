@@ -126,7 +126,7 @@ begin
   if not exists(select 1 from public.schoolpro_competition_entries e
     join public.schoolpro_competition_events ev on ev.id=e.event_id and ev.school_id=e.school_id
     where e.id=p_entry and e.event_id=p_event and e.school_id=p_school
-      and e.result_audience='participants' and ev.status in ('draft','open','scoring')) then
+      and e.result_audience='participants' and ev.status in ('draft','open','scoring','completed')) then
     raise exception 'Only an active participant-based event entry can be updated';
   end if;
   if exists(select 1 from public.schoolpro_competition_result_runs

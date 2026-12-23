@@ -28,6 +28,10 @@ create table public.schoolpro_classes(
  level text,archived_at timestamptz
 );
 create table public.schoolpro_houses(id uuid primary key,school_id uuid not null,name text not null,is_active boolean default true);
+create table public.schoolpro_house_master_assignments(
+ id uuid primary key default gen_random_uuid(),school_id uuid not null,house_id uuid not null,
+ member_id uuid not null,assigned_at timestamptz not null default now(),ended_at timestamptz,assigned_by uuid
+);
 create table public.schoolpro_guardian_links(
  school_id uuid not null,student_id uuid not null,guardian_user_id uuid not null,status text not null
 );
@@ -123,23 +127,31 @@ alter table public.schoolpro_competition_result_entries enable row level securit
 alter table public.schoolpro_competition_scores enable row level security;
 
 \ir ../supabase/migrations/20261223130000_schoolpro_competition_result_audience_scope.sql
+\\ir ../supabase/migrations/20261223150000_schoolpro_competition_query_portal.sql
 
 insert into auth.users(id) values
  ('90000000-0000-0000-0000-000000000001'),('90000000-0000-0000-0000-000000000002'),
  ('90000000-0000-0000-0000-000000000003'),('90000000-0000-0000-0000-000000000004'),
- ('90000000-0000-0000-0000-000000000005'),('90000000-0000-0000-0000-000000000006');
+ ('90000000-0000-0000-0000-000000000005'),('90000000-0000-0000-0000-000000000006'),('90000000-0000-0000-0000-000000000007');
 insert into public.schoolpro_schools(id) values('10000000-0000-0000-0000-000000000001');
 insert into public.schoolpro_members(id,school_id,user_id,role,status,employment_status) values
  ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','90000000-0000-0000-0000-000000000001','game_master','active','active'),
  ('20000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','90000000-0000-0000-0000-000000000004','class_teacher','active','active'),
  ('20000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000001','90000000-0000-0000-0000-000000000005','teacher','active','active'),
- ('20000000-0000-0000-0000-000000000004','10000000-0000-0000-0000-000000000001','90000000-0000-0000-0000-000000000006','proprietor','active','active');
+ ('20000000-0000-0000-0000-000000000004','10000000-0000-0000-0000-000000000001','90000000-0000-0000-0000-000000000006','proprietor','active','active'),
+ ('20000000-0000-0000-0000-000000000005','10000000-0000-0000-0000-000000000001','90000000-0000-0000-0000-000000000007','teacher','active','active');
 insert into public.schoolpro_classes(id,school_id,name,arm,form_teacher_id,level) values
  ('30000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','Basic 5','A','20000000-0000-0000-0000-000000000002','primary'),
  ('30000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','Basic 5','B',null,'primary');
 insert into public.schoolpro_students(id,school_id,status,first_name,last_name,class_id,class_name,user_id) values
  ('40000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','active','Ada','One','30000000-0000-0000-0000-000000000001','Basic 5 A','90000000-0000-0000-0000-000000000003'),
  ('40000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','active','Ben','Two','30000000-0000-0000-0000-000000000002','Basic 5 B',null);
+insert into public.schoolpro_houses(id,school_id,name,is_active) values
+ ('60000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','North House',true);
+insert into public.schoolpro_house_master_assignments(id,school_id,house_id,member_id) values
+ ('61000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001','60000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000005');
+insert into public.schoolpro_student_house_history(school_id,student_id,house_id) values
+ ('10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000002','60000000-0000-0000-0000-000000000001');
 insert into public.schoolpro_guardian_links(school_id,student_id,guardian_user_id,status) values
  ('10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001','90000000-0000-0000-0000-000000000002','active');
 insert into public.schoolpro_competition_events(id,school_id,title,event_type,status,academic_session,term) values

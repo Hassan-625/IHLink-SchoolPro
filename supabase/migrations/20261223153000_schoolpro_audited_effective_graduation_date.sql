@@ -144,8 +144,8 @@ create or replace function public.schoolpro_bulk_academic_action(
   p_school uuid,
   p_session text,
   p_action text,
-  p_students uuid[] default null,
-  p_effective_graduation_date date default null
+  p_students uuid[],
+  p_effective_graduation_date date
 )
 returns jsonb
 language plpgsql

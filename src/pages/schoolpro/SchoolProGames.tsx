@@ -39,7 +39,7 @@ export function SchoolProGames(){
  const [judgeMember,setJudgeMember]=useState(''),[judgeRole,setJudgeRole]=useState('judge');
  const [scoreEntry,setScoreEntry]=useState(''),[scoreCriterion,setScoreCriterion]=useState(''),[scorePoints,setScorePoints]=useState(''),[scoreComments,setScoreComments]=useState('');
  const [awardHouse,setAwardHouse]=useState(''),[awardPointValue,setAwardPointValue]=useState(''),[awardReason,setAwardReason]=useState('');
- const canManage=['proprietor','administrator','super_administrator','game_master'].includes(ctx.role.toLowerCase().replaceAll(' ','_'));
+ const canManage=['proprietor','administrator','super_administrator','super_admin','game_master'].includes(ctx.role.toLowerCase().replaceAll(' ','_'));
  const canPublishResults=['game_master','super_administrator','super_admin'].includes(ctx.role.toLowerCase().replaceAll(' ','_'));
  const load=useCallback(async()=>{
   if(!supabase||!ctx.schoolId)return;

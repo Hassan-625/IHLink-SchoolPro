@@ -261,6 +261,7 @@ as $$
     select 1 from public.schoolpro_section_leaders sl
     join public.schoolpro_members m on m.id=sl.member_id and m.school_id=sl.school_id
     where sl.school_id=p_school and sl.ended_at is null and m.user_id=auth.uid() and m.status='active' and m.employment_status='active'
+     and p.suggested_audience in('section','class')
      and m.role in('head_teacher','vice_principal','administrator')
      and sl.section=case regexp_replace(lower(trim(coalesce(p.suggested_section,''))),'[^a-z]+','_','g')
       when 'nursery' then 'nursery' when 'primary' then 'primary'

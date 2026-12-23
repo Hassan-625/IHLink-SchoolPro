@@ -58,7 +58,7 @@ export function SchoolProCompetitionQueries({schoolId,scope,houseId,mode='submit
   if(scope==='house'&&!houseId){setError('Your active House Master assignment is not available.');return;}
   setBusy(true);setError('');setNotice('');
   const {error:saveError}=await supabase.rpc('schoolpro_submit_competition_query',{
-   p_school:schoolId,p_scope:scope,p_class:chosenClass,p_house:scope==='house'?houseId:null,
+   p_school:schoolId,p_scope:scope||'class',p_class:chosenClass,p_house:scope==='house'?houseId:null,
    p_event_title:eventTitle,p_request_type:requestType,p_subject:subject,p_message:message
   });
   if(saveError){setError(saveError.message||'Your request could not be submitted.');}

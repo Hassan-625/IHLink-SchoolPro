@@ -108,7 +108,7 @@ reset role;
 
 set role authenticated;
 select set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000005',false);
-do $
+do $$
 begin
  begin
   perform public.schoolpro_decide_event_proposal('10000000-0000-0000-0000-000000000001',current_setting('test.proposal_id')::uuid,true,'Wrong section');
@@ -116,7 +116,7 @@ begin
  exception when raise_exception then
   if sqlerrm='TEST FAILURE: Junior Secondary Vice Principal approved a Primary event' then raise; end if;
  end;
-end $;
+end $$;
 reset role;
 
 set role authenticated;

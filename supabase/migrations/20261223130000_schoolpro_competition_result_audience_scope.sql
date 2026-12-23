@@ -224,8 +224,17 @@ begin
   )
   select ev.id,ev.title,ev.event_type,ev.academic_session,ev.term,
     rr.id,rr.version,rr.published_at,re.entry_id,re.entry_name,h.name,
-    re.score_percent,re.result_position,pt.student_id,pt.student_name,pt.class_id,
-    case when cl.id is null then null else concat_ws(' ',cl.name,cl.arm) end
+    re.score_percent,re.result_position,pt.student_id,
+    case when p_student is null and (private.schoolpro_is_school_admin(p_school) or private.schoolpro_is_competition_result_manager(p_school))
+      then (select string_agg(distinct p.student_name,', ' order by p.student_name)
+        from participants p where p.entry_id=re.entry_id)
+      else pt.student_name end,
+    pt.class_id,
+    case when p_student is null and (private.schoolpro_is_school_admin(p_school) or private.schoolpro_is_competition_result_manager(p_school))
+      then (select string_agg(distinct concat_ws(' ',c2.name,c2.arm),', ' order by concat_ws(' ',c2.name,c2.arm))
+        from participants p join public.schoolpro_classes c2 on c2.id=p.class_id and c2.school_id=p_school
+        where p.entry_id=re.entry_id)
+      when cl.id is null then null else concat_ws(' ',cl.name,cl.arm) end
   from public.schoolpro_competition_result_runs rr
   join public.schoolpro_competition_events ev
     on ev.id=rr.event_id and ev.school_id=rr.school_id

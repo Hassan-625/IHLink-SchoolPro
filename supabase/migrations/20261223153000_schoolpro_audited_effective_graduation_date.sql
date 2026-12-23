@@ -44,7 +44,8 @@ using (
         'administrator'::public.school_member_role,
         'head_teacher'::public.school_member_role,
         'vice_principal'::public.school_member_role,
-        'registrar'::public.school_member_role
+        'registrar'::public.school_member_role,
+        'exam_officer'::public.school_member_role
       ]::public.school_member_role[]
     )
   )
@@ -137,6 +138,38 @@ drop trigger if exists schoolpro_graduation_events_immutable on public.schoolpro
 create trigger schoolpro_graduation_events_immutable
 before update or delete on public.schoolpro_graduation_events
 for each row execute function private.schoolpro_prevent_graduation_event_mutation();
+
+
+-- Effective date is write-once: only the pending -> applied graduation
+-- transition may set it, and an applied date can never be rewritten.
+create or replace function private.schoolpro_guard_effective_graduation_date()
+returns trigger
+language plpgsql
+security definer
+set search_path=''
+as $
+declare v_date text;
+begin
+  if old.effective_graduation_date is not distinct from new.effective_graduation_date then
+    return new;
+  end if;
+  v_date := nullif(current_setting('ihlink.schoolpro_effective_graduation_date',true),'');
+  if old.status='applied'
+     or old.decision<>'graduated'
+     or new.status<>'applied'
+     or old.status='applied'
+     or v_date is null
+     or new.effective_graduation_date is distinct from v_date::date then
+    raise exception 'Effective graduation date is write-once and must be captured during authorized application';
+  end if;
+  return new;
+end;
+$;
+revoke all on function private.schoolpro_guard_effective_graduation_date() from public, anon, authenticated;
+drop trigger if exists schoolpro_guard_effective_graduation_date on public.schoolpro_promotions;
+create trigger schoolpro_guard_effective_graduation_date
+before update of effective_graduation_date on public.schoolpro_promotions
+for each row execute function private.schoolpro_guard_effective_graduation_date();
 
 -- Five-argument overload keeps all existing callers intact. The original
 -- batch RPC still performs role checks, row locking and canonical application.

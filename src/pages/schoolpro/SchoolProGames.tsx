@@ -43,7 +43,7 @@ export function SchoolProGames(){
   if(!supabase||!ctx.schoolId)return;
   const [h,m,contacts,s,e,hm,sh]=await Promise.all([
    supabase.from('schoolpro_houses').select('id,name,code,color,sort_order,is_active').eq('school_id',ctx.schoolId).order('sort_order'),
-   supabase.from('schoolpro_members').select('id,role,position_title,profile:profiles!schoolpro_members_user_id_fkey(first_name,last_name,email)').eq('school_id',ctx.schoolId).order('created_at'),
+   supabase.from('schoolpro_members').select('id,role,status,employment_status,position_title,profile:profiles!schoolpro_members_user_id_fkey(first_name,last_name,email)').eq('school_id',ctx.schoolId).order('created_at'),
    supabase.from('schoolpro_member_school_contacts').select('user_id,first_name,last_name').eq('school_id',ctx.schoolId),
    supabase.from('schoolpro_students').select('id,first_name,middle_name,last_name,admission_number,class_id,class_name,status').eq('school_id',ctx.schoolId).eq('status','active').order('last_name'),
    supabase.from('schoolpro_competition_events').select('id,title,event_type,status,academic_session,term,judging_guidelines').eq('school_id',ctx.schoolId).order('created_at',{ascending:false}),

@@ -24,7 +24,6 @@ create index if not exists schoolpro_competition_queries_creator_idx
   on public.schoolpro_competition_queries(school_id,created_by,created_at desc);
 alter table public.schoolpro_competition_queries enable row level security;
 revoke all on public.schoolpro_competition_queries from public,anon,authenticated;
-grant all on public.schoolpro_competition_queries to service_role;
 
 create or replace function public.schoolpro_submit_competition_query(
   p_school uuid,p_scope text,p_class uuid,p_house uuid,p_event_title text,
@@ -95,7 +94,7 @@ begin
     return query
       select q.id,q.event_title,q.request_type,q.subject,q.message,q.class_id,q.house_id,
         q.status,q.response,q.created_at,q.responded_at,
-        concat_ws(' ',m.first_name,m.last_name)
+        m.role::text
       from public.schoolpro_competition_queries q
       join public.schoolpro_members m on m.id=q.created_by_member_id and m.school_id=q.school_id
       where q.school_id=p_school

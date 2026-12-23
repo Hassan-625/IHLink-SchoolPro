@@ -34,7 +34,7 @@ export function SchoolProEventProposals({mode,session,weekStart,weekEnd,onConver
  const [rules,setRules]=useState('{}');const [eligibility,setEligibility]=useState('{}');const [guidelines,setGuidelines]=useState('');
  const [decisionComment,setDecisionComment]=useState('');const [finalStartsAt,setFinalStartsAt]=useState('');const [finalEndsAt,setFinalEndsAt]=useState('');
  const reload=useCallback(async()=>{
-  if(!supabase||!ctx.schoolId||!session){setRows([]);setLoading(false);return;}
+  if(!supabase||!ctx.schoolId||!session){setRows([]);setOfficialEvents([]);setLoading(false);return;}
   setLoading(true);
   let q=supabase.from('schoolpro_event_proposals').select('*').eq('school_id',ctx.schoolId).eq('session',session).order('proposed_date').order('created_at',{ascending:false});
   if(mode==='weekly'&&weekStart)q=q.eq('week_start',weekStart);

@@ -137,7 +137,7 @@ reset role;
 
 set role authenticated;
 select set_config('request.jwt.claim.sub','20000000-0000-0000-0000-000000000005',false);
-do $
+do $$
 begin
  if (select count(*) from public.schoolpro_event_proposals where id=current_setting('test.proposal_id')::uuid)<>0 then
   raise exception 'Out-of-section staff member can read another section event proposal';

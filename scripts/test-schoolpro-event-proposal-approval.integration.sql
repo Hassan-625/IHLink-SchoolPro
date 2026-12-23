@@ -49,10 +49,13 @@ alter table public.schoolpro_competition_criteria enable row level security;
 alter table public.schoolpro_competition_entries enable row level security;
 alter table public.schoolpro_competition_judges enable row level security;
 alter table public.schoolpro_competition_scores enable row level security;
+create policy "Game Masters manage competition entries" on public.schoolpro_competition_entries
+ for all to authenticated using (true) with check (true);
 grant select,insert,update,delete on public.schoolpro_competition_events to authenticated;
 grant select,insert,update,delete on public.schoolpro_competition_criteria,public.schoolpro_competition_entries,public.schoolpro_competition_judges,public.schoolpro_competition_scores to authenticated;
 
 \ir ../supabase/migrations/20261223180000_schoolpro_event_proposal_approval_workflow.sql
+\ir ../supabase/migrations/20261223200000_schoolpro_remove_legacy_competition_entry_write_policy.sql
 
 insert into public.schoolpro_schools values('10000000-0000-0000-0000-000000000001');
 insert into auth.users values
@@ -168,4 +171,13 @@ begin
   raise exception 'Converted event did not retain the approved rules and eligibility';
  end if;
 end $$;
+do $
+begin
+ if exists(select 1 from pg_policies where schemaname='public' and tablename='schoolpro_competition_entries' and policyname='Game Masters manage competition entries') then
+  raise exception 'Legacy broad competition-entry write policy remains enabled';
+ end if;
+ if not exists(select 1 from pg_policies where schemaname='public' and tablename='schoolpro_competition_entries' and policyname='Game Master manages competition entries') then
+  raise exception 'Scoped Game Master competition-entry policy is missing';
+ end if;
+end $;
 select 'Event proposal, approval and conversion security checks passed.' as result;

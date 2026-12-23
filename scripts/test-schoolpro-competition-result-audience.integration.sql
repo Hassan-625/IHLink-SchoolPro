@@ -53,6 +53,8 @@ create table public.schoolpro_competition_entries(
  id uuid primary key default gen_random_uuid(),school_id uuid not null,event_id uuid not null,
  house_id uuid,entry_name text not null,created_at timestamptz default now(),unique(school_id,id)
 );
+alter table public.schoolpro_competition_entries enable row level security;
+grant select,insert,update,delete on public.schoolpro_competition_entries to authenticated;
 create table public.schoolpro_competition_judges(
  id uuid primary key default gen_random_uuid(),school_id uuid not null,event_id uuid not null,
  member_id uuid not null,panel_role text not null,ended_at timestamptz
@@ -196,6 +198,12 @@ do $ begin if (select count(*) from public.schoolpro_competition_result_entries)
 -- An unrelated teacher sees no event results; management sees all published results read-only.
 select set_config('request.jwt.claim.sub','90000000-0000-0000-0000-000000000005',false);
 do $ begin if (select count(*) from public.schoolpro_competition_results_for_viewer('10000000-0000-0000-0000-000000000001',null))<>0 then raise exception 'Unrelated teacher can read event results'; end if; end $;
+do $$ declare changed integer; begin
+ update public.schoolpro_competition_entries set result_audience='house'
+ where id=:'entry_one';
+ get diagnostics changed = row_count;
+ if changed<>0 then raise exception 'Unassigned teacher changed participant visibility'; end if;
+end $$;
 select set_config('request.jwt.claim.sub','90000000-0000-0000-0000-000000000006',false);
 do $ begin if (select count(*) from public.schoolpro_competition_results_for_viewer('10000000-0000-0000-0000-000000000001',null))<>2 then raise exception 'School management cannot view all published event results'; end if; end $;
 do $$ begin

@@ -135,10 +135,6 @@ begin
       and e.result_audience='participants' and ev.status in ('draft','open','scoring','completed')) then
     raise exception 'Only an active participant-based event entry can be updated';
   end if;
-  if exists(select 1 from public.schoolpro_competition_result_runs
-    where school_id=p_school and event_id=p_event and status in ('approved','published')) then
-    raise exception 'Participants are locked after a result is approved';
-  end if;
   select count(distinct x) into v_count from unnest(coalesce(p_student_ids,'{}'::uuid[])) x;
   select count(distinct s.id) into v_valid
   from unnest(coalesce(p_student_ids,'{}'::uuid[])) x
@@ -146,6 +142,12 @@ begin
   if v_count<>v_valid or v_count=0 then
     raise exception 'Select at least one active student from this school';
   end if;
+  -- Changing participant access withdraws any reviewed/published snapshot first.
+  -- The Game Master must calculate, approve and publish a fresh version afterwards.
+  update public.schoolpro_competition_result_runs
+    set status='superseded'
+    where school_id=p_school and event_id=p_event
+      and status in ('calculated','approved','published');
   delete from public.schoolpro_competition_entry_students
   where school_id=p_school and event_id=p_event and entry_id=p_entry;
   insert into public.schoolpro_competition_entry_students(school_id,event_id,entry_id,student_id,assigned_by)

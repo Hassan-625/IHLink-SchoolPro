@@ -249,7 +249,7 @@ returns boolean language sql stable security definer set search_path=''
 as $$
  select auth.uid() is not null and exists(
   select 1 from public.schoolpro_event_proposals p
-  where p.id=p_proposal and p.school_id=p_school
+  where p.id=p_proposal and p.school_id=p_school and p.proposer_user_id<>auth.uid()
   and (
    private.is_admin(array['super_admin'::public.user_role])
    or private.has_school_access(p_school,array['proprietor'::public.school_member_role])

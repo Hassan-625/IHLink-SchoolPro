@@ -37,8 +37,8 @@ begin
     or not private.schoolpro_operationally_active(p_school) then
     raise exception 'Active school access is required';
   end if;
-  if p_scope not in ('class','house')
-    or p_request_type not in ('query','complaint','correction_request')
+  if p_scope is null or p_scope not in ('class','house')
+    or p_request_type is null or p_request_type not in ('query','complaint','correction_request')
     or nullif(btrim(p_event_title),'') is null
     or nullif(btrim(p_subject),'') is null
     or nullif(btrim(p_message),'') is null
@@ -132,7 +132,7 @@ begin
   if not private.schoolpro_is_competition_result_manager(p_school) then
     raise exception 'Only the active Game Master can respond to Games & Events requests';
   end if;
-  if p_status not in ('in_review','responded','closed')
+  if p_status is null or p_status not in ('in_review','responded','closed')
     or nullif(btrim(p_response),'') is null or length(p_response)>5000 then
     raise exception 'Provide a response and a valid request status';
   end if;

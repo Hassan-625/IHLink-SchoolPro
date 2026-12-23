@@ -236,15 +236,15 @@ do $$ begin
  if (select count(*) from public.schoolpro_competition_queries_for_viewer('10000000-0000-0000-0000-000000000001') where status='responded')<>1
  then raise exception 'Form Master cannot track the Game Master response'; end if;
 end $$;
-do $ begin
+do $$ begin
  if (select count(*) from public.schoolpro_competition_queries_for_viewer('10000000-0000-0000-0000-000000000001'))<>1
  then raise exception 'Form Master can see another staff member request'; end if;
-end $;
+end $$;
 select set_config('request.jwt.claim.sub','90000000-0000-0000-0000-000000000007',false);
-do $ begin
+do $$ begin
  if (select count(*) from public.schoolpro_competition_queries_for_viewer('10000000-0000-0000-0000-000000000001'))<>1
  then raise exception 'House Master cannot track their own house request'; end if;
-end $;
+end $$;
 select set_config('request.jwt.claim.sub','90000000-0000-0000-0000-000000000005',false);
 do $$ begin
  begin

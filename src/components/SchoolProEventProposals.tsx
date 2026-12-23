@@ -20,7 +20,7 @@ const statusLabel=(value:string)=>value.replaceAll('_',' ');
 const localDateTime=(value:string)=>{const d=new Date(value);return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);};
 export function SchoolProEventProposals({mode,session,weekStart,weekEnd}:{mode:'weekly'|'games';session:string|null;weekStart?:string;weekEnd?:string}){
  const ctx=useSchoolProContext();const role=roleKey(ctx.role);
- const isGameMaster=role==='game_master';const isApprover=['proprietor','administrator','head_teacher','vice_principal'].includes(role);
+ const isGameMaster=role==='game_master';const isApprover=['proprietor','administrator','head_teacher','vice_principal','super_administrator','super_admin'].includes(role);
  const isStaff=!['parent','student',''].includes(role);
  const [rows,setRows]=useState<Proposal[]>([]);const [loading,setLoading]=useState(true);const [busy,setBusy]=useState(false);
  const [error,setError]=useState('');const [message,setMessage]=useState('');

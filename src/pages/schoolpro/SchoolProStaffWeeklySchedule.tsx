@@ -9,6 +9,7 @@ import {useAuth} from '@/context/AuthContext';
 import {supabase} from '@/lib/supabase';
 import {customerMessage} from '@/lib/customerMessage';
 import {schoolSections} from './schoolShared';
+import {SchoolProEventProposals} from '@/components/SchoolProEventProposals';
 type Staff={id:string;user_id:string;role:string;position_title:string|null;profile?:{first_name:string|null;last_name:string|null;email:string|null}[]|null};
 type Entry={id:string;session:string;week_start:string;week_end:string;staff_member_id:string;work_date:string;day_of_week:number;start_time:string;end_time:string;task_title:string;task_details:string;department:string;work_location:string;status:'scheduled'|'completed'|'cancelled';created_by:string};
 const input='mt-1 w-full min-w-0 rounded-xl border bg-white p-3 text-sm';
@@ -59,5 +60,6 @@ export function SchoolProStaffWeeklySchedule(){
    <label className="text-sm font-semibold sm:col-span-2 lg:col-span-3">Instructions / notes<textarea rows={3} className={input} value={details} onChange={e=>setDetails(e.target.value)}/></label>
   </div><div className="mt-3 flex flex-wrap gap-2"><Button disabled={busy||loading} onClick={()=>void save()}>{busy?'Saving…':editing?'Update assignment':'Assign work'}</Button><Button variant="secondary" disabled={busy} onClick={reset}>Clear</Button></div></Card>}
   <Card><div className="flex items-center gap-2"><CalendarDays className="h-5 w-5"/><h2 className="font-bold">Weekly duty register</h2></div>{loading?<p className="mt-3 text-sm">Loading schedule…</p>:!visible.length?<p className="mt-3 rounded-xl bg-slate-50 p-4 text-sm text-muted">No work assignments are scheduled for this week.</p>:<div className="mt-3 divide-y">{visible.map(row=><article key={row.id} className="py-4"><div className="flex flex-wrap justify-between gap-2"><div><h3 className="font-semibold">{row.task_title}</h3><p className="text-sm text-muted">{staffLabel(row.staff_member_id)} · {dayNames[row.day_of_week-1]}, {row.work_date}</p><p className="text-sm text-muted"><Clock3 className="mr-1 inline h-4 w-4"/>{row.start_time.slice(0,5)}–{row.end_time.slice(0,5)} · {row.department||'General'} · {row.work_location||'Location not specified'}</p>{row.task_details&&<p className="mt-2 whitespace-pre-wrap text-sm">{row.task_details}</p>}</div><span className="h-fit rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold">{row.status.replaceAll('_',' ')}</span></div><div className="mt-3 flex flex-wrap gap-2">{canManage&&<><Button size="sm" variant="secondary" onClick={()=>edit(row)}>Edit</Button><Button size="sm" variant="secondary" onClick={()=>void remove(row)}>Delete</Button></>}</div></article>)}</div>}</Card>
+  <SchoolProEventProposals mode="weekly" session={session} weekStart={bounds.start} weekEnd={bounds.end}/>
  </ModulePage>;
 }

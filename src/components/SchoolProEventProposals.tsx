@@ -18,7 +18,7 @@ const input='mt-1 w-full min-w-0 rounded-xl border border-border bg-white p-3 te
 const roleKey=(value:string)=>value.trim().toLowerCase().replaceAll(' ','_');
 const statusLabel=(value:string)=>value.replaceAll('_',' ');
 const localDateTime=(value:string)=>{const d=new Date(value);return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);};
-export function SchoolProEventProposals({mode,session,weekStart,weekEnd}:{mode:'weekly'|'games';session:string|null;weekStart?:string;weekEnd?:string}){
+export function SchoolProEventProposals({mode,session,weekStart,weekEnd,onConverted}:{mode:'weekly'|'games';session:string|null;weekStart?:string;weekEnd?:string;onConverted?:(eventId:string)=>void}){
  const ctx=useSchoolProContext();const role=roleKey(ctx.role);
  const isGameMaster=role==='game_master';const isApprover=['proprietor','administrator','head_teacher','vice_principal','super_administrator','super_admin'].includes(role);
  const isStaff=!['parent','student',''].includes(role);
@@ -81,7 +81,7 @@ export function SchoolProEventProposals({mode,session,weekStart,weekEnd}:{mode:'
   if(!supabase||!ctx.schoolId||busy)return;setBusy(true);setError('');setMessage('');
   const r=await supabase.rpc('schoolpro_convert_approved_event_proposal',{p_school:ctx.schoolId,p_proposal:row.id});
   setBusy(false);if(r.error){setError(customerMessage(r.error.message));return;}
-  setMessage('Approved proposal converted into a draft in Games & Competitions. Configure its rubric, eligibility, entries, judges and scoring there.');await reload();
+  setMessage('Approved proposal converted into a draft in Games & Competitions. Configure its rubric, eligibility, entries, judges and scoring there.');await reload();if(typeof r.data==='string')onConverted?.(r.data);
  }
  const visible=mode==='weekly'?rows:rows.filter(r=>isGameMaster?true:isApprover?r.status==='submitted_for_approval':false);
  const counts={suggested:rows.filter(r=>r.status==='submitted').length,approval:rows.filter(r=>r.status==='submitted_for_approval').length,approved:rows.filter(r=>r.status==='approved'||r.status==='converted').length};

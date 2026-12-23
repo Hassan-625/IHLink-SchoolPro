@@ -131,7 +131,7 @@ begin
   final_judging_guidelines=coalesce(p_guidelines,''),final_starts_at=p_starts_at,final_ends_at=p_ends_at,
   submitted_for_approval_by=auth.uid(),submitted_for_approval_at=now(),updated_at=now()
  where id=p_proposal and school_id=p_school and status='submitted';
- if not found then raise exception 'Only new or returned suggestions can be submitted for school approval'; end if;
+ if not found then raise exception 'Only a new staff suggestion can be submitted for school approval'; end if;
 end $$;
 revoke all on function public.schoolpro_game_master_submit_event_proposal(uuid,uuid,text,text,jsonb,jsonb,text,timestamptz,timestamptz) from public,anon;
 grant execute on function public.schoolpro_game_master_submit_event_proposal(uuid,uuid,text,text,jsonb,jsonb,text,timestamptz,timestamptz) to authenticated;

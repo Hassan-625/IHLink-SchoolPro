@@ -16,7 +16,11 @@ assert.match(migration,/Only the active Game Master can publish competition resu
 assert.match(migration,/rr\.status='published'/);
 assert.match(migration,/guardian_user_id=auth\.uid\(\).*g\.status='active'/s);
 assert.match(migration,/s\.user_id=auth\.uid\(\)/);
-assert.match(migration,/c\.form_teacher_id=m\.id/);
+assert.match(migration,/m\.id=c\.form_teacher_id/);
+assert.match(migration,/schoolpro_house_master_assignments hma/);
+assert.match(migration,/hma\.house_id=re\.house_id/);
+assert.match(migration,/drop policy if exists "Assigned judges read published event results"/);
+assert.match(migration,/drop policy if exists "Assigned judges read published result entries"/);
 assert.match(migration,/private\.schoolpro_is_school_admin\(p_school\)/);
 assert.match(migration,/e\.result_audience='house'/);
 assert.match(migration,/Every entry must have a score for every rubric criterion before approval/);

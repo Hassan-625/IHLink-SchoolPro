@@ -164,7 +164,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 revoke all on function private.schoolpro_guard_effective_graduation_date() from public, anon, authenticated;
 drop trigger if exists schoolpro_guard_effective_graduation_date on public.schoolpro_promotions;
 create trigger schoolpro_guard_effective_graduation_date

@@ -206,7 +206,12 @@ begin
     join public.schoolpro_competition_events ev on ev.id=e.event_id and ev.school_id=e.school_id
     join public.schoolpro_student_house_history hh
       on hh.school_id=e.school_id and hh.house_id=e.house_id
-      and hh.effective_to is null
+      and (
+        ((ev.starts_at is not null or ev.ends_at is not null)
+          and hh.assigned_at <= coalesce(ev.ends_at,ev.starts_at)
+          and (hh.effective_to is null or hh.effective_to >= coalesce(ev.ends_at,ev.starts_at)))
+        or ((ev.starts_at is null and ev.ends_at is null) and hh.effective_to is null)
+      )
     join public.schoolpro_students s on s.id=hh.student_id and s.school_id=hh.school_id
     where e.school_id=p_school and e.result_audience='house' and e.house_id is not null
   )

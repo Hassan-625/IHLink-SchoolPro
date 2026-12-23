@@ -50,6 +50,12 @@ grant execute on function private.schoolpro_is_competition_result_manager(uuid) 
 -- Assigned judges retain access to their own submitted scores and published event results.
 drop policy if exists "Games staff read competition scores" on public.schoolpro_competition_scores;
 drop policy if exists "Games staff manage competition scores" on public.schoolpro_competition_scores;
+drop policy if exists "Games staff manage competition entries" on public.schoolpro_competition_entries;
+create policy "Game Masters manage competition entries"
+  on public.schoolpro_competition_entries for all to authenticated
+  using (private.schoolpro_is_competition_result_manager(school_id))
+  with check (private.schoolpro_is_competition_result_manager(school_id));
+
 create policy "Game Masters read competition scores"
   on public.schoolpro_competition_scores for select to authenticated
   using (private.schoolpro_is_competition_result_manager(school_id));
@@ -76,8 +82,8 @@ create or replace function public.schoolpro_create_competition_entry(
 as $$
 declare v_entry uuid; v_count integer; v_valid integer;
 begin
-  if auth.uid() is null or not private.schoolpro_module_allowed(p_school,'games') then
-    raise exception 'Games module permission required';
+  if not private.schoolpro_is_competition_result_manager(p_school) then
+    raise exception 'Only the active Game Master can create result entries';
   end if;
   if nullif(btrim(p_entry_name),'') is null or p_result_audience not in ('participants','house') then
     raise exception 'Enter an entry name and valid result audience';
@@ -120,8 +126,8 @@ create or replace function public.schoolpro_set_competition_entry_students(
 as $$
 declare v_count integer; v_valid integer;
 begin
-  if auth.uid() is null or not private.schoolpro_module_allowed(p_school,'games') then
-    raise exception 'Games module permission required';
+  if not private.schoolpro_is_competition_result_manager(p_school) then
+    raise exception 'Only the active Game Master can update result participants';
   end if;
   if not exists(select 1 from public.schoolpro_competition_entries e
     join public.schoolpro_competition_events ev on ev.id=e.event_id and ev.school_id=e.school_id

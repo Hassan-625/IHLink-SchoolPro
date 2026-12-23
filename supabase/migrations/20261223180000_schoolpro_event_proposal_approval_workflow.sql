@@ -141,10 +141,7 @@ create or replace function public.schoolpro_decide_event_proposal(
 ) returns void language plpgsql security definer set search_path=''
 as $$
 begin
- if auth.uid() is null or not private.has_school_access(p_school,array[
-  'proprietor'::public.school_member_role,'administrator'::public.school_member_role,
-  'head_teacher'::public.school_member_role,'vice_principal'::public.school_member_role
- ]) then raise exception 'School Section Head or authorised school administrator approval required'; end if;
+ if auth.uid() is null or not private.schoolpro_event_proposal_approver(p_school,p_proposal) then raise exception 'Only the assigned Section Head or an authorised school administrator can approve this event'; end if;
  update public.schoolpro_event_proposals set status=case when p_approve then 'approved' else 'rejected' end,
   approval_notes=coalesce(p_comment,''),decided_by=auth.uid(),decided_at=now(),updated_at=now()
  where id=p_proposal and school_id=p_school and status='submitted_for_approval';
@@ -195,10 +192,7 @@ begin
     or (to_jsonb(new)-array['status','converted_event_id','updated_at']) is distinct from (to_jsonb(old)-array['status','converted_event_id','updated_at'])
    then raise exception 'Only an approved proposal may be converted to a competition event'; end if;
   else raise exception 'This proposal is not editable by the Game Master at its current stage'; end if;
- elsif private.has_school_access(old.school_id,array[
-  'proprietor'::public.school_member_role,'administrator'::public.school_member_role,
-  'head_teacher'::public.school_member_role,'vice_principal'::public.school_member_role
- ]) then
+ elsif private.schoolpro_event_proposal_approver(old.school_id,old.id) then
   if old.status<>'submitted_for_approval' or new.status not in ('approved','rejected')
     or (to_jsonb(new)-array['status','approval_notes','decided_by','decided_at','updated_at'])
        is distinct from (to_jsonb(old)-array['status','approval_notes','decided_by','decided_at','updated_at'])
@@ -247,3 +241,53 @@ create policy "Game Master manages competition scores"
  on public.schoolpro_competition_scores for all to authenticated
  using (private.has_school_access(school_id,array['game_master'::public.school_member_role]))
  with check (private.has_school_access(school_id,array['game_master'::public.school_member_role]));
+
+-- Section Heads can decide only proposals explicitly assigned to their active
+-- academic section. School-wide/house proposals remain with general school leaders.
+create or replace function private.schoolpro_event_proposal_approver(p_school uuid,p_proposal uuid)
+returns boolean language sql stable security definer set search_path=''
+as $$
+ select auth.uid() is not null and exists(
+  select 1 from public.schoolpro_event_proposals p
+  where p.id=p_proposal and p.school_id=p_school
+  and (
+   private.is_admin(array['super_admin'::public.user_role])
+   or private.has_school_access(p_school,array['proprietor'::public.school_member_role])
+   or exists(select 1 from public.schoolpro_members m
+    where m.school_id=p_school and m.user_id=auth.uid() and m.status='active'
+     and m.role='administrator'
+     and lower(regexp_replace(trim(coalesce(m.position_title,'')),'[^a-z]+',' ','g')) not in ('principal','vice principal','head teacher','headmaster','headmistress'))
+   or exists(
+    select 1 from public.schoolpro_section_leaders sl
+    join public.schoolpro_members m on m.id=sl.member_id and m.school_id=sl.school_id
+    where sl.school_id=p_school and sl.ended_at is null and m.user_id=auth.uid() and m.status='active'
+     and m.role in('head_teacher','vice_principal','administrator')
+     and sl.section=case regexp_replace(lower(trim(coalesce(p.suggested_section,''))),'[^a-z]+','_','g')
+      when 'nursery' then 'nursery' when 'primary' then 'primary'
+      when 'junior_secondary' then 'junior_secondary' when 'senior_secondary' then 'senior_secondary'
+      else null end
+     and ((sl.section in('nursery','primary') and m.role='head_teacher')
+       or (sl.section in('junior_secondary','senior_secondary') and (
+        m.role='vice_principal' or (m.role='administrator' and lower(trim(coalesce(m.position_title,'')))='principal')
+       )))
+   )
+  )
+ )
+$$;
+revoke all on function private.schoolpro_event_proposal_approver(uuid,uuid) from public,anon;
+grant execute on function private.schoolpro_event_proposal_approver(uuid,uuid) to authenticated;
+
+drop policy if exists "School event proposal scoped read" on public.schoolpro_event_proposals;
+create policy "School event proposal scoped read"
+ on public.schoolpro_event_proposals for select to authenticated
+ using (
+  proposer_user_id=(select auth.uid())
+  or private.has_school_access(school_id,array['game_master'::public.school_member_role])
+  or private.schoolpro_event_proposal_approver(school_id,id)
+ );
+drop policy if exists "School leaders decide proposed events" on public.schoolpro_event_proposals;
+create policy "School leaders decide proposed events"
+ on public.schoolpro_event_proposals for update to authenticated
+ using (status='submitted_for_approval' and private.schoolpro_event_proposal_approver(school_id,id))
+ with check (status in('approved','rejected') and decided_by=(select auth.uid())
+  and private.schoolpro_event_proposal_approver(school_id,id));

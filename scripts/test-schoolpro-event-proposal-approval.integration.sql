@@ -3,12 +3,14 @@ create role anon nologin;
 create role authenticated nologin;
 create schema auth;
 create schema private;
+grant usage on schema auth,private to authenticated;
 create type public.school_member_role as enum ('teacher','game_master','head_teacher','vice_principal','administrator','proprietor');
 create type public.user_role as enum ('super_admin');
 create table auth.users(id uuid primary key);
 create or replace function auth.uid() returns uuid language sql stable as $$
  select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid
-$$;
+$;
+grant execute on function auth.uid() to authenticated;
 create table public.schoolpro_schools(id uuid primary key);
 create table public.schoolpro_members(
  id uuid primary key,school_id uuid not null references public.schoolpro_schools(id),

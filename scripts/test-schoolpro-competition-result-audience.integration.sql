@@ -162,17 +162,18 @@ select public.schoolpro_calculate_competition_results(
  '10000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001') as result_run \gset
 select public.schoolpro_approve_competition_results('10000000-0000-0000-0000-000000000001',:'result_run');
 select public.schoolpro_publish_competition_results('10000000-0000-0000-0000-000000000001',:'result_run');
+set role authenticated;
 
 -- The Game Master can inspect submitted scores and unpublished/published result snapshots.
 select set_config('request.jwt.claim.sub','90000000-0000-0000-0000-000000000001',false);
-select case when (select count(*) from public.schoolpro_competition_scores)=2 then 1 else 1/0 end;
-select case when (select count(*) from public.schoolpro_competition_result_runs)=1 then 1 else 1/0 end;
-select case when (select count(*) from public.schoolpro_competition_results_for_viewer('10000000-0000-0000-0000-000000000001',null))=2 then 1 else 1/0 end;
+do $ begin if (select count(*) from public.schoolpro_competition_scores)<>2 then raise exception 'Game Master cannot inspect all submitted scores'; end if; end $;
+do $ begin if (select count(*) from public.schoolpro_competition_result_runs)<>1 then raise exception 'Game Master cannot inspect result versions'; end if; end $;
+do $ begin if (select count(*) from public.schoolpro_competition_results_for_viewer('10000000-0000-0000-0000-000000000001',null))<>2 then raise exception 'Game Master viewer scope should include all published entries'; end if; end $;
 
 -- Parent and student can see only the published result for their own linked/student record.
 select set_config('request.jwt.claim.sub','90000000-0000-0000-0000-000000000002',false);
-select case when (select count(*) from public.schoolpro_competition_results_for_viewer('10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001'))=1 then 1 else 1/0 end;
-select case when (select count(*) from public.schoolpro_competition_result_runs)=0 then 1 else 1/0 end;
+do $ begin if (select count(*) from public.schoolpro_competition_results_for_viewer('10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001'))<>1 then raise exception 'Parent cannot see the linked child published result'; end if; end $;
+do $ begin if (select count(*) from public.schoolpro_competition_result_runs)<>0 then raise exception 'Parent can directly read unpublished result snapshots'; end if; end $;
 do $$ begin
  begin
   perform 1 from public.schoolpro_competition_results_for_viewer('10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000002');
@@ -183,18 +184,18 @@ do $$ begin
 end $$;
 
 select set_config('request.jwt.claim.sub','90000000-0000-0000-0000-000000000003',false);
-select case when (select count(*) from public.schoolpro_competition_results_for_viewer('10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001'))=1 then 1 else 1/0 end;
+do $ begin if (select count(*) from public.schoolpro_competition_results_for_viewer('10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001'))<>1 then raise exception 'Student cannot see their own published event result'; end if; end $;
 
 -- Form Master sees only entries for students in the class assigned to that Form Master.
 select set_config('request.jwt.claim.sub','90000000-0000-0000-0000-000000000004',false);
-select case when (select count(*) from public.schoolpro_competition_results_for_viewer('10000000-0000-0000-0000-000000000001',null))=1 then 1 else 1/0 end;
-select case when (select count(*) from public.schoolpro_competition_result_entries)=0 then 1 else 1/0 end;
+do $ begin if (select count(*) from public.schoolpro_competition_results_for_viewer('10000000-0000-0000-0000-000000000001',null))<>1 then raise exception 'Form Master can see results outside or not inside their assigned class'; end if; end $;
+do $ begin if (select count(*) from public.schoolpro_competition_result_entries)<>0 then raise exception 'Form Master can directly read result snapshots outside the scoped viewer'; end if; end $;
 
 -- An unrelated teacher sees no event results; management sees all published results read-only.
 select set_config('request.jwt.claim.sub','90000000-0000-0000-0000-000000000005',false);
-select case when (select count(*) from public.schoolpro_competition_results_for_viewer('10000000-0000-0000-0000-000000000001',null))=0 then 1 else 1/0 end;
+do $ begin if (select count(*) from public.schoolpro_competition_results_for_viewer('10000000-0000-0000-0000-000000000001',null))<>0 then raise exception 'Unrelated teacher can read event results'; end if; end $;
 select set_config('request.jwt.claim.sub','90000000-0000-0000-0000-000000000006',false);
-select case when (select count(*) from public.schoolpro_competition_results_for_viewer('10000000-0000-0000-0000-000000000001',null))=2 then 1 else 1/0 end;
+do $ begin if (select count(*) from public.schoolpro_competition_results_for_viewer('10000000-0000-0000-0000-000000000001',null))<>2 then raise exception 'School management cannot view all published event results'; end if; end $;
 do $$ begin
  begin
   update public.schoolpro_competition_result_runs set status='calculated';

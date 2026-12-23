@@ -5,6 +5,8 @@ import {teacherSections} from './schoolShared';
 import {useSchoolProContext} from '@/hooks/useSchoolProContext';
 import {useAuth} from '@/context/AuthContext';
 import {supabase} from '@/lib/supabase';
+import {SchoolProPublishedCompetitionResults} from '@/components/SchoolProPublishedCompetitionResults';
+import {SchoolProCompetitionQueries} from '@/components/SchoolProCompetitionQueries';
 
 type RosterRow={house_id:string;house_name:string;house_color:string;student_id:string|null;admission_number:string|null;first_name:string|null;middle_name:string|null;last_name:string|null;class_name:string|null;class_arm:string|null;assigned_at:string|null};
 export function SchoolProHouseDashboard(){
@@ -29,5 +31,7 @@ export function SchoolProHouseDashboard(){
   {loading&&<p role="status" className="text-sm text-muted">Loading your assigned house and student roster…</p>}
   {!loading&&!error&&!house&&<Card><h3 className="font-semibold">No active House Master appointment</h3><p className="mt-2 text-sm text-muted">There is no active House Master appointment linked to your staff account in this school. Contact your school administrator if this is unexpected.</p></Card>}
   {!loading&&house&&<Card><div className="flex items-center gap-3"><span className="h-5 w-5 rounded-full" style={{backgroundColor:house.house_color}}/><div><h3 className="font-semibold">{house.house_name}</h3><p className="text-xs text-muted">Current active house assignment</p></div></div>{!students.length&&<p className="mt-4 text-sm text-muted">No active students are currently assigned to this house.</p>}</Card>}
+  {!loading&&house&&ctx.schoolId&&<SchoolProPublishedCompetitionResults schoolId={ctx.schoolId} title="My House — Published Games & Events Results" emptyMessage="No results have been published for your assigned house yet."/>}
+  {!loading&&house&&ctx.schoolId&&<SchoolProCompetitionQueries schoolId={ctx.schoolId} scope="house" houseId={house.house_id}/>}
  </ModulePage>;
 }

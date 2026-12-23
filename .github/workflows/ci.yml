@@ -94,6 +94,8 @@ jobs:
       - run: node scripts/test-school-student-selection.mjs
       - run: node scripts/test-operational-roles.mjs
       - run: node scripts/test-schoolpro-sports-operations.mjs
+      - run: npm run test:schoolpro-competition-result-audience
+      - run: npm run test:schoolpro-event-proposal-approval
       - run: node scripts/test-native-entry-security.mjs
       - run: node scripts/test-ecosystem-navigation.mjs
       - run: node scripts/test-browser-vault.mjs
@@ -899,6 +901,35 @@ jobs:
       - name: Apply sports operations migration and test tenant, role, roster and result boundaries
         run: psql "$DATABASE_URL" --set ON_ERROR_STOP=1 --file scripts/test-schoolpro-sports-operations.integration.sql
 
+  schoolpro-competition-result-audience-integration:
+    name: Games & Events result publication and audience authorization (disposable PostgreSQL)
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: schoolpro_competition_results_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d schoolpro_competition_results_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/schoolpro_competition_results_test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+      - name: Apply publication migration and verify role, parent, student and Form Master boundaries
+        run: psql "$DATABASE_URL" --set ON_ERROR_STOP=1 --file scripts/test-schoolpro-competition-result-audience.integration.sql
+
   member-profile-correction-integration:
     name: Audited staff and guardian profile correction (disposable PostgreSQL)
     runs-on: ubuntu-24.04
@@ -1133,3 +1164,33 @@ jobs:
           sudo apt-get install --yes postgresql-client
       - name: Exercise CBT authoring, question bank, marking and student self-read policies
         run: psql "$DATABASE_URL" --set ON_ERROR_STOP=1 --file scripts/test-schoolpro-cbt-session-scope.integration.sql
+
+
+  schoolpro-event-proposal-approval-integration:
+    name: Games event proposal, approval and conversion authorization (disposable PostgreSQL)
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: schoolpro_event_proposals_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d schoolpro_event_proposals_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/schoolpro_event_proposals_test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+      - name: Exercise staff suggestions, Game Master endorsement, school approval and conversion
+        run: psql "$DATABASE_URL" --set ON_ERROR_STOP=1 --file scripts/test-schoolpro-event-proposal-approval.integration.sql

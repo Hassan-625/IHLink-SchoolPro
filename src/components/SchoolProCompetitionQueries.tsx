@@ -9,7 +9,6 @@ type ClassOption={id:string;name:string;arm:string|null};
 
 export function SchoolProCompetitionQueries({schoolId,scope,houseId,mode='submit'}:{schoolId:string|null|undefined;scope?:'class'|'house';houseId?:string|null;mode?:'submit'|'inbox'}){
  const {user}=useAuth();
- const [memberId,setMemberId]=useState('');
  const [classes,setClasses]=useState<ClassOption[]>([]);
  const [classId,setClassId]=useState('');
  const [rows,setRows]=useState<QueryRow[]>([]);
@@ -47,7 +46,6 @@ export function SchoolProCompetitionQueries({schoolId,scope,houseId,mode='submit
     const member=await supabase!.from('schoolpro_members').select('id').eq('school_id',schoolId).eq('user_id',user.id).eq('status','active').eq('employment_status','active').maybeSingle();
     if(!active)return;
     if(member.error||!member.data){setError('Your active staff appointment could not be verified.');return;}
-    setMemberId(member.data.id);
     const cls=await supabase!.from('schoolpro_classes').select('id,name,arm').eq('school_id',schoolId).eq('form_teacher_id',member.data.id).is('archived_at',null).order('name');
     if(!active)return;
     if(cls.error){setError('Your assigned Form Master classes could not be loaded.');return;}

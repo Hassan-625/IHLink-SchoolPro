@@ -32,7 +32,8 @@ create policy "Games staff read competition entry participants"
 create or replace function private.schoolpro_is_competition_result_manager(p_school uuid)
 returns boolean language sql stable security definer set search_path=''
 as $$
-  select auth.uid() is not null and private.is_active_account() and (
+  select auth.uid() is not null and private.is_active_account()
+    and private.schoolpro_operationally_active(p_school) and (
     private.is_admin(array['super_admin'::public.user_role])
     or exists(
       select 1 from public.schoolpro_members m

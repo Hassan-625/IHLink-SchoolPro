@@ -20,7 +20,7 @@ create table public.schoolpro_event_proposals (
  requested_resources text not null default '',
  proposer_member_id uuid not null references public.schoolpro_members(id) on delete restrict,
  proposer_user_id uuid not null references auth.users(id) on delete restrict,
- status text not null default 'submitted' check(status in ('submitted','returned','submitted_for_approval','approved','rejected','converted')),
+ status text not null default 'submitted' check(status in ('submitted','submitted_for_approval','approved','rejected','converted')),
  game_master_notes text not null default '',
  final_description text not null default '',
  final_rules jsonb not null default '{}'::jsonb,
@@ -130,7 +130,7 @@ begin
   final_rules=coalesce(p_rules,'{}'::jsonb),final_eligibility=coalesce(p_eligibility,'{}'::jsonb),
   final_judging_guidelines=coalesce(p_guidelines,''),final_starts_at=p_starts_at,final_ends_at=p_ends_at,
   submitted_for_approval_by=auth.uid(),submitted_for_approval_at=now(),updated_at=now()
- where id=p_proposal and school_id=p_school and status in ('submitted','returned');
+ where id=p_proposal and school_id=p_school and status='submitted';
  if not found then raise exception 'Only new or returned suggestions can be submitted for school approval'; end if;
 end $$;
 revoke all on function public.schoolpro_game_master_submit_event_proposal(uuid,uuid,text,text,jsonb,jsonb,text,timestamptz,timestamptz) from public,anon;
@@ -182,8 +182,8 @@ begin
    or old.event_type<>new.event_type or old.proposed_date<>new.proposed_date
  then raise exception 'Submitted event proposal identity and original suggestion are immutable'; end if;
  if private.has_school_access(old.school_id,array['game_master'::public.school_member_role]) then
-  if old.status in ('submitted','returned') then
-   if new.status not in ('submitted_for_approval','returned')
+  if old.status='submitted' then
+   if new.status<>'submitted_for_approval'
     or (to_jsonb(new)-array['status','game_master_notes','final_description','final_rules','final_eligibility','final_judging_guidelines','final_starts_at','final_ends_at','submitted_for_approval_by','submitted_for_approval_at','updated_at'])
        is distinct from (to_jsonb(old)-array['status','game_master_notes','final_description','final_rules','final_eligibility','final_judging_guidelines','final_starts_at','final_ends_at','submitted_for_approval_by','submitted_for_approval_at','updated_at'])
    then raise exception 'Game Master may only prepare and submit the final event proposal; cannot approve it'; end if;

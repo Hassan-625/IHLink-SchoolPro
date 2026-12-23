@@ -193,14 +193,9 @@ begin
     end if;
     return private.schoolpro_bulk_academic_action(p_school,p_session,p_action,p_students);
   end if;
-  if exists (
-    select 1 from public.schoolpro_promotions p
-    where p.school_id=p_school and p.session=p_session
-      and p.status='pending' and p.decision='graduated'
-      and (p_students is null or p.student_id=any(p_students))
-  ) and p_effective_graduation_date is null then
-    raise exception 'An explicit effective graduation date is required for selected graduation decisions';
-  end if;
+  -- A blank date is allowed for non-graduation decisions. The canonical
+  -- per-student apply path rejects only graduation rows without an explicit date;
+  -- its existing exception handling reports those rows as skipped for retry.
   perform set_config('ihlink.schoolpro_effective_graduation_date',coalesce(p_effective_graduation_date::text,''),true);
   v_result := private.schoolpro_bulk_academic_action(p_school,p_session,p_action,p_students);
   perform set_config('ihlink.schoolpro_effective_graduation_date','',true);

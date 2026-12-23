@@ -167,11 +167,15 @@ select public.schoolpro_create_competition_entry(
 select public.schoolpro_create_competition_entry(
  '10000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001','Ben Solo',null,'participants',
  array['40000000-0000-0000-0000-000000000002'::uuid]) as entry_two \gset
+select public.schoolpro_create_competition_entry(
+ '10000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001','North House',
+ '60000000-0000-0000-0000-000000000001','house',array[]::uuid[]) as entry_house \gset
 reset role;
 
 insert into public.schoolpro_competition_scores(school_id,event_id,entry_id,criterion_id,judge_assignment_id,points,comments) values
  ('10000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001',:'entry_one','51000000-0000-0000-0000-000000000001','52000000-0000-0000-0000-000000000001',88,'Good response'),
- ('10000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001',:'entry_two','51000000-0000-0000-0000-000000000001','52000000-0000-0000-0000-000000000002',76,'Needs improvement');
+ ('10000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001',:'entry_two','51000000-0000-0000-0000-000000000001','52000000-0000-0000-0000-000000000002',76,'Needs improvement'),
+ ('10000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001',:'entry_house','51000000-0000-0000-0000-000000000001','52000000-0000-0000-0000-000000000003',91,'House result');
 update public.schoolpro_competition_events set status='completed'
 where id='50000000-0000-0000-0000-000000000001';
 
@@ -183,9 +187,9 @@ set role authenticated;
 
 -- The Game Master can inspect submitted scores and unpublished/published result snapshots.
 select set_config('request.jwt.claim.sub','90000000-0000-0000-0000-000000000001',false);
-do $$ begin if (select count(*) from public.schoolpro_competition_scores)<>2 then raise exception 'Game Master cannot inspect all submitted scores'; end if; end $$;
+do $$ begin if (select count(*) from public.schoolpro_competition_scores)<>3 then raise exception 'Game Master cannot inspect all submitted scores'; end if; end $$;
 do $$ begin if (select count(*) from public.schoolpro_competition_result_runs)<>1 then raise exception 'Game Master cannot inspect result versions'; end if; end $$;
-do $$ begin if (select count(*) from public.schoolpro_competition_results_for_viewer('10000000-0000-0000-0000-000000000001',null))<>2 then raise exception 'Game Master viewer scope should include all published entries'; end if; end $$;
+do $$ begin if (select count(*) from public.schoolpro_competition_results_for_viewer('10000000-0000-0000-0000-000000000001',null))<>3 then raise exception 'Game Master viewer scope should include all published entries'; end if; end $$;
 
 -- Parent and student can see only the published result for their own linked/student record.
 select set_config('request.jwt.claim.sub','90000000-0000-0000-0000-000000000002',false);
@@ -201,7 +205,52 @@ do $$ begin
 end $$;
 
 select set_config('request.jwt.claim.sub','90000000-0000-0000-0000-000000000003',false);
-do $$ begin if (select count(*) from public.schoolpro_competition_results_for_viewer('10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001'))<>1 then raise exception 'Student cannot see their own published event result'; end if; end $$;
+do $ begin if (select count(*) from public.schoolpro_competition_results_for_viewer('10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001'))<>1 then raise exception 'Student cannot see their own published event result'; end if; end $;
+select set_config('request.jwt.claim.sub','90000000-0000-0000-0000-000000000007',false);
+do $ begin
+ if (select count(*) from public.schoolpro_competition_results_for_viewer('10000000-0000-0000-0000-000000000001',null))<>1
+ then raise exception 'House Master cannot see results for their assigned house'; end if;
+end $;
+do $ begin
+ if (select count(*) from public.schoolpro_competition_result_runs)<>0
+ then raise exception 'House Master can directly read result snapshots'; end if;
+end $;
+
+
+-- Form Masters and House Masters can submit scoped requests; only the Game Master sees the full inbox and responds.
+select set_config('request.jwt.claim.sub','90000000-0000-0000-0000-000000000004',false);
+select public.schoolpro_submit_competition_query(
+ '10000000-0000-0000-0000-000000000001','class','30000000-0000-0000-0000-000000000001',null,
+ 'Inter-house quiz','complaint','Missing class score','Please review the published score for our class.'
+) as class_request \gset;
+select set_config('request.jwt.claim.sub','90000000-0000-0000-0000-000000000007',false);
+select public.schoolpro_submit_competition_query(
+ '10000000-0000-0000-0000-000000000001','house',null,'60000000-0000-0000-0000-000000000001',
+ 'Inter-house quiz','correction_request','House result correction','Please verify the house total.'
+) as house_request \gset;
+select set_config('request.jwt.claim.sub','90000000-0000-0000-0000-000000000001',false);
+do $ begin if (select count(*) from public.schoolpro_competition_queries_for_viewer('10000000-0000-0000-0000-000000000001'))<>2 then raise exception 'Game Master cannot see the complete Games requests inbox'; end if; end $;
+select public.schoolpro_respond_competition_query('10000000-0000-0000-0000-000000000001',:'class_request','responded','The score has been checked and the published record is correct.');
+select set_config('request.jwt.claim.sub','90000000-0000-0000-0000-000000000004',false);
+do $ begin
+ if (select count(*) from public.schoolpro_competition_queries_for_viewer('10000000-0000-0000-0000-000000000001') where status='responded')<>1
+ then raise exception 'Form Master cannot track the Game Master response'; end if;
+end $;
+do $ begin
+ if (select count(*) from public.schoolpro_competition_queries_for_viewer('10000000-0000-0000-0000-000000000001'))<>1
+ then raise exception 'Form Master can see another staff member request'; end if;
+end $;
+select set_config('request.jwt.claim.sub','90000000-0000-0000-0000-000000000005',false);
+do $ begin
+ begin
+  perform public.schoolpro_submit_competition_query(
+   '10000000-0000-0000-0000-000000000001','class','30000000-0000-0000-0000-000000000002',null,
+   'Inter-house quiz','query','Unauthorized','Should be blocked.');
+  raise exception 'Unassigned teacher was allowed to raise a class request';
+ exception when others then
+  if sqlerrm='Unassigned teacher was allowed to raise a class request' then raise; end if;
+ end;
+end $;
 
 -- Form Master sees only entries for students in the class assigned to that Form Master.
 select set_config('request.jwt.claim.sub','90000000-0000-0000-0000-000000000004',false);

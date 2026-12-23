@@ -2,8 +2,8 @@ import fs from 'node:fs';
 import assert from 'node:assert/strict';
 
 const read=(path)=>fs.readFileSync(new URL(path,import.meta.url),'utf8');
-const migration=read('../supabase/migrations/20261223130000_schoolpro_competition_result_audience_scope.sql');
-const queryMigration=read('../supabase/migrations/20261223150000_schoolpro_competition_query_portal.sql');
+const migration=read('../supabase/migrations/20261223140343_schoolpro_competition_result_audience_scope.sql');
+const queryMigration=read('../supabase/migrations/20261223140350_schoolpro_competition_query_portal.sql');
 const integration=read('./test-schoolpro-competition-result-audience.integration.sql');
 const games=read('../src/pages/schoolpro/SchoolProGames.tsx');
 const viewer=read('../src/components/SchoolProPublishedCompetitionResults.tsx');

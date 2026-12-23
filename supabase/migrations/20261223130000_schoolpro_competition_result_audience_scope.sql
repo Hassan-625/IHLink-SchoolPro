@@ -281,9 +281,9 @@ create or replace function public.schoolpro_competition_results_for_viewer(
   entry_id uuid,entry_name text,house_name text,score_percent numeric,result_position integer,
   student_id uuid,student_name text,class_id uuid,class_name text
 ) language sql stable security invoker set search_path=''
-as $
+as $viewer$
   select * from private.schoolpro_competition_results_for_viewer(p_school,p_student)
-$;
+$viewer$;
 revoke all on function public.schoolpro_competition_results_for_viewer(uuid,uuid) from public,anon;
 grant execute on function public.schoolpro_competition_results_for_viewer(uuid,uuid) to authenticated;
 

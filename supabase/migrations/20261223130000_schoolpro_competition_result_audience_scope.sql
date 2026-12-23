@@ -154,7 +154,7 @@ grant execute on function public.schoolpro_set_competition_entry_students(uuid,u
 
 -- This RPC is the only family/student/class-teacher read path for Games results.
 -- It returns published snapshots only and scopes each row to the caller's actual relationship.
-create or replace function public.schoolpro_competition_results_for_viewer(
+create or replace function private.schoolpro_competition_results_for_viewer(
   p_school uuid,p_student uuid default null
 ) returns table (
   event_id uuid,event_title text,event_type text,academic_session text,term text,
@@ -252,6 +252,21 @@ begin
   order by ev.academic_session desc nulls last,ev.created_at desc,re.result_position nulls last,pt.student_name;
 end
 $$;
+revoke all on function private.schoolpro_competition_results_for_viewer(uuid,uuid) from public,anon;
+grant usage on schema private to authenticated;
+grant execute on function private.schoolpro_competition_results_for_viewer(uuid,uuid) to authenticated;
+
+create or replace function public.schoolpro_competition_results_for_viewer(
+  p_school uuid,p_student uuid default null
+) returns table (
+  event_id uuid,event_title text,event_type text,academic_session text,term text,
+  result_run_id uuid,version integer,published_at timestamptz,
+  entry_id uuid,entry_name text,house_name text,score_percent numeric,result_position integer,
+  student_id uuid,student_name text,class_id uuid,class_name text
+) language sql stable security invoker set search_path=''
+as $
+  select * from private.schoolpro_competition_results_for_viewer(p_school,p_student)
+$;
 revoke all on function public.schoolpro_competition_results_for_viewer(uuid,uuid) from public,anon;
 grant execute on function public.schoolpro_competition_results_for_viewer(uuid,uuid) to authenticated;
 

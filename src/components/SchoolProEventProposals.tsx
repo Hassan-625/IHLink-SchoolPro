@@ -6,6 +6,7 @@ import {useSchoolProContext} from '@/hooks/useSchoolProContext';
 import {supabase} from '@/lib/supabase';
 import {customerMessage} from '@/lib/customerMessage';
 
+type OfficialEvent={id:string;title:string;event_type:string;status:string;starts_at:string;ends_at:string|null};
 type Proposal={
  id:string;session:string;week_start:string;week_end:string;proposed_date:string;start_time:string|null;end_time:string|null;
  title:string;event_type:string;description:string;rationale:string;suggested_audience:string;suggested_section:string;
@@ -22,7 +23,7 @@ export function SchoolProEventProposals({mode,session,weekStart,weekEnd,onConver
  const ctx=useSchoolProContext();const role=roleKey(ctx.role);
  const isGameMaster=role==='game_master';const isApprover=['proprietor','administrator','head_teacher','vice_principal','super_administrator','super_admin'].includes(role);
  const isStaff=!['parent','student',''].includes(role);
- const [rows,setRows]=useState<Proposal[]>([]);const [loading,setLoading]=useState(true);const [busy,setBusy]=useState(false);
+ const [rows,setRows]=useState<Proposal[]>([]);const [officialEvents,setOfficialEvents]=useState<OfficialEvent[]>([]);const [loading,setLoading]=useState(true);const [busy,setBusy]=useState(false);
  const [error,setError]=useState('');const [message,setMessage]=useState('');
  const [title,setTitle]=useState('');const [eventType,setEventType]=useState('sports');const [date,setDate]=useState(weekStart||'');
  const [startTime,setStartTime]=useState('10:00');const [endTime,setEndTime]=useState('12:00');
@@ -37,8 +38,14 @@ export function SchoolProEventProposals({mode,session,weekStart,weekEnd,onConver
   setLoading(true);
   let q=supabase.from('schoolpro_event_proposals').select('*').eq('school_id',ctx.schoolId).eq('session',session).order('proposed_date').order('created_at',{ascending:false});
   if(mode==='weekly'&&weekStart)q=q.eq('week_start',weekStart);
-  const r=await q;setLoading(false);
+  const r=await q;
   if(r.error){setError(customerMessage(r.error.message));setRows([]);}else setRows((r.data||[]) as Proposal[]);
+  if(mode==='weekly'&&weekStart&&weekEnd){
+   const starts=new Date(weekStart+'T00:00:00').toISOString();const ends=new Date(weekEnd+'T23:59:59').toISOString();
+   const schedule=await supabase.rpc('schoolpro_weekly_competition_schedule',{p_school:ctx.schoolId,p_session:session,p_starts_at:starts,p_ends_at:ends});
+   if(schedule.error){setError(customerMessage(schedule.error.message));setOfficialEvents([]);}else setOfficialEvents((schedule.data||[]) as OfficialEvent[]);
+  }else setOfficialEvents([]);
+  setLoading(false);
  },[ctx.schoolId,session,mode,weekStart]);
  useEffect(()=>{void reload();},[reload]);
  useEffect(()=>{if(weekStart&&(!date||date<weekStart||date>(weekEnd||weekStart)))setDate(weekStart);},[weekStart,weekEnd,date]);
@@ -85,7 +92,7 @@ export function SchoolProEventProposals({mode,session,weekStart,weekEnd,onConver
  return <Card className="min-w-0">
   <div className="flex flex-wrap items-start justify-between gap-3"><div><div className="flex items-center gap-2"><CalendarDays className="h-5 w-5"/><h3 className="font-bold">{mode==='weekly'?'Weekly Activities & Event Suggestions':'Event Proposal Approval & Setup'}</h3></div><p className="mt-1 text-xs text-muted">{mode==='weekly'?'Staff can suggest events for the selected week. Suggestions are not official events until approved and configured.':'Controlled hand-off: Game Master review → School Section Head / authorised administrator decision → Game Master competition setup.'}</p></div><Button size="sm" variant="secondary" disabled={loading} onClick={()=>void reload()} leftIcon={<RefreshCw className="h-4 w-4"/>}>Refresh</Button></div>
   {error&&<p role="alert" className="mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}{message&&<p role="status" className="mt-3 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-700">{message}</p>}
-  <div className="mt-3 grid grid-cols-3 gap-2"><div className="rounded-lg bg-slate-50 p-3"><b className="block text-lg tabular-nums">{rows.length}</b><span className="text-xs text-muted">Suggestions</span></div><div className="rounded-lg bg-slate-50 p-3"><b className="block text-lg tabular-nums">{counts.approval}</b><span className="text-xs text-muted">Awaiting approval</span></div><div className="rounded-lg bg-slate-50 p-3"><b className="block text-lg tabular-nums">{counts.approved}</b><span className="text-xs text-muted">Approved / configured</span></div></div>
+  <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4"><div className="rounded-lg bg-slate-50 p-3"><b className="block text-lg tabular-nums">{rows.length}</b><span className="text-xs text-muted">Suggestions</span></div><div className="rounded-lg bg-slate-50 p-3"><b className="block text-lg tabular-nums">{counts.approval}</b><span className="text-xs text-muted">Awaiting approval</span></div><div className="rounded-lg bg-slate-50 p-3"><b className="block text-lg tabular-nums">{counts.approved}</b><span className="text-xs text-muted">Approved / configured</span></div><div className="rounded-lg bg-slate-50 p-3"><b className="block text-lg tabular-nums">{officialEvents.length}</b><span className="text-xs text-muted">Official events this week</span></div></div>
   {mode==='weekly'&&<div className="mt-4 border-t pt-4"><h4 className="font-semibold">Suggest an event for this week</h4><div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
    <label className="text-sm font-medium sm:col-span-2 lg:col-span-2">Event title<input className={input} maxLength={160} value={title} onChange={e=>setTitle(e.target.value)} placeholder="e.g. Inter-house debate"/></label>
    <label className="text-sm font-medium">Event type<select className={input} value={eventType} onChange={e=>setEventType(e.target.value)}>{['sports','athletics','debate','quiz','cultural','academic','custom'].map(x=><option key={x} value={x}>{x[0].toUpperCase()+x.slice(1)}</option>)}</select></label>
@@ -101,6 +108,7 @@ export function SchoolProEventProposals({mode,session,weekStart,weekEnd,onConver
    <label className="text-sm font-medium sm:col-span-2 lg:col-span-3">Reason / expected benefit<textarea className={input} rows={2} value={rationale} onChange={e=>setRationale(e.target.value)}/></label>
    <label className="text-sm font-medium sm:col-span-2 lg:col-span-3">Resources / preparation needed<textarea className={input} rows={2} value={resources} onChange={e=>setResources(e.target.value)}/></label>
   </div><Button className="mt-3" disabled={busy||!title.trim()||!date} onClick={()=>void submitSuggestion()} leftIcon={<Send className="h-4 w-4"/>}>{busy?'Submitting…':'Submit event suggestion'}</Button></div>}
+  {mode==='weekly'&&<div className="mt-4 border-t pt-4"><h4 className="font-semibold">Official events this week</h4>{!officialEvents.length?<p className="mt-2 rounded-lg bg-slate-50 p-3 text-sm text-muted">No approved and opened Games events are scheduled for this week.</p>:<div className="mt-3 space-y-2">{officialEvents.map(event=><article key={event.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3"><div><b>{event.title}</b><p className="text-xs text-muted">{event.event_type} · {new Date(event.starts_at).toLocaleString()} – {event.ends_at?new Date(event.ends_at).toLocaleTimeString():'End time not set'}</p></div><span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold capitalize">{statusLabel(event.status)}</span></article>)}</div>}</div>}
   <div className="mt-4 border-t pt-4"><h4 className="font-semibold">{mode==='weekly'?'Suggestions for this week':'Proposal work queue'}</h4>{loading?<p className="mt-3 text-sm text-muted">Loading proposals…</p>:!visible.length?<p className="mt-3 rounded-lg bg-slate-50 p-3 text-sm text-muted">No event proposals in this queue.</p>:<div className="mt-3 space-y-3">{visible.map(row=><article key={row.id} className="rounded-xl border p-3"><div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><h5 className="font-semibold">{row.title}</h5><p className="text-xs text-muted">{row.event_type} · {row.proposed_date} · {row.start_time?.slice(0,5)||'Time TBD'}–{row.end_time?.slice(0,5)||'Time TBD'} · {row.suggested_audience}</p><p className="mt-1 text-sm">{row.description||'No description supplied.'}</p>{(row.suggested_section||row.suggested_class||row.suggested_house)&&<p className="text-xs text-muted">Scope: {[row.suggested_section,row.suggested_class,row.suggested_house].filter(Boolean).join(' · ')}</p>}{row.suggested_venue&&<p className="text-xs text-muted">Venue: {row.suggested_venue}</p>}{row.rationale&&<p className="mt-1 text-xs text-muted">Purpose: {row.rationale}</p>}</div><span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold capitalize">{statusLabel(row.status)}</span></div>
    {row.approval_notes&&<p className="mt-2 text-xs text-muted">School decision: {row.approval_notes}</p>}
    {mode==='games'&&isGameMaster&&row.status==='submitted'&&<Button size="sm" className="mt-3" variant="secondary" onClick={()=>beginReview(row)}>Review and prepare final proposal</Button>}

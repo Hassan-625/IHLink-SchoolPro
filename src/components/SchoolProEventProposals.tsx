@@ -30,7 +30,7 @@ export function SchoolProEventProposals({mode,session,weekStart,weekEnd}:{mode:'
  const [rationale,setRationale]=useState('');const [resources,setResources]=useState('');
  const [selectedId,setSelectedId]=useState('');const [gmNotes,setGmNotes]=useState('');const [finalDescription,setFinalDescription]=useState('');
  const [rules,setRules]=useState('{}');const [eligibility,setEligibility]=useState('{}');const [guidelines,setGuidelines]=useState('');
- const [decisionComment,setDecisionComment]=useState('');
+ const [decisionComment,setDecisionComment]=useState('');const [finalStartsAt,setFinalStartsAt]=useState('');const [finalEndsAt,setFinalEndsAt]=useState('');
  const reload=useCallback(async()=>{
   if(!supabase||!ctx.schoolId||!session){setRows([]);setLoading(false);return;}
   setLoading(true);
@@ -40,6 +40,7 @@ export function SchoolProEventProposals({mode,session,weekStart,weekEnd}:{mode:'
   if(r.error){setError(customerMessage(r.error.message));setRows([]);}else setRows((r.data||[]) as Proposal[]);
  },[ctx.schoolId,session,mode,weekStart]);
  useEffect(()=>{void reload();},[reload]);
+ useEffect(()=>{if(weekStart&&(!date||date<weekStart||date>(weekEnd||weekStart)))setDate(weekStart);},[weekStart,weekEnd,date]);
  const selected=rows.find(x=>x.id===selectedId)||null;
  async function submitSuggestion(){
   if(!supabase||!ctx.schoolId||!session||!weekStart||!weekEnd||busy)return;
@@ -52,14 +53,14 @@ export function SchoolProEventProposals({mode,session,weekStart,weekEnd}:{mode:'
  function beginReview(row:Proposal){
   setSelectedId(row.id);setGmNotes(row.game_master_notes||'');setFinalDescription(row.final_description||row.description||'');
   setRules(JSON.stringify(row.final_rules||{},null,2));setEligibility(JSON.stringify(row.final_eligibility||{},null,2));
-  setGuidelines(row.final_judging_guidelines||'');
+  setGuidelines(row.final_judging_guidelines||'');setFinalStartsAt(row.final_starts_at?new Date(row.final_starts_at).toISOString().slice(0,16):row.proposed_date+'T'+(row.start_time||'10:00').slice(0,5));setFinalEndsAt(row.final_ends_at?new Date(row.final_ends_at).toISOString().slice(0,16):row.proposed_date+'T'+(row.end_time||'12:00').slice(0,5));
  }
  async function sendForApproval(){
   if(!supabase||!ctx.schoolId||!selected||busy)return;
   let parsedRules:Record<string,unknown>,parsedEligibility:Record<string,unknown>;
   try{parsedRules=JSON.parse(rules||'{}');parsedEligibility=JSON.parse(eligibility||'{}');if(!parsedRules||Array.isArray(parsedRules)||typeof parsedRules!=='object'||!parsedEligibility||Array.isArray(parsedEligibility)||typeof parsedEligibility!=='object')throw new Error();}catch{setError('Rules and eligibility must each be valid JSON objects.');return;}
-  const starts=selected.start_time?new Date(selected.proposed_date+'T'+selected.start_time).toISOString():null;
-  const ends=selected.end_time?new Date(selected.proposed_date+'T'+selected.end_time).toISOString():null;
+  if(!finalStartsAt||!finalEndsAt||new Date(finalEndsAt)<=new Date(finalStartsAt)){setError('Set a valid final event start and end time.');return;}
+  const starts=new Date(finalStartsAt).toISOString();const ends=new Date(finalEndsAt).toISOString();
   setBusy(true);setError('');setMessage('');
   const r=await supabase.rpc('schoolpro_game_master_submit_event_proposal',{p_school:ctx.schoolId,p_proposal:selected.id,p_notes:gmNotes,p_description:finalDescription,p_rules:parsedRules,p_eligibility:parsedEligibility,p_guidelines:guidelines,p_starts_at:starts,p_ends_at:ends});
   setBusy(false);if(r.error){setError(customerMessage(r.error.message));return;}setMessage('Final event proposal submitted to the School Section Head / authorised school administrator.');setSelectedId('');await reload();
@@ -76,7 +77,7 @@ export function SchoolProEventProposals({mode,session,weekStart,weekEnd}:{mode:'
   setBusy(false);if(r.error){setError(customerMessage(r.error.message));return;}
   setMessage('Approved proposal converted into a draft in Games & Competitions. Configure its rubric, eligibility, entries, judges and scoring there.');await reload();
  }
- const visible=mode==='weekly'?rows:rows.filter(r=>isGameMaster?['submitted','returned','approved'].includes(r.status):isApprover?r.status==='submitted_for_approval':false);
+ const visible=mode==='weekly'?rows:rows.filter(r=>isGameMaster?true:isApprover?r.status==='submitted_for_approval':false);
  const counts={suggested:rows.filter(r=>r.status==='submitted').length,approval:rows.filter(r=>r.status==='submitted_for_approval').length,approved:rows.filter(r=>r.status==='approved'||r.status==='converted').length};
  if(mode==='weekly'&&!isStaff)return null;
  if(mode==='games'&&!isGameMaster&&!isApprover)return null;
@@ -100,12 +101,12 @@ export function SchoolProEventProposals({mode,session,weekStart,weekEnd}:{mode:'
    <label className="text-sm font-medium sm:col-span-2 lg:col-span-3">Resources / preparation needed<textarea className={input} rows={2} value={resources} onChange={e=>setResources(e.target.value)}/></label>
   </div><Button className="mt-3" disabled={busy||!title.trim()||!date} onClick={()=>void submitSuggestion()} leftIcon={<Send className="h-4 w-4"/>}>{busy?'Submitting…':'Submit event suggestion'}</Button></div>}
   <div className="mt-4 border-t pt-4"><h4 className="font-semibold">{mode==='weekly'?'Suggestions for this week':'Proposal work queue'}</h4>{loading?<p className="mt-3 text-sm text-muted">Loading proposals…</p>:!visible.length?<p className="mt-3 rounded-lg bg-slate-50 p-3 text-sm text-muted">No event proposals in this queue.</p>:<div className="mt-3 space-y-3">{visible.map(row=><article key={row.id} className="rounded-xl border p-3"><div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><h5 className="font-semibold">{row.title}</h5><p className="text-xs text-muted">{row.event_type} · {row.proposed_date} · {row.start_time?.slice(0,5)||'Time TBD'}–{row.end_time?.slice(0,5)||'Time TBD'} · {row.suggested_audience}</p><p className="mt-1 text-sm">{row.description||'No description supplied.'}</p>{row.suggested_venue&&<p className="text-xs text-muted">Venue: {row.suggested_venue}</p>}{row.rationale&&<p className="mt-1 text-xs text-muted">Purpose: {row.rationale}</p>}</div><span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold capitalize">{statusLabel(row.status)}</span></div>
-   {mode==='weekly'&&row.approval_notes&&<p className="mt-2 text-xs text-muted">Decision: {row.approval_notes}</p>}
+   {row.approval_notes&&<p className="mt-2 text-xs text-muted">School decision: {row.approval_notes}</p>}
    {mode==='games'&&isGameMaster&&['submitted','returned'].includes(row.status)&&<Button size="sm" className="mt-3" variant="secondary" onClick={()=>beginReview(row)}>Review and prepare final proposal</Button>}
    {mode==='games'&&isGameMaster&&row.status==='approved'&&<Button size="sm" className="mt-3" onClick={()=>void convert(row)} disabled={busy}>Create draft competition event</Button>}
    {mode==='games'&&isApprover&&row.status==='submitted_for_approval'&&<Button size="sm" className="mt-3" variant="secondary" onClick={()=>{setSelectedId(row.id);setDecisionComment('');}}>Review decision</Button>}
-   {mode==='games'&&selectedId===row.id&&isGameMaster&&['submitted','returned'].includes(row.status)&&<div className="mt-3 space-y-2 border-t pt-3"><label className="block text-sm font-medium">Game Master notes<textarea className={input} rows={2} value={gmNotes} onChange={e=>setGmNotes(e.target.value)}/></label><label className="block text-sm font-medium">Final event description<textarea className={input} rows={3} value={finalDescription} onChange={e=>setFinalDescription(e.target.value)}/></label><label className="block text-sm font-medium">Proposed event rules (JSON)<textarea className={input} rows={3} value={rules} onChange={e=>setRules(e.target.value)}/></label><label className="block text-sm font-medium">Eligibility (JSON)<textarea className={input} rows={3} value={eligibility} onChange={e=>setEligibility(e.target.value)}/></label><label className="block text-sm font-medium">Judging guidelines<textarea className={input} rows={2} value={guidelines} onChange={e=>setGuidelines(e.target.value)}/></label><Button disabled={busy} onClick={()=>void sendForApproval()}>Submit final proposal for school approval</Button></div>}
-   {mode==='games'&&selectedId===row.id&&isApprover&&row.status==='submitted_for_approval'&&<div className="mt-3 space-y-2 border-t pt-3"><p className="text-xs text-muted">Final rules: {JSON.stringify(row.final_rules)} · Eligibility: {JSON.stringify(row.final_eligibility)}</p><label className="block text-sm font-medium">Approval / rejection comment<textarea className={input} rows={2} value={decisionComment} onChange={e=>setDecisionComment(e.target.value)}/></label><div className="flex flex-wrap gap-2"><Button disabled={busy} onClick={()=>void decide(true)} leftIcon={<ShieldCheck className="h-4 w-4"/>}>Approve event</Button><Button disabled={busy} variant="secondary" onClick={()=>void decide(false)}>Reject proposal</Button></div></div>}
+   {mode==='games'&&selectedId===row.id&&isGameMaster&&['submitted','returned'].includes(row.status)&&<div className="mt-3 space-y-2 border-t pt-3"><label className="block text-sm font-medium">Game Master notes<textarea className={input} rows={2} value={gmNotes} onChange={e=>setGmNotes(e.target.value)}/></label><label className="block text-sm font-medium">Final event description<textarea className={input} rows={3} value={finalDescription} onChange={e=>setFinalDescription(e.target.value)}/></label><label className="block text-sm font-medium">Final start<input className={input} type="datetime-local" value={finalStartsAt} onChange={e=>setFinalStartsAt(e.target.value)}/></label><label className="block text-sm font-medium">Final end<input className={input} type="datetime-local" value={finalEndsAt} onChange={e=>setFinalEndsAt(e.target.value)}/></label><label className="block text-sm font-medium">Proposed event rules (JSON)<textarea className={input} rows={3} value={rules} onChange={e=>setRules(e.target.value)}/></label><label className="block text-sm font-medium">Eligibility (JSON)<textarea className={input} rows={3} value={eligibility} onChange={e=>setEligibility(e.target.value)}/></label><label className="block text-sm font-medium">Judging guidelines<textarea className={input} rows={2} value={guidelines} onChange={e=>setGuidelines(e.target.value)}/></label><Button disabled={busy} onClick={()=>void sendForApproval()}>Submit final proposal for school approval</Button></div>}
+   {mode==='games'&&selectedId===row.id&&isApprover&&row.status==='submitted_for_approval'&&<div className="mt-3 space-y-2 border-t pt-3"><div className="space-y-1 text-xs text-muted"><p>Final description: {row.final_description||row.description||'Not supplied.'}</p><p>Rules: {JSON.stringify(row.final_rules)} · Eligibility: {JSON.stringify(row.final_eligibility)}</p><p>Judging guidelines: {row.final_judging_guidelines||'Not supplied.'}</p><p>Scheduled: {row.final_starts_at?new Date(row.final_starts_at).toLocaleString():'Not set'} – {row.final_ends_at?new Date(row.final_ends_at).toLocaleString():'Not set'}</p></div><label className="block text-sm font-medium">Approval / rejection comment<textarea className={input} rows={2} value={decisionComment} onChange={e=>setDecisionComment(e.target.value)}/></label><div className="flex flex-wrap gap-2"><Button disabled={busy} onClick={()=>void decide(true)} leftIcon={<ShieldCheck className="h-4 w-4"/>}>Approve event</Button><Button disabled={busy} variant="secondary" onClick={()=>void decide(false)}>Reject proposal</Button></div></div>}
    {row.status==='converted'&&<p className="mt-2 text-xs text-muted">Converted to competition event: {row.converted_event_id}</p>}
   </article>)}</div>}</div>
  </Card>;

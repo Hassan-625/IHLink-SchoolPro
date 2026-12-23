@@ -204,39 +204,43 @@ do $$ declare changed integer; begin
 end $$;
 select set_config('request.jwt.claim.sub','90000000-0000-0000-0000-000000000006',false);
 do $$ begin if (select count(*) from public.schoolpro_competition_results_for_viewer('10000000-0000-0000-0000-000000000001',null))<>2 then raise exception 'School management cannot view all published event results'; end if; end $$;
-do $ begin
+do $$ begin
  begin
   update public.schoolpro_competition_result_runs set status='calculated';
   raise exception 'School management was allowed to edit a result snapshot';
  exception when insufficient_privilege then null;
  end;
-end $;
+end $$;
 
 -- Changing a participant list withdraws the old publication until a fresh version is published.
 select set_config('request.jwt.claim.sub','90000000-0000-0000-0000-000000000001',false);
 select public.schoolpro_set_competition_entry_students(
  '10000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001',:'entry_one',
  array['40000000-0000-0000-0000-000000000001'::uuid]);
-do $ begin
+do $$ begin
  if (select count(*) from public.schoolpro_competition_results_for_viewer('10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001'))<>0
  then raise exception 'Old publication remained visible after participant access changed'; end if;
-end $;
+end $$;
 select public.schoolpro_calculate_competition_results(
  '10000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001') as result_run_two \gset
 select public.schoolpro_approve_competition_results('10000000-0000-0000-0000-000000000001',:'result_run_two');
 select public.schoolpro_publish_competition_results('10000000-0000-0000-0000-000000000001',:'result_run_two');
 select set_config('request.jwt.claim.sub','90000000-0000-0000-0000-000000000002',false);
-do $ begin
+do $$ begin
  if (select count(*) from public.schoolpro_competition_results_for_viewer('10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001'))<>1
  then raise exception 'Republished participant result is not visible to the linked parent'; end if;
-end $;
+end $$;
 select set_config('request.jwt.claim.sub','90000000-0000-0000-0000-000000000001',false);
 select public.schoolpro_calculate_competition_results(
- '10000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001') as result_run_three \gset
+ '10000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001');
 select set_config('request.jwt.claim.sub','90000000-0000-0000-0000-000000000005',false);
-do $ begin
+do $ declare v_run uuid; begin
  begin
-  perform public.schoolpro_approve_competition_results('10000000-0000-0000-0000-000000000001',:'result_run_three');
+  select id into v_run from public.schoolpro_competition_result_runs
+   where school_id='10000000-0000-0000-0000-000000000001'
+     and event_id='50000000-0000-0000-0000-000000000001'
+     and status='calculated' order by version desc limit 1;
+  perform public.schoolpro_approve_competition_results('10000000-0000-0000-0000-000000000001',v_run);
   raise exception 'Unassigned teacher was allowed to approve a Games result';
  exception when others then
   if sqlerrm='Unassigned teacher was allowed to approve a Games result' then raise; end if;

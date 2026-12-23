@@ -164,14 +164,12 @@ select public.schoolpro_calculate_competition_results(
  '10000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001') as result_run \gset
 select public.schoolpro_approve_competition_results('10000000-0000-0000-0000-000000000001',:'result_run');
 select public.schoolpro_publish_competition_results('10000000-0000-0000-0000-000000000001',:'result_run');
-insert into public.schoolpro_competition_result_runs(id,school_id,event_id,version,status,calculated_by)
-values('53000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001',2,'calculated','90000000-0000-0000-0000-000000000001');
 set role authenticated;
 
 -- The Game Master can inspect submitted scores and unpublished/published result snapshots.
 select set_config('request.jwt.claim.sub','90000000-0000-0000-0000-000000000001',false);
 do $$ begin if (select count(*) from public.schoolpro_competition_scores)<>2 then raise exception 'Game Master cannot inspect all submitted scores'; end if; end $$;
-do $$ begin if (select count(*) from public.schoolpro_competition_result_runs)<>2 then raise exception 'Game Master cannot inspect result versions'; end if; end $$;
+do $$ begin if (select count(*) from public.schoolpro_competition_result_runs)<>1 then raise exception 'Game Master cannot inspect result versions'; end if; end $$;
 do $$ begin if (select count(*) from public.schoolpro_competition_results_for_viewer('10000000-0000-0000-0000-000000000001',null))<>2 then raise exception 'Game Master viewer scope should include all published entries'; end if; end $$;
 
 -- Parent and student can see only the published result for their own linked/student record.
@@ -206,12 +204,43 @@ do $$ declare changed integer; begin
 end $$;
 select set_config('request.jwt.claim.sub','90000000-0000-0000-0000-000000000006',false);
 do $$ begin if (select count(*) from public.schoolpro_competition_results_for_viewer('10000000-0000-0000-0000-000000000001',null))<>2 then raise exception 'School management cannot view all published event results'; end if; end $$;
-do $$ begin
+do $ begin
  begin
   update public.schoolpro_competition_result_runs set status='calculated';
   raise exception 'School management was allowed to edit a result snapshot';
  exception when insufficient_privilege then null;
  end;
-end $$;
+end $;
+
+-- Changing a participant list withdraws the old publication until a fresh version is published.
+select set_config('request.jwt.claim.sub','90000000-0000-0000-0000-000000000001',false);
+select public.schoolpro_set_competition_entry_students(
+ '10000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001',:'entry_one',
+ array['40000000-0000-0000-0000-000000000001'::uuid]);
+do $ begin
+ if (select count(*) from public.schoolpro_competition_results_for_viewer('10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001'))<>0
+ then raise exception 'Old publication remained visible after participant access changed'; end if;
+end $;
+select public.schoolpro_calculate_competition_results(
+ '10000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001') as result_run_two \gset
+select public.schoolpro_approve_competition_results('10000000-0000-0000-0000-000000000001',:'result_run_two');
+select public.schoolpro_publish_competition_results('10000000-0000-0000-0000-000000000001',:'result_run_two');
+select set_config('request.jwt.claim.sub','90000000-0000-0000-0000-000000000002',false);
+do $ begin
+ if (select count(*) from public.schoolpro_competition_results_for_viewer('10000000-0000-0000-0000-000000000001','40000000-0000-0000-0000-000000000001'))<>1
+ then raise exception 'Republished participant result is not visible to the linked parent'; end if;
+end $;
+select set_config('request.jwt.claim.sub','90000000-0000-0000-0000-000000000001',false);
+select public.schoolpro_calculate_competition_results(
+ '10000000-0000-0000-0000-000000000001','50000000-0000-0000-0000-000000000001') as result_run_three \gset
+select set_config('request.jwt.claim.sub','90000000-0000-0000-0000-000000000005',false);
+do $ begin
+ begin
+  perform public.schoolpro_approve_competition_results('10000000-0000-0000-0000-000000000001',:'result_run_three');
+  raise exception 'Unassigned teacher was allowed to approve a Games result';
+ exception when others then
+  if sqlerrm='Unassigned teacher was allowed to approve a Games result' then raise; end if;
+ end;
+end $;
 
 rollback;

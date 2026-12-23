@@ -36,6 +36,8 @@ assert.match(proposals,/Approve event/);
 assert.match(proposals,/Reject proposal/);
 assert.match(weekly,/SchoolProEventProposals mode="weekly"/);
 assert.match(games,/SchoolProEventProposals mode="games"/);
+assert.match(games,/Event details, rules & eligibility/);
+assert.match(games,/saveEventDetails/);
 assert.doesNotMatch(games,/from\('schoolpro_competition_events'\)\.insert/);
 assert.doesNotMatch(games,/async function createEvent/);
 console.log('Games event proposal and approval workflow checks passed.');

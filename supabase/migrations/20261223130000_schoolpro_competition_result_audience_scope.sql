@@ -274,6 +274,17 @@ begin
               and hma.ended_at is null and hm.user_id=auth.uid()
               and hm.status='active' and hm.employment_status='active'
               and hm.role in ('teacher','class_teacher')
+              and exists(
+                select 1 from public.schoolpro_student_house_history hh
+                where hh.school_id=hma.school_id and hh.student_id=pt.student_id
+                  and hh.house_id=hma.house_id
+                  and (
+                    ((ev.starts_at is not null or ev.ends_at is not null)
+                      and hh.assigned_at<=coalesce(ev.ends_at,ev.starts_at)
+                      and (hh.effective_to is null or hh.effective_to>=coalesce(ev.ends_at,ev.starts_at)))
+                    or ((ev.starts_at is null and ev.ends_at is null) and hh.effective_to is null)
+                  )
+              )
           ))
         ))
       ))

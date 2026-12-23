@@ -19,7 +19,7 @@ create table public.schoolpro_section_leaders(
  school_id uuid not null,member_id uuid not null,section text not null,ended_at timestamptz
 );
 create or replace function private.is_admin(p_roles public.user_role[])
-returns boolean language sql stable as $ select false $;
+returns boolean language sql stable as $fn$ select false $fn$;
 create or replace function private.has_school_access(p_school uuid,p_roles public.school_member_role[])
 returns boolean language sql stable security definer set search_path=''
 as $$

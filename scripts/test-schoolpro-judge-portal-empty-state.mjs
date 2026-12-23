@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const page=readFileSync('src/pages/schoolpro/SchoolProJudgePortal.tsx','utf8');
+assert.match(page,/Your judging workspace is not active yet/,'Judges without assignments must receive a clear explanation instead of an apparently empty module.');
+assert.match(page,/What will appear here after assignment/,'The portal must explain the judging features unlocked by an assignment.');
+assert.match(page,/What the Games Manager needs to do/,'The portal must tell school staff how to activate the judging workspace.');
+assert.match(page,/Refresh assignments/,'Judges must be able to refresh their assignment list.');
+assert.match(page,/No scoring criteria have been configured for this event yet/,'An event without a rubric must show an actionable empty state.');
+assert.match(page,/No participant entries have been added to this event yet/,'An event without entries must show an actionable empty state.');
+console.log('My Judging Panel empty-state guidance contract passed.');

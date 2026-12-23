@@ -40,7 +40,7 @@ export function SchoolProGames(){
  const [scoreEntry,setScoreEntry]=useState(''),[scoreCriterion,setScoreCriterion]=useState(''),[scorePoints,setScorePoints]=useState(''),[scoreComments,setScoreComments]=useState('');
  const [awardHouse,setAwardHouse]=useState(''),[awardPointValue,setAwardPointValue]=useState(''),[awardReason,setAwardReason]=useState('');
  const canManage=['proprietor','administrator','super_administrator','game_master'].includes(ctx.role.toLowerCase().replaceAll(' ','_'));
- const canPublishResults=['game_master','super_administrator'].includes(ctx.role.toLowerCase().replaceAll(' ','_'));
+ const canPublishResults=['game_master','super_administrator','super_admin'].includes(ctx.role.toLowerCase().replaceAll(' ','_'));
  const load=useCallback(async()=>{
   if(!supabase||!ctx.schoolId)return;
   const [h,m,contacts,s,e,hm,sh]=await Promise.all([
@@ -64,15 +64,15 @@ export function SchoolProGames(){
    supabase.from('schoolpro_competition_entries').select('id,event_id,house_id,entry_name,result_audience').eq('school_id',ctx.schoolId).eq('event_id',id).order('created_at'),
    supabase.from('schoolpro_competition_judges').select('id,event_id,member_id,panel_role,ended_at').eq('school_id',ctx.schoolId).eq('event_id',id).order('assigned_at'),
    supabase.from('schoolpro_competition_result_runs').select('id,event_id,version,status,calculated_at,approved_at,published_at').eq('school_id',ctx.schoolId).eq('event_id',id).order('version',{ascending:false}),
-   supabase.from('schoolpro_competition_scores').select('id,entry_id,criterion_id,judge_assignment_id,points,comments,scored_at').eq('school_id',ctx.schoolId).eq('event_id',id).order('scored_at',{ascending:false}),
-   supabase.from('schoolpro_competition_entry_students').select('entry_id,student_id').eq('school_id',ctx.schoolId).eq('event_id',id)
+   canPublishResults?supabase.from('schoolpro_competition_scores').select('id,entry_id,criterion_id,judge_assignment_id,points,comments,scored_at').eq('school_id',ctx.schoolId).eq('event_id',id).order('scored_at',{ascending:false}):Promise.resolve({data:[],error:null}),
+   canPublishResults?supabase.from('schoolpro_competition_entry_students').select('entry_id,student_id').eq('school_id',ctx.schoolId).eq('event_id',id):Promise.resolve({data:[],error:null})
   ]);
   if(c.error||en.error||j.error||rr.error||sc.error||es.error){setError('Competition details could not be loaded.');return;}
   const participantMap:Record<string,string[]>={};(es.data||[]).forEach((row:any)=>{participantMap[row.entry_id]=[...(participantMap[row.entry_id]||[]),row.student_id]});
   setCriteria(c.data||[]);setEntries((en.data||[]) as Entry[]);setJudges(j.data||[]);setScores((sc.data||[]) as Score[]);setEntryParticipants(participantMap);setResultRuns((rr.data||[]) as ResultRun[]);
   const preferred=(rr.data||[]).find((r:any)=>['calculated','approved','published'].includes(r.status));
   setSelectedRun(preferred?.id||'');
- },[ctx.schoolId]);
+ },[ctx.schoolId,canPublishResults]);
  useEffect(()=>{void load()},[load]);
  useEffect(()=>{void loadEvent(selected)},[selected,loadEvent]);
  useEffect(()=>{let cancelled=false;async function loadResultEntries(){if(!supabase||!ctx.schoolId||!selectedRun){setResultEntries([]);return;}const r=await supabase.from('schoolpro_competition_result_entries').select('id,result_run_id,entry_id,house_id,entry_name,is_complete,score_percent,result_position,criterion_breakdown').eq('school_id',ctx.schoolId).eq('result_run_id',selectedRun).order('result_position',{ascending:true,nullsFirst:false});if(!cancelled){if(r.error)setError('Result snapshot could not be loaded.');else setResultEntries((r.data||[]) as ResultEntry[]);}}void loadResultEntries();return()=>{cancelled=true}},[ctx.schoolId,selectedRun]);

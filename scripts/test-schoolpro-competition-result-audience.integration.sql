@@ -127,7 +127,7 @@ alter table public.schoolpro_competition_result_entries enable row level securit
 alter table public.schoolpro_competition_scores enable row level security;
 
 \ir ../supabase/migrations/20261223130000_schoolpro_competition_result_audience_scope.sql
-\\ir ../supabase/migrations/20261223150000_schoolpro_competition_query_portal.sql
+\ir ../supabase/migrations/20261223150000_schoolpro_competition_query_portal.sql
 
 insert into auth.users(id) values
  ('90000000-0000-0000-0000-000000000001'),('90000000-0000-0000-0000-000000000002'),

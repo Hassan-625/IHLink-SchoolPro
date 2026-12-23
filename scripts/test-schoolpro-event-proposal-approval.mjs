@@ -5,12 +5,15 @@ const migration=read('../supabase/migrations/20261223180000_schoolpro_event_prop
 const proposals=read('../src/components/SchoolProEventProposals.tsx');
 const weekly=read('../src/pages/schoolpro/SchoolProStaffWeeklySchedule.tsx');
 const games=read('../src/pages/schoolpro/SchoolProGames.tsx');
+const integration=read('./test-schoolpro-event-proposal-approval.integration.sql');
 assert.match(migration,/create table public\.schoolpro_event_proposals/);
 assert.match(migration,/schoolpro_submit_event_proposal/);
 assert.match(migration,/schoolpro_game_master_submit_event_proposal/);
 assert.match(migration,/schoolpro_decide_event_proposal/);
 assert.match(migration,/schoolpro_convert_approved_event_proposal/);
 assert.match(migration,/schoolpro_weekly_competition_schedule/);
+assert.doesNotMatch(integration,/^do \$(?!\$)$/m);
+assert.doesNotMatch(integration,/^end \$(?!\$);$/m);
 assert.match(migration,/private\.has_school_access\(p_school,array\['game_master'/);
 assert.match(migration,/head_teacher.*vice_principal/s);
 assert.match(migration,/status='submitted_for_approval'/);

@@ -171,7 +171,7 @@ begin
   raise exception 'Converted event did not retain the approved rules and eligibility';
  end if;
 end $$;
-do $
+do $policycheck$
 begin
  if exists(select 1 from pg_policies where schemaname='public' and tablename='schoolpro_competition_entries' and policyname='Game Masters manage competition entries') then
   raise exception 'Legacy broad competition-entry write policy remains enabled';
@@ -179,5 +179,5 @@ begin
  if not exists(select 1 from pg_policies where schemaname='public' and tablename='schoolpro_competition_entries' and policyname='Game Master manages competition entries') then
   raise exception 'Scoped Game Master competition-entry policy is missing';
  end if;
-end $;
+end $policycheck$;
 select 'Event proposal, approval and conversion security checks passed.' as result;

@@ -50,7 +50,11 @@ grant execute on function private.schoolpro_is_competition_result_manager(uuid) 
 -- Assigned judges retain access only to their own submitted score rows.
 drop policy if exists "Games staff read competition scores" on public.schoolpro_competition_scores;
 drop policy if exists "Games staff manage competition scores" on public.schoolpro_competition_scores;
+drop policy if exists "Games staff read competition entries" on public.schoolpro_competition_entries;
 drop policy if exists "Games staff manage competition entries" on public.schoolpro_competition_entries;
+create policy "Game Masters read competition entries"
+  on public.schoolpro_competition_entries for select to authenticated
+  using (private.schoolpro_is_competition_result_manager(school_id));
 create policy "Game Masters manage competition entries"
   on public.schoolpro_competition_entries for all to authenticated
   using (private.schoolpro_is_competition_result_manager(school_id))

@@ -71,6 +71,10 @@ insert into auth.users(id,email)
 values ('11111111-1111-4111-8111-111111111111','graduation-regression@example.invalid');
 insert into public.profiles(id,email,role,status)
 values ('11111111-1111-4111-8111-111111111111','graduation-regression@example.invalid','customer','active');
+insert into auth.users(id,email)
+values ('22222222-2222-4222-8222-222222222222','graduation-outsider@example.invalid');
+insert into public.profiles(id,email,role,status)
+values ('22222222-2222-4222-8222-222222222222','graduation-outsider@example.invalid','customer','active');
 insert into public.schoolpro_schools(id,owner_id,name,code,status)
 values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
         '11111111-1111-4111-8111-111111111111',
@@ -244,6 +248,22 @@ begin
   end if;
 end;
 $lifecycle$;
+
+-- A different active account with no membership in the source school must
+-- not be able to read that school's graduation audit events.
+set local role authenticated;
+select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',true);
+do $tenant_isolation$
+begin
+  if exists (
+    select 1 from public.schoolpro_graduation_events
+    where school_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+  ) then
+    raise exception 'A non-member account can read another school graduation audit events';
+  end if;
+end;
+$tenant_isolation$;
+reset role;
 
 rollback;
 

@@ -44,6 +44,35 @@ begin
       and policyname='Authorized school graduation event readers') into v_policy;
   if not v_policy then raise exception 'Missing tenant-scoped event read policy'; end if;
 
+
+  -- PostgreSQL runs same-event triggers alphabetically. The archive trigger
+  -- must materialize the final class snapshot before the immutable event writer.
+  if not exists (
+    select 1
+    from pg_trigger archive_t
+    join pg_trigger audit_t on audit_t.tgrelid=archive_t.tgrelid
+    where archive_t.tgrelid='public.schoolpro_promotions'::regclass
+      and archive_t.tgname='schoolpro_archive_applied_progression'
+      and audit_t.tgname='trg_schoolpro_record_graduation_event'
+      and archive_t.tgname < audit_t.tgname
+  ) then
+    raise exception 'Graduation audit trigger must run after the final enrolment archive trigger';
+  end if;
+
+  -- Ensure the event writer uses the immutable archived snapshot and captures
+  -- the explicitly supplied date, rather than deriving a date from applied_at.
+  if position('schoolpro_enrollment_history' in pg_get_functiondef(
+       'private.schoolpro_record_graduation_event()'::regprocedure))=0
+     or position('effective_graduation_date' in pg_get_functiondef(
+       'private.schoolpro_record_graduation_event()'::regprocedure))=0 then
+    raise exception 'Graduation event writer is not bound to the archived snapshot and explicit date';
+  end if;
+
+  if position('ihlink.schoolpro_effective_graduation_date' in pg_get_functiondef(
+       'private.schoolpro_require_graduation_date()'::regprocedure))=0 then
+    raise exception 'Graduation application does not require the transaction-scoped explicit date';
+  end if;
+
   if has_table_privilege('authenticated','public.schoolpro_graduation_events','INSERT')
     or has_table_privilege('authenticated','public.schoolpro_graduation_events','UPDATE')
     or has_table_privilege('authenticated','public.schoolpro_graduation_events','DELETE') then

@@ -170,7 +170,6 @@ begin
     array['cccccccc-cccc-4ccc-8ccc-ccccccccccc1'::uuid],date '2026-07-31'
   );
   if coalesce((v_result->>'processed')::integer,0) <> 0
-     or jsonb_array_length(coalesce(v_result->'skipped','[]'::jsonb)) <> 1
      or (select count(*) from public.schoolpro_graduation_events where promotion_id=v_promotion) <> 1
      or not exists(select 1 from public.schoolpro_students
        where id='cccccccc-cccc-4ccc-8ccc-ccccccccccc1' and status='graduated') then

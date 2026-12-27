@@ -94,7 +94,7 @@ begin
     status text not null,
     decision text not null,
     effective_graduation_date date
-  ) on commit drop;
+  );
 
   create trigger fixture_require_date
     before update of status on graduation_guard_fixture
@@ -141,8 +141,7 @@ do $$
 declare
   v_rejected boolean := false;
 begin
-  create temporary table graduation_event_immutability_fixture (id integer primary key)
-    on commit drop;
+  create temporary table graduation_event_immutability_fixture (id integer primary key);
   create trigger fixture_events_immutable
     before update or delete on graduation_event_immutability_fixture
     for each row execute function private.schoolpro_prevent_graduation_event_mutation();

@@ -1,55 +1,42 @@
--- Regression contract for the explicit-date graduation lifecycle migration.
--- Run against a disposable Supabase database after applying the migration.
--- These checks are intentionally structural and do not fabricate school records.
-do $$
+-- Disposable end-to-end regression for the explicit-date graduation lifecycle.
+-- CI runs this after restoring the schema-only baseline and applying migrations.
+-- All synthetic auth, school, student, promotion, archive and event rows are rolled back.
+
+do $structure$
 declare
   v_col boolean;
-  v_table boolean;
-  v_trigger boolean;
-  v_rpc boolean;
-  v_policy boolean;
-  v_immutable boolean;
-  v_date_guard boolean;
 begin
   select exists(select 1 from information_schema.columns
     where table_schema='public' and table_name='schoolpro_promotions'
       and column_name='effective_graduation_date' and data_type='date') into v_col;
   if not v_col then raise exception 'Missing explicit effective graduation date'; end if;
-
-  select to_regclass('public.schoolpro_graduation_events') is not null into v_table;
-  if not v_table then raise exception 'Missing append-only graduation event table'; end if;
-
-  select exists(select 1 from pg_trigger
-    where tgrelid='public.schoolpro_promotions'::regclass
-      and tgname='trg_schoolpro_record_graduation_event' and not tgisinternal) into v_trigger;
-  if not v_trigger then raise exception 'Missing transactional graduation event trigger'; end if;
-
-  select exists(select 1 from pg_trigger
-    where tgrelid='public.schoolpro_graduation_events'::regclass
-      and tgname='schoolpro_graduation_events_immutable' and not tgisinternal) into v_immutable;
-  if not v_immutable then raise exception 'Missing append-only audit mutation guard'; end if;
-
-  select exists(select 1 from pg_trigger
-    where tgrelid='public.schoolpro_promotions'::regclass
-      and tgname='schoolpro_guard_effective_graduation_date' and not tgisinternal) into v_date_guard;
-  if not v_date_guard then raise exception 'Missing write-once effective date guard'; end if;
-
-  select exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+  if to_regclass('public.schoolpro_graduation_events') is null then
+    raise exception 'Missing append-only graduation event table';
+  end if;
+  if not exists(select 1 from pg_trigger where tgrelid='public.schoolpro_promotions'::regclass
+    and tgname='trg_schoolpro_record_graduation_event' and not tgisinternal) then
+    raise exception 'Missing transactional graduation event trigger';
+  end if;
+  if not exists(select 1 from pg_trigger where tgrelid='public.schoolpro_graduation_events'::regclass
+    and tgname='schoolpro_graduation_events_immutable' and not tgisinternal) then
+    raise exception 'Missing append-only audit mutation guard';
+  end if;
+  if not exists(select 1 from pg_trigger where tgrelid='public.schoolpro_promotions'::regclass
+    and tgname='schoolpro_guard_effective_graduation_date' and not tgisinternal) then
+    raise exception 'Missing write-once effective date guard';
+  end if;
+  if not exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
     where n.nspname='public' and p.proname='schoolpro_bulk_academic_action'
-      and pg_get_function_identity_arguments(p.oid) like '%date%') into v_rpc;
-  if not v_rpc then raise exception 'Missing date-aware bulk RPC overload'; end if;
-
-  select exists(select 1 from pg_policies
-    where schemaname='public' and tablename='schoolpro_graduation_events'
-      and policyname='Authorized school graduation event readers') into v_policy;
-  if not v_policy then raise exception 'Missing tenant-scoped event read policy'; end if;
-
-
-  -- PostgreSQL runs same-event triggers alphabetically. The archive trigger
-  -- must materialize the final class snapshot before the immutable event writer.
+      and pg_get_function_identity_arguments(p.oid) like '%date%') then
+    raise exception 'Missing date-aware bulk RPC overload';
+  end if;
+  if not exists(select 1 from pg_policies where schemaname='public'
+    and tablename='schoolpro_graduation_events'
+    and policyname='Authorized school graduation event readers') then
+    raise exception 'Missing tenant-scoped event read policy';
+  end if;
   if not exists (
-    select 1
-    from pg_trigger archive_t
+    select 1 from pg_trigger archive_t
     join pg_trigger audit_t on audit_t.tgrelid=archive_t.tgrelid
     where archive_t.tgrelid='public.schoolpro_promotions'::regclass
       and archive_t.tgname='schoolpro_archive_applied_progression'
@@ -58,112 +45,168 @@ begin
   ) then
     raise exception 'Graduation audit trigger must run after the final enrolment archive trigger';
   end if;
-
-  -- Ensure the event writer uses the immutable archived snapshot and captures
-  -- the explicitly supplied date, rather than deriving a date from applied_at.
   if position('schoolpro_enrollment_history' in pg_get_functiondef(
        'private.schoolpro_record_graduation_event()'::regprocedure))=0
      or position('effective_graduation_date' in pg_get_functiondef(
        'private.schoolpro_record_graduation_event()'::regprocedure))=0 then
     raise exception 'Graduation event writer is not bound to the archived snapshot and explicit date';
   end if;
-
   if position('ihlink.schoolpro_effective_graduation_date' in pg_get_functiondef(
        'private.schoolpro_require_graduation_date()'::regprocedure))=0 then
     raise exception 'Graduation application does not require the transaction-scoped explicit date';
   end if;
-
   if has_table_privilege('authenticated','public.schoolpro_graduation_events','INSERT')
     or has_table_privilege('authenticated','public.schoolpro_graduation_events','UPDATE')
     or has_table_privilege('authenticated','public.schoolpro_graduation_events','DELETE') then
     raise exception 'Authenticated clients must not mutate graduation audit events';
   end if;
 end;
-$$;
+$structure$;
 
+begin;
 
--- Runtime guard tests use isolated temporary rows. They exercise the actual
--- trigger functions without inserting synthetic school/student records.
-do $$
+-- A real owner identity and active subscription satisfy the same access checks
+-- used by create_schoolpro_progression() and apply_schoolpro_promotion().
+insert into auth.users(id,email)
+values ('11111111-1111-4111-8111-111111111111','graduation-regression@example.invalid');
+insert into public.profiles(id,email,role,status)
+values ('11111111-1111-4111-8111-111111111111','graduation-regression@example.invalid','customer','active');
+insert into public.schoolpro_schools(id,owner_id,name,code,status)
+values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+        '11111111-1111-4111-8111-111111111111',
+        'Graduation Regression School','GRAD-REGRESSION','active');
+insert into public.schoolpro_subscriptions(school_id,tier,billing_cycle,amount,status)
+values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','starter','annual',0,'active');
+
+insert into public.schoolpro_classes(id,school_id,name,arm,level)
+values ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1',
+        'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','SS3','A','senior_secondary');
+
+insert into public.schoolpro_students(
+  id,school_id,admission_number,first_name,last_name,class_name,class_id,status,enrollment_session
+) values
+ ('cccccccc-cccc-4ccc-8ccc-ccccccccccc1','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  'GRAD-TEST-001','Ada','Graduate','SS3 A','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1','active',null),
+ ('cccccccc-cccc-4ccc-8ccc-ccccccccccc2','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  'GRAD-TEST-002','Bea','MissingDate','SS3 A','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1','active',null),
+ ('cccccccc-cccc-4ccc-8ccc-ccccccccccc3','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  'GRAD-TEST-003','Cy','Atomicity','SS3 A','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1','active',null);
+
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
+
+do $lifecycle$
 declare
+  v_promotion uuid;
+  v_result jsonb;
   v_rejected boolean := false;
-  v_saved_date date;
+  v_event_id uuid;
 begin
-  create temporary table graduation_guard_fixture (
-    id integer primary key,
-    status text not null,
-    decision text not null,
-    effective_graduation_date date
+  -- Use the canonical decision creator, then the date-aware public bulk RPC.
+  v_promotion := public.create_schoolpro_progression(
+    'cccccccc-cccc-4ccc-8ccc-ccccccccccc1','2025/2026','graduated',null,
+    'End-of-year graduation regression'
   );
-
-  create trigger fixture_require_date
-    before update of status on graduation_guard_fixture
-    for each row execute function private.schoolpro_require_graduation_date();
-  create trigger fixture_guard_date
-    before update of effective_graduation_date on graduation_guard_fixture
-    for each row execute function private.schoolpro_guard_effective_graduation_date();
-
-  insert into graduation_guard_fixture values (1,'pending','graduated',null);
-
-  begin
-    update graduation_guard_fixture set status='applied' where id=1;
-  exception when others then
-    v_rejected := position('explicit effective graduation date is required' in lower(sqlerrm)) > 0;
-  end;
-  if not v_rejected then
-    raise exception 'Graduation application without an explicit date was not rejected';
+  v_result := public.schoolpro_bulk_academic_action(
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','2025/2026','apply_progression',
+    array['cccccccc-cccc-4ccc-8ccc-ccccccccccc1'::uuid],date '2026-07-31'
+  );
+  if coalesce((v_result->>'processed')::integer,0) <> 1 then
+    raise exception 'Canonical apply path did not process the graduation: %',v_result;
+  end if;
+  if not exists(select 1 from public.schoolpro_students
+    where id='cccccccc-cccc-4ccc-8ccc-ccccccccccc1' and status='graduated') then
+    raise exception 'Canonical apply path did not graduate the student';
+  end if;
+  if not exists(select 1 from public.schoolpro_promotions
+    where id=v_promotion and status='applied'
+      and effective_graduation_date=date '2026-07-31'
+      and applied_by='11111111-1111-4111-8111-111111111111') then
+    raise exception 'Applied promotion is missing its explicit effective date or actor';
+  end if;
+  if not exists(select 1 from public.schoolpro_enrollment_history
+    where school_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+      and student_id='cccccccc-cccc-4ccc-8ccc-ccccccccccc1'
+      and session='2025/2026' and class_id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1'
+      and class_name='SS3' and arm='A' and section='senior_secondary'
+      and status='graduated' and graduation_year=2026 and promotion_id=v_promotion) then
+    raise exception 'Final graduation enrolment snapshot was not archived';
+  end if;
+  select id into v_event_id from public.schoolpro_graduation_events
+    where promotion_id=v_promotion;
+  if v_event_id is null or not exists(select 1 from public.schoolpro_graduation_events
+    where id=v_event_id and student_id='cccccccc-cccc-4ccc-8ccc-ccccccccccc1'
+      and source_session='2025/2026' and final_class_id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1'
+      and final_class_name='SS3' and final_arm='A' and final_section='senior_secondary'
+      and graduation_year=2026 and effective_graduation_date=date '2026-07-31'
+      and decided_by='11111111-1111-4111-8111-111111111111'
+      and applied_by='11111111-1111-4111-8111-111111111111') then
+    raise exception 'Immutable graduation event does not match the final archived snapshot';
   end if;
 
-  perform set_config('ihlink.schoolpro_effective_graduation_date','2026-07-31',true);
-  update graduation_guard_fixture set status='applied' where id=1;
-  select effective_graduation_date into v_saved_date
-    from graduation_guard_fixture where id=1;
-  if v_saved_date is distinct from date '2026-07-31' then
-    raise exception 'Explicit effective graduation date was not persisted';
-  end if;
-
-  v_rejected := false;
+  -- The actual audit table rejects both update and delete.
   begin
-    update graduation_guard_fixture
-      set effective_graduation_date=date '2026-08-01' where id=1;
-  exception when others then
-    v_rejected := position('write-once' in lower(sqlerrm)) > 0;
-  end;
-  if not v_rejected then
-    raise exception 'Applied graduation date was not protected against rewriting';
-  end if;
-
-  perform set_config('ihlink.schoolpro_effective_graduation_date','',true);
-end;
-$$;
-
-do $$
-declare
-  v_rejected boolean := false;
-begin
-  create temporary table graduation_event_immutability_fixture (id integer primary key);
-  create trigger fixture_events_immutable
-    before update or delete on graduation_event_immutability_fixture
-    for each row execute function private.schoolpro_prevent_graduation_event_mutation();
-  insert into graduation_event_immutability_fixture values (1);
-
-  begin
-    update graduation_event_immutability_fixture set id=2 where id=1;
+    update public.schoolpro_graduation_events set reason='tampered' where id=v_event_id;
   exception when others then
     v_rejected := position('append-only' in lower(sqlerrm)) > 0;
   end;
-  if not v_rejected then
-    raise exception 'Graduation event update was not rejected';
-  end if;
-
+  if not v_rejected then raise exception 'Graduation event update was not rejected'; end if;
   v_rejected := false;
   begin
-    delete from graduation_event_immutability_fixture where id=1;
+    delete from public.schoolpro_graduation_events where id=v_event_id;
   exception when others then
     v_rejected := position('append-only' in lower(sqlerrm)) > 0;
   end;
-  if not v_rejected then
-    raise exception 'Graduation event deletion was not rejected';
+  if not v_rejected then raise exception 'Graduation event deletion was not rejected'; end if;
+
+  -- A missing date is skipped by the batch, leaving the student and decision pending.
+  v_promotion := public.create_schoolpro_progression(
+    'cccccccc-cccc-4ccc-8ccc-ccccccccccc2','2025/2026','graduated',null,
+    'Missing date regression'
+  );
+  v_result := public.schoolpro_bulk_academic_action(
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','2025/2026','apply_progression',
+    array['cccccccc-cccc-4ccc-8ccc-ccccccccccc2'::uuid],null
+  );
+  if coalesce((v_result->>'processed')::integer,0) <> 0
+     or jsonb_array_length(coalesce(v_result->'skipped','[]'::jsonb)) <> 1 then
+    raise exception 'Graduation without a date was not isolated as a skipped decision: %',v_result;
+  end if;
+  if not exists(select 1 from public.schoolpro_students
+    where id='cccccccc-cccc-4ccc-8ccc-ccccccccccc2' and status='active')
+     or not exists(select 1 from public.schoolpro_promotions
+       where id=v_promotion and status='pending' and effective_graduation_date is null)
+     or exists(select 1 from public.schoolpro_enrollment_history
+       where student_id='cccccccc-cccc-4ccc-8ccc-ccccccccccc2' and session='2025/2026') then
+    raise exception 'Missing-date graduation partially changed student, promotion or archive state';
+  end if;
+
+  -- Force the audit sink to fail for a third student. The exception handler in
+  -- the batch must roll back the student update, promotion update and archive row.
+  v_promotion := public.create_schoolpro_progression(
+    'cccccccc-cccc-4ccc-8ccc-ccccccccccc3','2025/2026','graduated',null,
+    'Atomicity regression'
+  );
+  perform set_config('test.fail_graduation_promotion',v_promotion::text,true);
+  v_result := public.schoolpro_bulk_academic_action(
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','2025/2026','apply_progression',
+    array['cccccccc-cccc-4ccc-8ccc-ccccccccccc3'::uuid],date '2026-07-31'
+  );
+  if coalesce((v_result->>'processed')::integer,0) <> 0
+     or jsonb_array_length(coalesce(v_result->'skipped','[]'::jsonb)) <> 1 then
+    raise exception 'Audit sink failure did not produce one isolated skipped decision: %',v_result;
+  end if;
+  if not exists(select 1 from public.schoolpro_students
+    where id='cccccccc-cccc-4ccc-8ccc-ccccccccccc3' and status='active')
+     or not exists(select 1 from public.schoolpro_promotions
+       where id=v_promotion and status='pending' and effective_graduation_date is null)
+     or exists(select 1 from public.schoolpro_enrollment_history
+       where student_id='cccccccc-cccc-4ccc-8ccc-ccccccccccc3' and session='2025/2026')
+     or exists(select 1 from public.schoolpro_graduation_events where promotion_id=v_promotion) then
+    raise exception 'Audit failure left a partial graduation state; apply transaction was not atomic';
   end if;
 end;
-$$;
+$lifecycle$;
+
+rollback;
+
+\echo 'PASS: canonical graduation decision/apply, explicit date, archived final class snapshot, immutable event, missing-date rejection and archive/event atomicity.';

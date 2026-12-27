@@ -80,3 +80,91 @@ begin
   end if;
 end;
 $$;
+
+
+-- Runtime guard tests use isolated temporary rows. They exercise the actual
+-- trigger functions without inserting synthetic school/student records.
+do $$
+declare
+  v_rejected boolean := false;
+  v_saved_date date;
+begin
+  create temporary table graduation_guard_fixture (
+    id integer primary key,
+    status text not null,
+    decision text not null,
+    effective_graduation_date date
+  ) on commit drop;
+
+  create trigger fixture_require_date
+    before update of status on graduation_guard_fixture
+    for each row execute function private.schoolpro_require_graduation_date();
+  create trigger fixture_guard_date
+    before update of effective_graduation_date on graduation_guard_fixture
+    for each row execute function private.schoolpro_guard_effective_graduation_date();
+
+  insert into graduation_guard_fixture values (1,'pending','graduated',null);
+
+  begin
+    update graduation_guard_fixture set status='applied' where id=1;
+  exception when others then
+    v_rejected := position('explicit effective graduation date is required' in lower(sqlerrm)) > 0;
+  end;
+  if not v_rejected then
+    raise exception 'Graduation application without an explicit date was not rejected';
+  end if;
+
+  perform set_config('ihlink.schoolpro_effective_graduation_date','2026-07-31',true);
+  update graduation_guard_fixture set status='applied' where id=1;
+  select effective_graduation_date into v_saved_date
+    from graduation_guard_fixture where id=1;
+  if v_saved_date is distinct from date '2026-07-31' then
+    raise exception 'Explicit effective graduation date was not persisted';
+  end if;
+
+  v_rejected := false;
+  begin
+    update graduation_guard_fixture
+      set effective_graduation_date=date '2026-08-01' where id=1;
+  exception when others then
+    v_rejected := position('write-once' in lower(sqlerrm)) > 0;
+  end;
+  if not v_rejected then
+    raise exception 'Applied graduation date was not protected against rewriting';
+  end if;
+
+  perform set_config('ihlink.schoolpro_effective_graduation_date','',true);
+end;
+$$;
+
+do $$
+declare
+  v_rejected boolean := false;
+begin
+  create temporary table graduation_event_immutability_fixture (id integer primary key)
+    on commit drop;
+  create trigger fixture_events_immutable
+    before update or delete on graduation_event_immutability_fixture
+    for each row execute function private.schoolpro_prevent_graduation_event_mutation();
+  insert into graduation_event_immutability_fixture values (1);
+
+  begin
+    update graduation_event_immutability_fixture set id=2 where id=1;
+  exception when others then
+    v_rejected := position('append-only' in lower(sqlerrm)) > 0;
+  end;
+  if not v_rejected then
+    raise exception 'Graduation event update was not rejected';
+  end if;
+
+  v_rejected := false;
+  begin
+    delete from graduation_event_immutability_fixture where id=1;
+  exception when others then
+    v_rejected := position('append-only' in lower(sqlerrm)) > 0;
+  end;
+  if not v_rejected then
+    raise exception 'Graduation event deletion was not rejected';
+  end if;
+end;
+$$;

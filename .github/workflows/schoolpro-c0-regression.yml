@@ -152,7 +152,7 @@ jobs:
             supabase/tests/schoolpro_attendance_concerns.sql \
             supabase/tests/schoolpro_protected_workspace_removal.sql \
             supabase/tests/schoolpro_graduation_audit.sql \
-            supabase/tests/schoolpro_former_student_academic_history.sql
+            supabase/tests/schoolpro_former_student_academic_history.sql \
             supabase/tests/schoolpro_transcript_snapshot_immutability.sql
           do
             echo "Running $test_file"

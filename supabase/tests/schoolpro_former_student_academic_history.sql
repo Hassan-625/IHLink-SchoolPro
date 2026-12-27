@@ -47,7 +47,7 @@ insert into public.schoolpro_students(
  'dccccccc-cccc-4ccc-8ccc-ccccccccccc1',
  'daaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
  'FHR-001','Ada','Former','SS3 A',
- 'dbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1','graduated','2025/2026'
+ 'dbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1','active','2025/2026'
 );
 -- Student creation may already create the session history row; normalize it
 -- instead of inserting a duplicate against the (school, student, session) key.
@@ -87,6 +87,17 @@ insert into public.schoolpro_results(
  ('df111111-1111-4111-8111-111111111111','daaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','dccccccc-cccc-4ccc-8ccc-ccccccccccc1','deeeeeee-eeee-4eee-8eee-eeeeeeeeeee1','First Term','2025/2026',30,60,'published',true),
  ('df222222-2222-4222-8222-222222222222','daaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','dccccccc-cccc-4ccc-8ccc-ccccccccccc1','deeeeeee-eeee-4eee-8eee-eeeeeeeeeee2','First Term','2025/2026',25,55,'published',false),
  ('df333333-3333-4333-8333-333333333333','daaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','dccccccc-cccc-4ccc-8ccc-ccccccccccc1','deeeeeee-eeee-4eee-8eee-eeeeeeeeeee3','First Term','2025/2026',20,50,'draft',true);
+
+-- Historical results are created while the pupil is enrolled; only then is
+-- the pupil moved to the former-student state used by the read endpoint.
+update public.schoolpro_students
+set status='graduated'
+where id='dccccccc-cccc-4ccc-8ccc-ccccccccccc1';
+update public.schoolpro_enrollment_history
+set status='graduated'
+where school_id='daaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+  and student_id='dccccccc-cccc-4ccc-8ccc-ccccccccccc1'
+  and session='2025/2026';
 
 select set_config('request.jwt.claim.sub','d1111111-1111-4111-8111-111111111111',true);
 do $authorized$

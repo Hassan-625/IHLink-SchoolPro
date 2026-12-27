@@ -25,6 +25,13 @@ begin
     and tgname='schoolpro_guard_effective_graduation_date' and not tgisinternal) then
     raise exception 'Missing write-once effective date guard';
   end if;
+  if (select count(*) from pg_constraint c
+      join pg_attribute a on a.attrelid=c.conrelid and a.attnum=any(c.conkey)
+      where c.conrelid='public.schoolpro_graduation_events'::regclass
+        and c.contype='f' and c.confrelid='auth.users'::regclass
+        and a.attname in ('decided_by','applied_by') and c.confdeltype='r') <> 2 then
+    raise exception 'Graduation audit actor references must use ON DELETE RESTRICT to preserve immutable events';
+  end if;
   if not exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
     where n.nspname='public' and p.proname='schoolpro_bulk_academic_action'
       and pg_get_function_identity_arguments(p.oid) like '%date%') then

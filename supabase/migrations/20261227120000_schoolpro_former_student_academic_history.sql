@@ -68,7 +68,6 @@ begin
         where eh.school_id=s.school_id
           and eh.student_id=s.id
           and eh.session=r.session
-        limit 1
       ) e on true
       cross join lateral private.schoolpro_result_access(s.id,r.term,r.session) access
       where r.school_id=s.school_id

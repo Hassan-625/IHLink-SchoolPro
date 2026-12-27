@@ -60,9 +60,13 @@ set class_id='dbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1',
 where school_id='daaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
   and student_id='dccccccc-cccc-4ccc-8ccc-ccccccccccc1'
   and session='2025/2026';
-if not found then
-  raise exception 'Expected student enrollment history row was not created';
-end if;
+do $enrollment$
+begin
+  if not found then
+    raise exception 'Expected student enrollment history row was not created';
+  end if;
+end
+$enrollment$;
 insert into public.schoolpro_subjects(id,school_id,name,code,class_name)
 values
  ('deeeeeee-eeee-4eee-8eee-eeeeeeeeeee1','daaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Mathematics','FHR-MTH','SS3'),

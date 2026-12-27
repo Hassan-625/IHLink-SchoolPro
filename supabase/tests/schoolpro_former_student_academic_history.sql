@@ -81,12 +81,43 @@ values
  ('deeeeeee-eeee-4eee-8eee-eeeeeeeeeee1','daaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Mathematics','FHR-MTH','SS3'),
  ('deeeeeee-eeee-4eee-8eee-eeeeeeeeeee2','daaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Physics','FHR-PHY','SS3'),
  ('deeeeeee-eeee-4eee-8eee-eeeeeeeeeee3','daaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Chemistry','FHR-CHM','SS3');
+-- This test seeds already-published historical records, not new teacher score
+-- entry. Disable only the subject-teacher write guard during this isolated
+-- fixture insert, then restore it before exercising the read authorization.
+do $fixture_guard$
+declare trigger_name text;
+begin
+  for trigger_name in
+    select tgname from pg_trigger
+    where tgrelid='public.schoolpro_results'::regclass
+      and tgfoid='private.schoolpro_enforce_subject_teacher_result_write()'::regprocedure
+      and not tgisinternal
+  loop
+    execute format('alter table public.schoolpro_results disable trigger %I',trigger_name);
+  end loop;
+end
+$fixture_guard$;
+
 insert into public.schoolpro_results(
  id,school_id,student_id,subject_id,term,session,ca_score,exam_score,status,locked
 ) values
  ('df111111-1111-4111-8111-111111111111','daaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','dccccccc-cccc-4ccc-8ccc-ccccccccccc1','deeeeeee-eeee-4eee-8eee-eeeeeeeeeee1','First Term','2025/2026',30,60,'published',true),
  ('df222222-2222-4222-8222-222222222222','daaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','dccccccc-cccc-4ccc-8ccc-ccccccccccc1','deeeeeee-eeee-4eee-8eee-eeeeeeeeeee2','First Term','2025/2026',25,55,'published',false),
  ('df333333-3333-4333-8333-333333333333','daaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','dccccccc-cccc-4ccc-8ccc-ccccccccccc1','deeeeeee-eeee-4eee-8eee-eeeeeeeeeee3','First Term','2025/2026',20,50,'draft',true);
+
+do $restore_guard$
+declare trigger_name text;
+begin
+  for trigger_name in
+    select tgname from pg_trigger
+    where tgrelid='public.schoolpro_results'::regclass
+      and tgfoid='private.schoolpro_enforce_subject_teacher_result_write()'::regprocedure
+      and not tgisinternal
+  loop
+    execute format('alter table public.schoolpro_results enable trigger %I',trigger_name);
+  end loop;
+end
+$restore_guard$;
 
 -- Historical results are created while the pupil is enrolled; only then is
 -- the pupil moved to the former-student state used by the read endpoint.

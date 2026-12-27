@@ -167,6 +167,17 @@ begin
   end;
   if not v_rejected then raise exception 'Graduation event deletion was not rejected'; end if;
 
+  -- The effective date on the applied promotion is write-once as well.
+  v_rejected := false;
+  begin
+    update public.schoolpro_promotions
+      set effective_graduation_date=date '2026-08-01'
+      where id=v_promotion;
+  exception when others then
+    v_rejected := position('write-once' in lower(sqlerrm)) > 0;
+  end;
+  if not v_rejected then raise exception 'Applied promotion effective date was not protected from rewriting'; end if;
+
   -- A missing date is skipped by the batch, leaving the student and decision pending.
   v_promotion := public.create_schoolpro_progression(
     'cccccccc-cccc-4ccc-8ccc-ccccccccccc2','2025/2026','graduated',null,

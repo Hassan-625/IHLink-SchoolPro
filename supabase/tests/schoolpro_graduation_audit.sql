@@ -190,6 +190,22 @@ begin
     raise exception 'Missing-date graduation partially changed student, promotion or archive state';
   end if;
 
+  -- Inject a deterministic audit-sink failure for one promotion. The exception
+  -- must roll back the preceding student update and archive-trigger write too.
+  create or replace function private.schoolpro_test_fail_graduation_event()
+  returns trigger language plpgsql set search_path=''
+  as $fail$
+  begin
+    if new.promotion_id::text = nullif(current_setting('test.fail_graduation_promotion',true),'') then
+      raise exception 'Forced graduation audit sink failure';
+    end if;
+    return new;
+  end;
+  $fail$;
+  create trigger schoolpro_test_fail_graduation_event
+    before insert on public.schoolpro_graduation_events
+    for each row execute function private.schoolpro_test_fail_graduation_event();
+
   -- Force the audit sink to fail for a third student. The exception handler in
   -- the batch must roll back the student update, promotion update and archive row.
   v_promotion := public.create_schoolpro_progression(

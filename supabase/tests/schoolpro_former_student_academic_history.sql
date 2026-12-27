@@ -49,14 +49,20 @@ insert into public.schoolpro_students(
  'FHR-001','Ada','Former','SS3 A',
  'dbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1','graduated','2025/2026'
 );
-insert into public.schoolpro_enrollment_history(
- school_id,student_id,session,class_id,class_name,arm,section,status
-) values (
- 'daaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
- 'dccccccc-cccc-4ccc-8ccc-ccccccccccc1',
- '2025/2026','dbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1',
- 'SS3','A','senior_secondary','graduated'
-);
+-- Student creation may already create the session history row; normalize it
+-- instead of inserting a duplicate against the (school, student, session) key.
+update public.schoolpro_enrollment_history
+set class_id='dbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1',
+    class_name='SS3',
+    arm='A',
+    section='senior_secondary',
+    status='graduated'
+where school_id='daaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+  and student_id='dccccccc-cccc-4ccc-8ccc-ccccccccccc1'
+  and session='2025/2026';
+if not found then
+  raise exception 'Expected student enrollment history row was not created';
+end if;
 insert into public.schoolpro_subjects(id,school_id,name,code,class_name)
 values
  ('deeeeeee-eeee-4eee-8eee-eeeeeeeeeee1','daaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Mathematics','FHR-MTH','SS3'),

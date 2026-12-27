@@ -92,6 +92,15 @@ insert into public.schoolpro_students(
  ('cccccccc-cccc-4ccc-8ccc-ccccccccccc3','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
   'GRAD-TEST-003','Cy','Atomicity','SS3 A','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1','active',null);
 
+-- The canonical batch resolver uses session enrolment history once a school
+-- has any history rows, so seed each test pupil's current source-session row.
+insert into public.schoolpro_enrollment_history(
+  school_id,student_id,session,class_id,class_name,arm,section,status
+) values
+ ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','cccccccc-cccc-4ccc-8ccc-ccccccccccc1','2025/2026','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1','SS3','A','senior_secondary','active'),
+ ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','cccccccc-cccc-4ccc-8ccc-ccccccccccc2','2025/2026','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1','SS3','A','senior_secondary','active'),
+ ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','cccccccc-cccc-4ccc-8ccc-ccccccccccc3','2025/2026','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1','SS3','A','senior_secondary','active');
+
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
 
 do $lifecycle$
@@ -175,8 +184,9 @@ begin
     where id='cccccccc-cccc-4ccc-8ccc-ccccccccccc2' and status='active')
      or not exists(select 1 from public.schoolpro_promotions
        where id=v_promotion and status='pending' and effective_graduation_date is null)
-     or exists(select 1 from public.schoolpro_enrollment_history
-       where student_id='cccccccc-cccc-4ccc-8ccc-ccccccccccc2' and session='2025/2026') then
+     or not exists(select 1 from public.schoolpro_enrollment_history
+       where student_id='cccccccc-cccc-4ccc-8ccc-ccccccccccc2' and session='2025/2026'
+         and status='active' and promotion_id is null) then
     raise exception 'Missing-date graduation partially changed student, promotion or archive state';
   end if;
 
@@ -199,8 +209,9 @@ begin
     where id='cccccccc-cccc-4ccc-8ccc-ccccccccccc3' and status='active')
      or not exists(select 1 from public.schoolpro_promotions
        where id=v_promotion and status='pending' and effective_graduation_date is null)
-     or exists(select 1 from public.schoolpro_enrollment_history
-       where student_id='cccccccc-cccc-4ccc-8ccc-ccccccccccc3' and session='2025/2026')
+     or not exists(select 1 from public.schoolpro_enrollment_history
+       where student_id='cccccccc-cccc-4ccc-8ccc-ccccccccccc3' and session='2025/2026'
+         and status='active' and promotion_id is null)
      or exists(select 1 from public.schoolpro_graduation_events where promotion_id=v_promotion) then
     raise exception 'Audit failure left a partial graduation state; apply transaction was not atomic';
   end if;

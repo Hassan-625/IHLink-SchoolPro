@@ -62,7 +62,16 @@ where school_id='daaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
   and session='2025/2026';
 do $enrollment$
 begin
-  if not found then
+  if not exists (
+    select 1 from public.schoolpro_enrollment_history
+    where school_id='daaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+      and student_id='dccccccc-cccc-4ccc-8ccc-ccccccccccc1'
+      and session='2025/2026'
+      and class_name='SS3'
+      and arm='A'
+      and section='senior_secondary'
+      and status='graduated'
+  ) then
     raise exception 'Expected student enrollment history row was not created';
   end if;
 end

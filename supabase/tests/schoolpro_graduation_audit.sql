@@ -163,6 +163,20 @@ begin
     raise exception 'Immutable graduation event does not match the final archived snapshot';
   end if;
 
+  -- Re-applying an already-applied graduation must be idempotent: no second
+  -- application, no duplicate immutable event, and no status regression.
+  v_result := public.schoolpro_bulk_academic_action(
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','2025/2026','apply_progression',
+    array['cccccccc-cccc-4ccc-8ccc-ccccccccccc1'::uuid],date '2026-07-31'
+  );
+  if coalesce((v_result->>'processed')::integer,0) <> 0
+     or jsonb_array_length(coalesce(v_result->'skipped','[]'::jsonb)) <> 1
+     or (select count(*) from public.schoolpro_graduation_events where promotion_id=v_promotion) <> 1
+     or not exists(select 1 from public.schoolpro_students
+       where id='cccccccc-cccc-4ccc-8ccc-ccccccccccc1' and status='graduated') then
+    raise exception 'Duplicate graduation application was not safely rejected/idempotent: %',v_result;
+  end if;
+
   -- The actual audit table rejects both update and delete.
   begin
     update public.schoolpro_graduation_events set reason='tampered' where id=v_event_id;

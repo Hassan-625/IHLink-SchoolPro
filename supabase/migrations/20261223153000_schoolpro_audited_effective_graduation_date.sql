@@ -17,9 +17,9 @@ create table if not exists public.schoolpro_graduation_events (
   final_section text not null,
   graduation_year integer not null check (graduation_year between 1950 and 2200),
   effective_graduation_date date not null,
-  decided_by uuid references auth.users(id) on delete set null,
+  decided_by uuid references auth.users(id) on delete restrict,
   decided_at timestamptz not null,
-  applied_by uuid references auth.users(id) on delete set null,
+  applied_by uuid references auth.users(id) on delete restrict,
   applied_at timestamptz not null,
   reason text,
   recorded_at timestamptz not null default now()

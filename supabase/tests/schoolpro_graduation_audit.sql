@@ -19,6 +19,16 @@ begin
   if to_regprocedure('public.schoolpro_reverse_graduation(uuid,uuid,text,text)') is null then
     raise exception 'Missing separately authorized graduation reversal RPC';
   end if;
+  if position('exam_officer' in pg_get_functiondef(
+       'public.schoolpro_reverse_graduation(uuid,uuid,text,text)'::regprocedure))=0 then
+    raise exception 'Exam officers must be authorized by the graduation reversal RPC';
+  end if;
+  if not exists(select 1 from pg_policies where schemaname='public'
+    and tablename='schoolpro_graduation_reversals'
+    and policyname='Authorized school graduation reversal readers'
+    and position('exam_officer' in coalesce(qual,''))>0) then
+    raise exception 'Exam officers must be able to read graduation reversal audit events';
+  end if;
   if not exists(select 1 from pg_trigger where tgrelid='public.schoolpro_graduation_reversals'::regclass
     and tgname='schoolpro_graduation_reversals_immutable' and not tgisinternal) then
     raise exception 'Missing append-only graduation reversal guard';

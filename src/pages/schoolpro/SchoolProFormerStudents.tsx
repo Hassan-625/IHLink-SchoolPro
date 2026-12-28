@@ -17,7 +17,7 @@ export function SchoolProFormerStudents(){
  // transferred_out_at is the canonical transfer marker; destination is optional.
  const list=useMemo(()=>students.map(s=>{const h=history.filter(x=>x.student_id===s.id).sort((a,b)=>b.session.localeCompare(a.session))[0];const g=graduationEvents.filter(x=>x.student_id===s.id).sort((a,b)=>b.graduation_year-a.graduation_year)[0];return {...s,class_id:h?.class_id||s.class_id,class_name:h?[h.class_name,h.arm].filter(Boolean).join(' '):s.class_name,arm:h?.arm||'',section:h?.section||'',graduation_year:g?.graduation_year||h?.graduation_year,session:g?.source_session||h?.session,effective_graduation_date:g?.effective_graduation_date||null,graduation_event_id:g?.id||null,former_status:s.status==='withdrawn'?(s.transferred_out_at?'transferred':'withdrawn'):s.status}}),[students,history,graduationEvents]);
  const roleKey=ctx.role.toLowerCase().replaceAll(' ','_');
- const canReverseGraduation=['super_administrator','proprietor','administrator','head_teacher','vice_principal','registrar'].includes(roleKey);
+ const canReverseGraduation=['super_administrator','proprietor','administrator','head_teacher','vice_principal','registrar','exam_officer'].includes(roleKey);
  useEffect(()=>{let active=true;setReversalClasses([]);if(!supabase||!ctx.schoolId||!canReverseGraduation)return()=>{active=false};void supabase.from('schoolpro_classes').select('id,name,arm,level').eq('school_id',ctx.schoolId).is('archived_at',null).order('name').then(({data})=>{if(active)setReversalClasses(data||[])});return()=>{active=false}},[ctx.schoolId,roleKey]);
  const submitGraduationReversal=async()=>{
   const student=list.find(x=>x.id===selected);

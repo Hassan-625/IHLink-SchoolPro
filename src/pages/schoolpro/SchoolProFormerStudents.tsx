@@ -27,7 +27,8 @@ export function SchoolProFormerStudents(){
   if(reversalReason.trim().length<10){setReversalError('Enter a reason of at least 10 characters.');return}
   if(!supabase)return;
   setReversalSaving(true);setReversalError('');
-  const {error:rpcError}=await supabase.rpc('schoolpro_reverse_graduation',{p_graduation_event:student.graduation_event_id,p_reentry_class:reversalClassId,p_reentry_session:reversalSession.trim(),p_reason:reversalReason.trim()});
+  let rpcError:any=null;
+  try{const result=await supabase.rpc('schoolpro_reverse_graduation',{p_graduation_event:student.graduation_event_id,p_reentry_class:reversalClassId,p_reentry_session:reversalSession.trim(),p_reason:reversalReason.trim()});rpcError=result.error;}catch(e:any){rpcError=e;}
   setReversalSaving(false);
   if(rpcError){setReversalError(rpcError.message||'Graduation reversal could not be completed.');return}
   setReversalOpen(false);setSelected('');setReversalClassId('');setReversalSession('');setReversalReason('');

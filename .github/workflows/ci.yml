@@ -54,6 +54,7 @@ jobs:
       - run: node scripts/test-schoolpro-attendance-calendar-summary.mjs
       - run: node scripts/test-school-session-rosters.mjs
       - run: node scripts/test-schoolpro-form-master-attendance-scope.mjs
+      - run: npm run test:schoolpro-attendance-class-filters
       - run: node scripts/test-schoolpro-cbt-session-scope.mjs
       - run: node scripts/test-schoolpro-explicit-attendance-marking.mjs
       - run: node scripts/test-schoolpro-progression-threshold.mjs

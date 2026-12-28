@@ -14,6 +14,7 @@
     "test:academic-sessions": "node scripts/test-academic-sessions.mjs",
     "test:school-session-rosters": "node scripts/test-school-session-rosters.mjs",
     "test:form-master-attendance": "node scripts/test-schoolpro-form-master-attendance-scope.mjs",
+    "test:schoolpro-attendance-class-filters": "node scripts/test-schoolpro-attendance-class-filters.mjs",
     "test:schoolpro-progression-threshold": "node scripts/test-schoolpro-progression-threshold.mjs",
     "test:schoolpro-incremental-assessment": "node scripts/test-schoolpro-incremental-assessment-entry.mjs",
     "test:schoolpro-register-save": "node scripts/test-schoolpro-register-save-without-refresh.mjs",

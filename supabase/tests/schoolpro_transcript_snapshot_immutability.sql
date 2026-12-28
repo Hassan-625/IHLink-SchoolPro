@@ -32,12 +32,16 @@ insert into public.schoolpro_schools(id,owner_id,name,code,status)
 values ('d3aaaaaa-3aaa-4aaa-8aaa-3aaaaaaaaaaa',
         'd3111111-3111-4111-8111-311111111111',
         'Transcript Immutability Regression','TIR-REGRESSION','active');
+insert into public.schoolpro_classes(id,school_id,name,arm,level)
+values ('d3bbbbbb-3bbb-4bbb-8bbb-3bbbbbbbbbbb',
+        'd3aaaaaa-3aaa-4aaa-8aaa-3aaaaaaaaaaa','SS3','A','senior_secondary');
 insert into public.schoolpro_students(
- id,school_id,admission_number,first_name,last_name,class_name,status,enrollment_session
+ id,school_id,admission_number,first_name,last_name,class_name,class_id,status,enrollment_session
 ) values (
  'd3cccccc-3ccc-4ccc-8ccc-3ccccccccccc',
  'd3aaaaaa-3aaa-4aaa-8aaa-3aaaaaaaaaaa',
- 'TIR-001','Test','Transcript','SS3','graduated','2025/2026'
+ 'TIR-001','Test','Transcript','SS3 A',
+ 'd3bbbbbb-3bbb-4bbb-8bbb-3bbbbbbbbbbb','graduated','2025/2026'
 );
 
 -- The historical enrichment trigger is unrelated to this guard; disable it

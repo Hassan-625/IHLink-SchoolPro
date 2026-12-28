@@ -162,7 +162,8 @@ begin
   update public.schoolpro_students
   set status='active',
       class_id=c.id,
-      class_name=concat_ws(' ',c.name,nullif(c.arm,''))
+      class_name=concat_ws(' ',c.name,nullif(c.arm,'')),
+      enrollment_session=p_reentry_session
   where id=s.id and school_id=g.school_id;
 
   insert into public.schoolpro_enrollment_history(

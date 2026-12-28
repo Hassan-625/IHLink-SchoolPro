@@ -40,7 +40,8 @@ using (
         'administrator'::public.school_member_role,
         'head_teacher'::public.school_member_role,
         'vice_principal'::public.school_member_role,
-        'registrar'::public.school_member_role
+        'registrar'::public.school_member_role,
+        'exam_officer'::public.school_member_role
       ]::public.school_member_role[]
     )
   )
@@ -106,7 +107,8 @@ begin
            'administrator'::public.school_member_role,
            'head_teacher'::public.school_member_role,
            'vice_principal'::public.school_member_role,
-           'registrar'::public.school_member_role
+           'registrar'::public.school_member_role,
+        'exam_officer'::public.school_member_role
          ]::public.school_member_role[]
        )
      ) then

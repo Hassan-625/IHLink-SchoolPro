@@ -86,9 +86,11 @@ jobs:
           trap restore_migrations EXIT
           mv supabase/migrations "$backup_dir/migrations"
           mkdir -p supabase/migrations
-          # Use a dedicated database port so parallel CI workflows or stale runner
-          # services cannot collide with Supabase CLI default port 54322.
-          printf '\n[db]\nport = 54332\n' >> supabase/config.toml
+          # Select an unused ephemeral host port per runner instead of relying on
+          # a fixed port that may already be occupied by another CI service.
+          db_port="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')"
+          echo "SCHOOLPRO_DB_PORT=$db_port" >> "$GITHUB_ENV"
+          printf '\n[db]\nport = %s\n' "$db_port" >> supabase/config.toml
           supabase start -x studio,edge-runtime,logflare,vector,imgproxy
           restore_migrations
           trap - EXIT
@@ -102,7 +104,7 @@ jobs:
           PGPASSWORD: postgres
         run: |
           set -euo pipefail
-          database_url="postgresql://postgres:postgres@127.0.0.1:54332/postgres"
+          database_url="postgresql://postgres:postgres@127.0.0.1:${SCHOOLPRO_DB_PORT}/postgres"
           # Supabase already creates public in its local database; the dump's
           # CREATE SCHEMA public would otherwise stop the restore immediately.
           sed '/^CREATE SCHEMA public;$/d' supabase/baselines/schoolpro-c0-baseline.sql \
@@ -114,7 +116,7 @@ jobs:
         run: |
           set -euo pipefail
           baseline_cutoff="20261106164431"
-          database_url="postgresql://postgres:postgres@127.0.0.1:54332/postgres"
+          database_url="postgresql://postgres:postgres@127.0.0.1:${SCHOOLPRO_DB_PORT}/postgres"
           while IFS= read -r migration; do
             filename="${migration##*/}"
             migration_stamp="${filename%%_*}"
@@ -142,7 +144,7 @@ jobs:
           PGPASSWORD: postgres
         run: |
           set -euo pipefail
-          database_url="postgresql://postgres:postgres@127.0.0.1:54332/postgres"
+          database_url="postgresql://postgres:postgres@127.0.0.1:${SCHOOLPRO_DB_PORT}/postgres"
           for test_file in \
             supabase/tests/schoolpro_class_member_delete_security.sql \
             supabase/tests/schoolpro_operational_membership_security.sql \
@@ -150,7 +152,10 @@ jobs:
             supabase/tests/schoolpro_c0_lifecycle_regression.sql \
             supabase/tests/schoolpro_instructional_calendar.sql \
             supabase/tests/schoolpro_attendance_concerns.sql \
-            supabase/tests/schoolpro_protected_workspace_removal.sql
+            supabase/tests/schoolpro_protected_workspace_removal.sql \
+            supabase/tests/schoolpro_graduation_audit.sql \
+            supabase/tests/schoolpro_former_student_academic_history.sql \
+            supabase/tests/schoolpro_transcript_snapshot_immutability.sql
           do
             echo "Running $test_file"
             psql "$database_url" -v ON_ERROR_STOP=1 -f "$test_file"

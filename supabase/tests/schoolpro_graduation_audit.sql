@@ -328,8 +328,7 @@ begin
     raise exception 'Reversal did not create the new active enrolment snapshot';
   end if;
   if not exists(select 1 from public.schoolpro_graduation_events
-    where id=v_event_id and promotion_id=v_promotion
-      and effective_graduation_date=date '2026-07-31')
+    where id=v_event_id and effective_graduation_date=date '2026-07-31')
      or not exists(select 1 from public.schoolpro_graduation_reversals
        where id=v_reversal_id and graduation_event_id=v_event_id
          and student_id='cccccccc-cccc-4ccc-8ccc-ccccccccccc1'

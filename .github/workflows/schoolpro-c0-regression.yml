@@ -88,7 +88,7 @@ jobs:
           mkdir -p supabase/migrations
           # Select an unused ephemeral host port per runner instead of relying on
           # a fixed port that may already be occupied by another CI service.
-          db_port="$(python3 -c 'import socket; s=socket.socket(); s.bind((\"127.0.0.1\", 0)); print(s.getsockname()[1]); s.close()')"
+          db_port="$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1]); s.close()')"
           echo "SCHOOLPRO_DB_PORT=$db_port" >> "$GITHUB_ENV"
           printf '\n[db]\nport = %s\n' "$db_port" >> supabase/config.toml
           supabase start -x studio,edge-runtime,logflare,vector,imgproxy
@@ -116,7 +116,7 @@ jobs:
         run: |
           set -euo pipefail
           baseline_cutoff="20261106164431"
-          database_url="postgresql://postgres:postgres@127.0.0.1:54342/postgres"
+          database_url="postgresql://postgres:postgres@127.0.0.1:${SCHOOLPRO_DB_PORT}/postgres"
           while IFS= read -r migration; do
             filename="${migration##*/}"
             migration_stamp="${filename%%_*}"
@@ -144,7 +144,7 @@ jobs:
           PGPASSWORD: postgres
         run: |
           set -euo pipefail
-          database_url="postgresql://postgres:postgres@127.0.0.1:54342/postgres"
+          database_url="postgresql://postgres:postgres@127.0.0.1:${SCHOOLPRO_DB_PORT}/postgres"
           for test_file in \
             supabase/tests/schoolpro_class_member_delete_security.sql \
             supabase/tests/schoolpro_operational_membership_security.sql \

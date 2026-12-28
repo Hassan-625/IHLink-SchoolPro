@@ -13,6 +13,16 @@ begin
   if to_regclass('public.schoolpro_graduation_events') is null then
     raise exception 'Missing append-only graduation event table';
   end if;
+  if to_regclass('public.schoolpro_graduation_reversals') is null then
+    raise exception 'Missing append-only graduation reversal table';
+  end if;
+  if to_regprocedure('public.schoolpro_reverse_graduation(uuid,uuid,text,text)') is null then
+    raise exception 'Missing separately authorized graduation reversal RPC';
+  end if;
+  if not exists(select 1 from pg_trigger where tgrelid='public.schoolpro_graduation_reversals'::regclass
+    and tgname='schoolpro_graduation_reversals_immutable' and not tgisinternal) then
+    raise exception 'Missing append-only graduation reversal guard';
+  end if;
   if not exists(select 1 from pg_trigger where tgrelid='public.schoolpro_promotions'::regclass
     and tgname='trg_schoolpro_record_graduation_event' and not tgisinternal) then
     raise exception 'Missing transactional graduation event trigger';
@@ -120,6 +130,7 @@ declare
   v_result jsonb;
   v_rejected boolean := false;
   v_event_id uuid;
+  v_reversal_id uuid;
 begin
   -- Use the canonical decision creator, then the date-aware public bulk RPC.
   v_promotion := public.create_schoolpro_progression(
@@ -265,6 +276,93 @@ begin
          and status='active' and promotion_id is null)
      or exists(select 1 from public.schoolpro_graduation_events where promotion_id=v_promotion) then
     raise exception 'Audit failure left a partial graduation state; apply transaction was not atomic';
+  end if;
+  -- The ordinary Return/Re-enrol path must reject a graduate.
+  v_rejected := false;
+  begin
+    perform public.schoolpro_return_student(
+      'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
+      'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1',
+      '2026/2027'
+    );
+  exception when others then
+    v_rejected := position('Only a previously transferred or withdrawn student' in sqlerrm) > 0;
+  end;
+  if not v_rejected then
+    raise exception 'Ordinary Return/Re-enrol unexpectedly accepted a graduated student';
+  end if;
+
+  -- An unrelated active account cannot invoke the exceptional reversal.
+  perform set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',true);
+  v_rejected := false;
+  begin
+    perform public.schoolpro_reverse_graduation(
+      v_event_id,'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1',
+      '2026/2027','Unauthorized reversal regression attempt'
+    );
+  exception when others then
+    v_rejected := position('Not authorized' in sqlerrm) > 0;
+  end;
+  if not v_rejected then
+    raise exception 'Non-member account was allowed to reverse a graduation';
+  end if;
+
+  -- Restore the school owner and perform one explicit, reasoned reversal.
+  perform set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
+  v_reversal_id := public.schoolpro_reverse_graduation(
+    v_event_id,'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1',
+    '2026/2027','Approved correction: graduation decision was recorded in error.'
+  );
+  if v_reversal_id is null
+     or not exists(select 1 from public.schoolpro_students
+       where id='cccccccc-cccc-4ccc-8ccc-ccccccccccc1'
+         and status='active'
+         and class_id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1') then
+    raise exception 'Authorized reversal did not restore the student to the selected active class';
+  end if;
+  if not exists(select 1 from public.schoolpro_enrollment_history
+    where school_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+      and student_id='cccccccc-cccc-4ccc-8ccc-ccccccccccc1'
+      and session='2026/2027' and class_id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1'
+      and status='active') then
+    raise exception 'Reversal did not create the new active enrolment snapshot';
+  end if;
+  if not exists(select 1 from public.schoolpro_graduation_events
+    where id=v_event_id and promotion_id=v_promotion
+      and effective_graduation_date=date '2026-07-31')
+     or not exists(select 1 from public.schoolpro_graduation_reversals
+       where id=v_reversal_id and graduation_event_id=v_event_id
+         and student_id='cccccccc-cccc-4ccc-8ccc-ccccccccccc1'
+         and reentry_session='2026/2027'
+         and reentry_class_id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1'
+         and reversed_by='11111111-1111-4111-8111-111111111111'
+         and reason='Approved correction: graduation decision was recorded in error.') then
+    raise exception 'Reversal did not preserve original graduation and append the complete reversal audit';
+  end if;
+
+  v_rejected := false;
+  begin
+    perform public.schoolpro_reverse_graduation(
+      v_event_id,'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1',
+      '2027/2028','Attempt duplicate reversal'
+    );
+  exception when others then
+    v_rejected := position('Only the currently graduated student' in sqlerrm) > 0
+      or position('already been reversed' in sqlerrm) > 0;
+  end;
+  if not v_rejected then
+    raise exception 'Duplicate graduation reversal was not rejected';
+  end if;
+
+  v_rejected := false;
+  begin
+    update public.schoolpro_graduation_reversals
+      set reason='tampered reversal reason' where id=v_reversal_id;
+  exception when others then
+    v_rejected := position('append-only' in lower(sqlerrm)) > 0;
+  end;
+  if not v_rejected then
+    raise exception 'Graduation reversal audit event was mutable';
   end if;
 end;
 $lifecycle$;

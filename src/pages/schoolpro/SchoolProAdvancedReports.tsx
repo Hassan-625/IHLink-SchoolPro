@@ -1,4 +1,4 @@
-import {useCallback,useEffect,useMemo,useState} from 'react';
+import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import ExcelJS from 'exceljs';
 import {AcademicPeriodSelect} from '@/components/AcademicPeriodSelect';
 import {ModulePage} from '@/components/ModulePage';
@@ -32,6 +32,7 @@ export function SchoolProAdvancedReports(){
  const [busy,setBusy]=useState(false);
  const [notice,setNotice]=useState('');
  const [loadedAt,setLoadedAt]=useState('');
+ const reportRequestVersion=useRef(0);
  const sectionClasses=useMemo(()=>classes.filter(c=>section==='all'||(c.level||'').toLowerCase()===section.toLowerCase()),[classes,section]);
  const arms=useMemo(()=>Array.from(new Set(sectionClasses.map(c=>c.arm||'Unassigned'))).sort((a,b)=>a.localeCompare(b)),[sectionClasses]);
  const armClasses=useMemo(()=>sectionClasses.filter(c=>arm==='all'||(c.arm||'Unassigned')===arm),[sectionClasses,arm]);
@@ -39,7 +40,7 @@ export function SchoolProAdvancedReports(){
 
  useEffect(()=>{if(workingSession&&!session)setSession(workingSession)},[workingSession,session]);
  useEffect(()=>{if(classId&&!armClasses.some(c=>c.id===classId))setClassId(armClasses.find(c=>!c.archived_at)?.id||armClasses[0]?.id||'')},[armClasses,classId]);
- useEffect(()=>{setReport(null);setNotice('');setLoadedAt('');setQuery('')},[ctx.schoolId,section,arm,classId,term,session]);
+ useEffect(()=>{reportRequestVersion.current+=1;setBusy(false);setReport(null);setNotice('');setLoadedAt('');setQuery('')},[ctx.schoolId,section,arm,classId,term,session]);
  const loadClasses=useCallback(async()=>{
   if(!supabase||!ctx.schoolId)return;
   const result=await supabase.from('schoolpro_classes').select('id,name,arm,level,archived_at').eq('school_id',ctx.schoolId).order('name').order('arm');
@@ -52,8 +53,10 @@ export function SchoolProAdvancedReports(){
 
  const runReport=useCallback(async()=>{
   if(!supabase||!ctx.schoolId||!classId||!term||!session||busy)return;
+  const requestId=++reportRequestVersion.current;
   setBusy(true);setNotice('');setReport(null);
   const result=await supabase.rpc('schoolpro_class_review_sheet',{p_school:ctx.schoolId,p_class:classId,p_term:term,p_session:session});
+  if(requestId!==reportRequestVersion.current)return;
   setBusy(false);
   if(result.error){setNotice(customerMessage(result.error.message));return}
   const data=result.data||{};

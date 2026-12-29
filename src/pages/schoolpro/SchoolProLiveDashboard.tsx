@@ -9,7 +9,7 @@ import {SchoolSessionBar} from '@/components/SchoolSessionBar';
 import {SchoolAcademicCalendar} from '@/components/SchoolAcademicCalendar';
 import {SchoolProPublishedCompetitionResults} from '@/components/SchoolProPublishedCompetitionResults';
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { ArrowRight, BookOpenCheck, CalendarDays, CreditCard, GraduationCap, Plus, Users, Wallet } from "lucide-react";
+import { ArrowRight, CreditCard, GraduationCap, Plus, Users, Wallet } from "lucide-react";
 import { DashboardLayout } from "@/components/Sidebar";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -46,7 +46,6 @@ export function SchoolProLiveDashboard({roleLabel}:{roleLabel:string}){
   ...(canManageSchool ? [{label:"Enrol a student",description:"Register a new learner",to:"/schoolpro/students?school_id="+schoolId,icon:<Plus className="h-5 w-5"/>}] : []),
   ...(canViewFinance ? [{label:"Manage fees",description:"Invoices and payments",to:"/schoolpro/fees?school_id="+schoolId,icon:<Wallet className="h-5 w-5"/>}] : []),
   ...(canViewClasses ? [{label:"View classes",description:"Class lists and arms",to:"/schoolpro/classes?school_id="+schoolId,icon:<GraduationCap className="h-5 w-5"/>}] : []),
-  {label:"Academic calendar",description:"Term dates and school events",to:"/schoolpro/calendar?school_id="+schoolId,icon:<CalendarDays className="h-5 w-5"/>},
  ];
  return <DashboardLayout product="schoolpro" sections={schoolSections} userName={userName} userRole={roleLabel} pageTitle="Dashboard" pageBreadcrumb={[{label:activeSchool?.name||"School workspace"}]}>
   {(error||message)&&<div role="status" className={`mb-5 rounded-xl border px-4 py-3 text-sm ${error?"border-rose-200 bg-rose-50 text-rose-700":"border-emerald-200 bg-emerald-50 text-emerald-700"}`}>{error||message}</div>}

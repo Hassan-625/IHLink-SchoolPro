@@ -94,7 +94,7 @@ export function SchoolProExamOfficerDashboard() {
             p_session: session,
           });
           if (result.error) return { id: schoolClass.id, error: true, queue: null };
-          const statuses = (result.data || []).map((item: { workflow_status?: string }) =>
+          const statuses: string[] = (result.data || []).map((item: { workflow_status?: string }) =>
             String(item.workflow_status || "")
           );
           return {

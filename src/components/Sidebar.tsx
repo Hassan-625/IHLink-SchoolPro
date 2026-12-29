@@ -60,7 +60,8 @@ export function DashboardLayout({
   const role=permissions.role.toLowerCase();
   const displayedRole=product==='schoolpro'?schoolRoleLabel(permissions.role):userRole;
   const isPlatformSchoolProSuperAdmin=product==='schoolpro'&&profile?.role==='super_admin';
-  const canonical=isPlatformSchoolProSuperAdmin?schoolSections:role==='student'?studentSections:role==='parent'?parentSections:['teacher','class_teacher'].includes(role)?teacherSections:schoolSections;
+  const examOfficerSections=schoolSections.map(section=>({...section,items:section.items.map(item=>item.href==='/schoolpro/admin-dashboard'?{...item,label:'Exam Officer Dashboard',href:'/schoolpro/exam-officer-dashboard'}:item)}));
+  const canonical=isPlatformSchoolProSuperAdmin?schoolSections:role==='student'?studentSections:role==='parent'?parentSections:['teacher','class_teacher'].includes(role)?teacherSections:role==='exam_officer'?examOfficerSections:schoolSections;
   const sections=product==='schoolpro'
     ? (isPlatformSchoolProSuperAdmin||role==='parent'?canonical:(permissions.loading||permissions.error?[]:canonical.map(section=>({...section,items:section.items.filter(item=>{
       if(isPlatformSchoolProSuperAdmin)return true;

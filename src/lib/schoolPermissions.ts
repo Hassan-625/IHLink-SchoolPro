@@ -1,5 +1,5 @@
 const modules:Record<string,string>={
-  'admin-dashboard':'dashboard','proprietor-dashboard':'dashboard','teacher-dashboard':'dashboard',
+  'admin-dashboard':'dashboard','proprietor-dashboard':'dashboard','teacher-dashboard':'dashboard','exam-officer-dashboard':'dashboard',
   'student-dashboard':'dashboard','parent-dashboard':'dashboard','students':'students',
   'former-students':'results','transcript':'results','results':'results','result-templates':'results','report-card':'results','broadsheet':'reports','academic-analytics':'reports',
   'class-results-print':'reports','reports':'reports','fees':'finance','payments':'finance',

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';import vm from 'node:vm';import ts from 
 const exports={};vm.runInNewContext(ts.transpileModule(readFileSync('src/lib/schoolAccess.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports});
 const landing={
  vice_principal:'/schoolpro/admin-dashboard',head_teacher:'/schoolpro/admin-dashboard',
- exam_officer:'/schoolpro/results',nurse:'/schoolpro/medical',librarian:'/schoolpro/library',
+ exam_officer:'/schoolpro/exam-officer-dashboard',nurse:'/schoolpro/medical',librarian:'/schoolpro/library',
  it_admin:'/schoolpro/roles-permissions',hr_officer:'/schoolpro/staff',
  game_master:'/schoolpro/games',discipline_master:'/schoolpro/discipline',counsellor:'/schoolpro/discipline',
  bursar:'/schoolpro/fees',accountant:'/schoolpro/fees',registrar:'/schoolpro/students',

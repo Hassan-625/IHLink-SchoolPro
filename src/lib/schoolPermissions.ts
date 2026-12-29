@@ -1,7 +1,7 @@
 const modules:Record<string,string>={
   'admin-dashboard':'dashboard','proprietor-dashboard':'dashboard','teacher-dashboard':'dashboard',
   'student-dashboard':'dashboard','parent-dashboard':'dashboard','students':'students',
-  'former-students':'results','transcript':'results','results':'results','result-templates':'results','report-card':'results','broadsheet':'reports','academic-analytics':'reports',
+  'former-students':'results','transcript':'results','results':'results','result-templates':'results','report-card':'results','broadsheet':'reports','section-head-dashboard':'reports','academic-analytics':'reports',
   'class-results-print':'reports','reports':'reports','fees':'finance','payments':'finance',
   'receipts':'finance','invoices':'finance','invoice-design':'finance','subscription':'finance','imprest-expenses':'finance-personnel','examination-fees':'finance','levies':'finance',
   'classes':'classes','subjects':'subjects','attendance':'attendance','attendance-eligibility':'attendance','absence-requests':'attendance','timetable':'timetable','exam-timetable':'results',

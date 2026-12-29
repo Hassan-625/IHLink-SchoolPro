@@ -19,8 +19,14 @@ assert.match(migration, /grant execute on function public\.schoolpro_record_fami
 assert.doesNotMatch(migration, /assessment_scores|total_score|result_fingerprint|storage_path/i);
 
 assert.match(report, /schoolpro_record_family_report_view/);
+assert.ok(report.includes('const viewAudit=await supabase.rpc("schoolpro_record_family_report_view"'), "view-audit RPC must be awaited");
+assert.ok(report.includes("if(viewAudit.error||viewAudit.data!==true)"), "audit failure or false result must be surfaced");
+assert.ok(report.includes("recordedViewRef.current.add(viewKey)"), "view must be marked recorded only after confirmation");
+assert.match(report, /This report opened successfully, but its access event could not be recorded/);
+assert.ok(report.includes('role="status" className="mb-3 rounded-lg border border-amber-200'), "audit warning must be announced accessibly");
+
 assert.match(report, /crypto\.randomUUID\(\)/);
-assert.match(report, /recordedViewRef/);
+assert.ok(report.includes("recordedViewRef.current.add(viewKey)"), "view must be marked recorded only after confirmation");
 assert.match(audit, /schoolpro_family_report_view_audit/);
 assert.match(audit, /Family report views/);
 assert.match(audit, /Viewer type/);

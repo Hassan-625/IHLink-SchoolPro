@@ -30,7 +30,7 @@ export function SchoolProSectionHeadDashboard() {
     setError('');
     try {
       const member = await supabase.from('schoolpro_members')
-        .select('id').eq('school_id', ctx.schoolId).eq('user_id', user.id)
+        .select('id,role,position_title').eq('school_id', ctx.schoolId).eq('user_id', user.id)
         .eq('status', 'active').maybeSingle();
       if (member.error) throw member.error;
       if (!member.data?.id) {
@@ -38,10 +38,24 @@ export function SchoolProSectionHeadDashboard() {
         return;
       }
       const leadership = await supabase.from('schoolpro_section_leaders')
-        .select('section').eq('school_id', ctx.schoolId)
-        .eq('member_id', member.data.id).is('ended_at', null);
+        .select('section,member_id').eq('school_id', ctx.schoolId).is('ended_at', null);
       if (leadership.error) throw leadership.error;
-      const assigned = [...new Set((leadership.data || []).map(row => String(row.section || '').trim()).filter(Boolean))];
+      const leaderIds = [...new Set((leadership.data || []).map(row => row.member_id))];
+      const leaderMembers = leaderIds.length ? await supabase.from('schoolpro_members')
+        .select('id,position_title').in('id', leaderIds).eq('school_id', ctx.schoolId)
+        .eq('status', 'active').eq('role', 'administrator') : { data: [], error: null };
+      if (leaderMembers.error) throw leaderMembers.error;
+      const principalIds = new Set((leaderMembers.data || [])
+        .filter(row => String(row.position_title || '').trim().toLowerCase() === 'principal')
+        .map(row => row.id));
+      const principalSections = new Set((leadership.data || [])
+        .filter(row => principalIds.has(row.member_id)).map(row => String(row.section || '').trim()));
+      const isPrincipal = member.data.role === 'administrator' &&
+        String(member.data.position_title || '').trim().toLowerCase() === 'principal';
+      const assigned = [...new Set((leadership.data || [])
+        .filter(row => row.member_id === member.data.id)
+        .map(row => String(row.section || '').trim())
+        .filter(section => section && (!principalSections.has(section) || isPrincipal)))];
       setSections(assigned);
       if (!assigned.length) {
         setClasses([]); setCorrections([]);

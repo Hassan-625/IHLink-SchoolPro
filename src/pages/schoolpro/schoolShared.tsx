@@ -30,6 +30,7 @@ export const schoolSections:SidebarSection[]=[
  {title:'Examinations & Reports',items:[
   {label:'Results',href:'/schoolpro/results',icon:<GraduationCap className="w-4 h-4"/>},
   {label:'Broadsheet & Positions',href:'/schoolpro/broadsheet',icon:<FileSpreadsheet className="w-4 h-4"/>},
+  {label:'Section Head Dashboard',href:'/schoolpro/section-head-dashboard',icon:<ClipboardCheck className="w-4 h-4"/>},
   {label:'Academic Analytics',href:'/schoolpro/academic-analytics',icon:<FileSpreadsheet className="w-4 h-4"/>},
   {label:'Advanced Reports',href:'/schoolpro/reports',icon:<FileSpreadsheet className="w-4 h-4"/>},
   {label:'Result Design Studio',href:'/schoolpro/result-templates',icon:<FileSpreadsheet className="w-4 h-4"/>},

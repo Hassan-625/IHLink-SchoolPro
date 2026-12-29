@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '@/context/AuthContext';
 import { useSchoolProContext } from '@/hooks/useSchoolProContext';
 import { useSchoolSession } from '@/hooks/useSchoolSession';
+import { AcademicPeriodSelect } from '@/components/AcademicPeriodSelect';
 import { supabase } from '@/lib/supabase';
 import { ModulePage } from '@/components/ModulePage';
 import { Card } from '@/components/ui/Card';
@@ -10,13 +11,13 @@ import { Button } from '@/components/ui/Button';
 import { schoolSections } from './schoolShared';
 
 type SchoolClass = { id: string; name: string; arm: string | null; level: string };
-type QueueClass = SchoolClass & { submitted: number; sectionApproved: number; awaitingApproval: boolean };
+type QueueClass = SchoolClass & { submitted: number; sectionApproved: number; returned: number; returnNotes: string[]; awaitingApproval: boolean };
 type CorrectionRequest = { id: string; scope: string; class_id: string | null; section: string | null; term: string; session: string; reason: string; status: string; created_at: string };
 
 export function SchoolProSectionHeadDashboard() {
   const ctx = useSchoolProContext();
   const { user } = useAuth();
-  const { session } = useSchoolSession();
+  const { session, select: selectSession } = useSchoolSession();
   const [term, setTerm] = useState('First Term');
   const [sections, setSections] = useState<string[]>([]);
   const [classes, setClasses] = useState<QueueClass[]>([]);
@@ -80,9 +81,15 @@ export function SchoolProSectionHeadDashboard() {
             p_school: ctx.schoolId, p_class: cls.id, p_term: term, p_session: session
           });
           if (result.error) throw result.error;
-          const statuses: string[] = (result.data || []).map((row: { workflow_status?: string }) => String(row.workflow_status || ''));
+          const workflowRows = (result.data || []) as { workflow_status?: string; correction_notes?: string | null }[];
+          const statuses = workflowRows.map(row => String(row.workflow_status || ''));
+          const returnNotes = [...new Set(workflowRows
+            .filter(row => String(row.workflow_status || '') === 'draft' && String(row.correction_notes || '').trim())
+            .map(row => String(row.correction_notes).trim()))];
           return { classId: cls.id, submitted: statuses.filter(status => status === 'submitted').length,
             sectionApproved: statuses.filter(status => status === 'section_approved').length,
+            returned: workflowRows.filter(row => String(row.workflow_status || '') === 'draft' && String(row.correction_notes || '').trim()).length,
+            returnNotes,
             allSubmitted: statuses.length > 0 && statuses.every(status => status === 'submitted') };
         }))
       ]);
@@ -93,6 +100,7 @@ export function SchoolProSectionHeadDashboard() {
       setClasses(scopedClasses.map(cls => {
         const summary = summaryByClass.get(cls.id);
         return { ...cls, submitted: summary?.submitted || 0, sectionApproved: summary?.sectionApproved || 0,
+          returned: summary?.returned || 0, returnNotes: summary?.returnNotes || [],
           awaitingApproval: Boolean(summary?.allSubmitted && forwarded.has(cls.id)) };
       }));
       const classLevel = new Map(scopedClasses.map(cls => [cls.id, cls.level]));
@@ -112,7 +120,9 @@ export function SchoolProSectionHeadDashboard() {
 
   const approvalQueue = useMemo(() => classes.filter(cls => cls.awaitingApproval), [classes]);
   const approvedQueue = useMemo(() => classes.filter(cls => cls.sectionApproved > 0), [classes]);
+  const returnedQueue = useMemo(() => classes.filter(cls => cls.returned > 0), [classes]);
   const sectionLabel = sections.join(', ');
+  const broadsheetUrl = (classId: string) => `/schoolpro/broadsheet?class=${encodeURIComponent(classId)}&term=${encodeURIComponent(term)}&session=${encodeURIComponent(session)}`;
 
   return <ModulePage product="schoolpro" sections={schoolSections} title="Section Head Dashboard"
     description="Track results awaiting your section approval and correction requests assigned to your sections."
@@ -121,34 +131,39 @@ export function SchoolProSectionHeadDashboard() {
       <Card>
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div><p className="text-sm text-muted">Your appointed section(s)</p><p className="font-semibold">{sectionLabel || 'No active section appointment found'}</p></div>
-          <div className="flex items-end gap-2">
-            <label className="text-sm">Academic term
-              <select aria-label="Academic term" value={term} onChange={event => setTerm(event.target.value)} className="mt-1 block rounded-lg border border-border bg-white px-3 py-2">
-                <option>First Term</option><option>Second Term</option><option>Third Term</option>
-              </select>
-            </label>
-            <Button onClick={() => void load()} disabled={loading || !session}>{loading ? 'Refreshing…' : 'Refresh'}</Button>
+          <div className="grid w-full gap-2 sm:w-auto sm:min-w-[220px]">
+            <AcademicPeriodSelect kind="session" label="Academic session" value={session} onChange={event => selectSession(event.target.value)} />
+            <AcademicPeriodSelect kind="term" label="Academic term" value={term} onChange={event => setTerm(event.target.value)} />
+            <Button onClick={() => void load()} disabled={loading || !session}>{loading ? 'Refreshing…' : 'Refresh queues'}</Button>
           </div>
         </div>
         {!session && <p role="status" className="mt-3 text-sm text-muted">Select the active academic session to load your approval queue.</p>}
         {error && <p role="alert" className="mt-3 text-sm text-red-600">{error}</p>}
       </Card>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Card><p className="text-sm text-muted">Classes awaiting your approval</p><p className="mt-1 text-3xl font-semibold">{approvalQueue.length}</p></Card>
+        <Card><p className="text-sm text-muted">Returned results to track</p><p className="mt-1 text-3xl font-semibold">{returnedQueue.reduce((sum, cls) => sum + cls.returned, 0)}</p></Card>
         <Card><p className="text-sm text-muted">Correction requests to review</p><p className="mt-1 text-3xl font-semibold">{corrections.length}</p></Card>
         <Card><p className="text-sm text-muted">Classes forwarded after approval</p><p className="mt-1 text-3xl font-semibold">{approvedQueue.length}</p></Card>
       </div>
       <Card>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="font-semibold">Results awaiting Section Head approval</h2><Link className="text-sm font-medium text-primary underline" to="/schoolpro/broadsheet">Open Broadsheet</Link></div>
-        {loading ? <p className="text-sm text-muted">Loading section results…</p> : approvalQueue.length ? <div className="divide-y divide-border">{approvalQueue.map(cls => <div key={cls.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><p className="font-medium">{cls.name}{cls.arm ? ` – ${cls.arm}` : ''}</p><p className="text-sm text-muted">{cls.level} · {cls.submitted} submitted result records</p></div><Link className="text-sm font-semibold text-primary underline" to="/schoolpro/broadsheet">Review class</Link></div>)}</div> : <p className="text-sm text-muted">No classes are currently awaiting your approval for this term.</p>}
+        {loading ? <p className="text-sm text-muted">Loading section results…</p> : approvalQueue.length ? <div className="divide-y divide-border">{approvalQueue.map(cls => <div key={cls.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><p className="font-medium">{cls.name}{cls.arm ? ` – ${cls.arm}` : ''}</p><p className="text-sm text-muted">{cls.level} · {cls.submitted} submitted result records</p></div><Link className="text-sm font-semibold text-primary underline" to={broadsheetUrl(cls.id)}>Review class</Link></div>)}</div> : <p className="text-sm text-muted">No classes are currently awaiting your approval for this term.</p>}
+      </Card>
+      <Card>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold">Returned results requiring correction</h2>
+          <span className="text-sm text-muted">Feedback from the Section Head is retained until resubmission.</span>
+        </div>
+        {loading ? <p className="text-sm text-muted">Loading returned results…</p> : returnedQueue.length ? <div className="divide-y divide-border">{returnedQueue.map(cls => <div key={cls.id} className="py-3"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-medium">{cls.name}{cls.arm ? ` – ${cls.arm}` : ''}</p><p className="text-sm text-muted">{cls.level} · {cls.returned} result records returned</p></div><Link className="text-sm font-semibold text-primary underline" to={broadsheetUrl(cls.id)}>View returned results</Link></div>{cls.returnNotes.map((note, index) => <p key={index} className="mt-2 rounded-lg bg-amber-50 p-3 text-sm">{note}</p>)}</div>)}</div> : <p className="text-sm text-muted">No returned results are awaiting correction for this term.</p>}
       </Card>
       <Card>
         <h2 className="mb-3 font-semibold">Correction requests awaiting your review</h2>
-        {loading ? <p className="text-sm text-muted">Loading correction requests…</p> : corrections.length ? <div className="divide-y divide-border">{corrections.map(request => <div key={request.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><p className="font-medium">{request.scope === 'section' ? request.section : classes.find(cls => cls.id === request.class_id)?.name || 'Class request'}</p><p className="text-sm text-muted">{request.reason}</p></div><Link className="text-sm font-semibold text-primary underline" to="/schoolpro/broadsheet">Review request</Link></div>)}</div> : <p className="text-sm text-muted">No correction requests require your review for this term.</p>}
+        {loading ? <p className="text-sm text-muted">Loading correction requests…</p> : corrections.length ? <div className="divide-y divide-border">{corrections.map(request => <div key={request.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><p className="font-medium">{request.scope === 'section' ? request.section : classes.find(cls => cls.id === request.class_id)?.name || 'Class request'}</p><p className="text-sm text-muted">{request.reason}</p></div><Link className="text-sm font-semibold text-primary underline" to={broadsheetUrl(request.class_id || classes.find(cls => cls.level === request.section)?.id || '')}>Review request</Link></div>)}</div> : <p className="text-sm text-muted">No correction requests require your review for this term.</p>}
       </Card>
       <Card>
         <h2 className="mb-2 font-semibold">Already forwarded to the Exam Officer</h2>
-        {approvedQueue.length ? <ul className="list-disc space-y-1 pl-5 text-sm">{approvedQueue.map(cls => <li key={cls.id}>{cls.name}{cls.arm ? ` – ${cls.arm}` : ''} ({cls.level})</li>)}</ul> : <p className="text-sm text-muted">No section-approved classes are awaiting final Exam Officer review.</p>}
+        {approvedQueue.length ? <ul className="list-disc space-y-1 pl-5 text-sm">{approvedQueue.map(cls => <li key={cls.id}><Link className="underline" to={broadsheetUrl(cls.id)}>{cls.name}{cls.arm ? ` – ${cls.arm}` : ''} ({cls.level})</Link></li>)}</ul> : <p className="text-sm text-muted">No section-approved classes are awaiting final Exam Officer review.</p>}
       </Card>
     </div>
   </ModulePage>;

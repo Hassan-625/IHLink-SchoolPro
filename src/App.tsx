@@ -21,6 +21,7 @@ import { SchoolProSupport } from "@/pages/schoolpro/SchoolProSupport";
 import { SchoolProLogin } from "@/pages/schoolpro/SchoolProLogin";
 import { SchoolProResultChecker } from "@/pages/schoolpro/SchoolProResultChecker";
 import { SchoolProProprietorDashboard } from "@/pages/schoolpro/SchoolProProprietorDashboard";
+import { SchoolProExamOfficerDashboard } from "@/pages/schoolpro/SchoolProExamOfficerDashboard";
 import { SchoolProAdminDashboard } from "@/pages/schoolpro/SchoolProAdminDashboard";
 import {SchoolProFormerStudents} from "@/pages/schoolpro/SchoolProFormerStudents";
 import {SchoolProTranscript} from "@/pages/schoolpro/SchoolProTranscript";
@@ -160,6 +161,7 @@ export default function App(){
   <Route path="/schoolpro/custom" element={<SchoolProCustomRequest/>}/>
 
   <Route path="/schoolpro/proprietor-dashboard" element={<Guard><SchoolProProprietorDashboard/></Guard>}/>
+  <Route path="/schoolpro/exam-officer-dashboard" element={<Guard permission="reports"><SchoolProExamOfficerDashboard/></Guard>}/>
   <Route path="/schoolpro/admin-dashboard" element={<Guard><SchoolProAdminDashboard/></Guard>}/>
   <Route path="/schoolpro/former-students" element={<Guard permission="results"><SchoolProFormerStudents/></Guard>}/>
   <Route path="/schoolpro/transcript" element={<Guard permission="results"><SchoolProTranscript/></Guard>}/>

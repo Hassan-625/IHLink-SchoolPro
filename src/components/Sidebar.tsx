@@ -155,7 +155,7 @@ export function DashboardLayout({
                     }`}
                     title={collapsed ? item.label : undefined}
                   >
-                    <span className="shrink-0">{item.icon}</span>
+                    <span className="flex h-5 w-5 shrink-0 items-center justify-center [&>svg]:h-5 [&>svg]:w-5">{item.icon}</span>
                     {!collapsed && <span className="flex-1 truncate">{item.label}</span>}
                     {!collapsed && item.badge && (
                       <span className={`px-1.5 py-0.5 text-2xs font-bold rounded-full ${theme.badgeBg} ${theme.textClass}`}>
@@ -209,7 +209,7 @@ export function DashboardLayout({
               {searchOpen && <div className="absolute right-0 top-11 z-50 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-white p-3 shadow-xl">
                 <input autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search dashboard…" className="w-full rounded-lg border border-border px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-royal-200" />
                 <div className="mt-2 max-h-64 overflow-y-auto">
-                  {searchableItems.slice(0, 8).map((item) => <Link reloadDocument={product === 'schoolpro'} key={item.href} to={item.href} onClick={() => setSearchOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-gray-50">{item.icon}<span>{item.label}</span></Link>)}
+                  {searchableItems.slice(0, 8).map((item) => <Link reloadDocument={product === 'schoolpro'} key={item.href} to={item.href} onClick={() => setSearchOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-gray-50"><span className="flex h-5 w-5 shrink-0 items-center justify-center [&>svg]:h-5 [&>svg]:w-5">{item.icon}</span><span>{item.label}</span></Link>)}
                   {searchableItems.length === 0 && <p className="px-3 py-2 text-sm text-muted">No matching dashboard page.</p>}
                 </div>
               </div>}

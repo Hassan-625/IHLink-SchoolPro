@@ -1,4 +1,4 @@
-import {useCallback,useEffect,useState} from 'react';
+import {useCallback,useEffect,useMemo,useState} from 'react';
 import {useSessionDraftState} from '@/hooks/useSessionDraftState';
 import {CalendarDays,Clock3,MapPin,Plus,RefreshCw,Send,Trash2} from 'lucide-react';
 import {ModulePage} from '@/components/ModulePage';
@@ -12,7 +12,7 @@ import {customerMessage} from '@/lib/customerMessage';
 import {supabase} from '@/lib/supabase';
 import {schoolSections,status} from './schoolShared';
 
-type ClassRow={id:string;name:string;arm:string};
+type ClassRow={id:string;name:string;arm:string;level?:string|null};
 type SubjectRow={id:string;name:string};
 type ExamRow={id:string;exam_title:string;exam_type:string;exam_date:string;start_time:string;end_time:string;class_id:string;subject_id:string;venue:string|null;instructions:string|null;status:string;class?:{name?:string;arm?:string}|null;subject?:{name?:string}|null};
 const types=[['term','Term Examination'],['mock','Mock Examination'],['common_entrance','Common Entrance'],['jssce','JSSCE'],['waec','WAEC'],['neco','NECO'],['gce','GCE'],['nabteb','NABTEB'],['other','Other Examination']];
@@ -27,6 +27,9 @@ export function SchoolProExamTimetable(){
  const role=roleKey(ctx.role);
  const canManage=profile?.role==='super_admin'||['proprietor','administrator','super_administrator','super_admin','head_teacher','vice_principal','exam_officer'].includes(role);
  const [classes,setClasses]=useState<ClassRow[]>([]);
+ const [section,setSection]=useState('all');
+ const [arm,setArm]=useState('all');
+ const [scheduleClassId,setScheduleClassId]=useState('all');
  const [subjects,setSubjects]=useState<SubjectRow[]>([]);
  const [classSubjectKeys,setClassSubjectKeys]=useState<string[]>([]);
  const [rows,setRows]=useState<ExamRow[]>([]);
@@ -49,7 +52,7 @@ export function SchoolProExamTimetable(){
   if(!supabase||!ctx.schoolId||!session){setRows([]);setClasses([]);setSubjects([]);setClassSubjectKeys([]);return;}
   setLoading(true);setError('');
   const [classResult,subjectResult,assignmentResult,examResult]=await Promise.all([
-   supabase.from('schoolpro_classes').select('id,name,arm').eq('school_id',ctx.schoolId).is('archived_at',null).order('name'),
+   supabase.from('schoolpro_classes').select('id,name,arm,level').eq('school_id',ctx.schoolId).is('archived_at',null).order('name'),
    supabase.from('schoolpro_subjects').select('id,name').eq('school_id',ctx.schoolId).order('name'),
    supabase.from('schoolpro_subject_assignments').select('class_id,subject_id').eq('school_id',ctx.schoolId).eq('session',session),
    fetchSchoolRows(supabase.from('schoolpro_exam_timetable_entries').select('id,exam_title,exam_type,exam_date,start_time,end_time,class_id,subject_id,venue,instructions,status,class:schoolpro_classes(name,arm),subject:schoolpro_subjects(name)').eq('school_id',ctx.schoolId).eq('session',session).order('exam_date').order('start_time'))
@@ -64,6 +67,16 @@ export function SchoolProExamTimetable(){
   setLoading(false);
  },[ctx.schoolId,session,canManage]);
 
+
+ const availableSections=useMemo(()=>Array.from(new Set(classes.map(row=>row.level?.trim()||'Unassigned'))).sort((a,b)=>a.localeCompare(b)),[classes]);
+ const sectionClasses=useMemo(()=>classes.filter(row=>section==='all'||(row.level?.trim()||'Unassigned')===section),[classes,section]);
+ const availableArms=useMemo(()=>Array.from(new Set(sectionClasses.map(row=>row.arm?.trim()||'Unassigned'))).sort((a,b)=>a.localeCompare(b)),[sectionClasses]);
+ const filteredClasses=useMemo(()=>sectionClasses.filter(row=>arm==='all'||(row.arm?.trim()||'Unassigned')===arm),[sectionClasses,arm]);
+ const visibleRows=useMemo(()=>rows.filter(row=>scheduleClassId==='all'||row.class_id===scheduleClassId),[rows,scheduleClassId]);
+ useEffect(()=>{if(section!=='all'&&!availableSections.includes(section))setSection('all');},[availableSections,section]);
+ useEffect(()=>{if(arm!=='all'&&!availableArms.includes(arm))setArm('all');},[availableArms,arm]);
+ useEffect(()=>{if(classId&&!filteredClasses.some(row=>row.id===classId)){setClassId('');setSubjectId('');}},[filteredClasses,classId]);
+ useEffect(()=>{if(scheduleClassId!=='all'&&!classes.some(row=>row.id===scheduleClassId))setScheduleClassId('all');},[classes,scheduleClassId]);
  useEffect(()=>{void load();},[load]);
 
  function resetForm(){
@@ -120,7 +133,9 @@ export function SchoolProExamTimetable(){
    <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
     <label className="text-sm font-semibold">Exam title<input className="mt-1 w-full rounded-lg border p-2.5" value={examTitle} onChange={e=>setExamTitle(e.target.value)} maxLength={160} placeholder="e.g. First Term Examination"/></label>
     <label className="text-sm font-semibold">Exam type<select className="mt-1 w-full rounded-lg border p-2.5" value={examType} onChange={e=>setExamType(e.target.value)}>{types.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
-    <label className="text-sm font-semibold">Class<select className="mt-1 w-full rounded-lg border p-2.5" value={classId} onChange={e=>{setClassId(e.target.value);setSubjectId('');}}><option value="">Select class</option>{classes.map(x=><option key={x.id} value={x.id}>{x.name} {x.arm||''}</option>)}</select></label>
+    <label className="text-sm font-semibold">Section<select aria-label="Exam timetable section" className="mt-1 w-full rounded-lg border p-2.5" value={section} onChange={e=>{setSection(e.target.value);setArm('all');setClassId('');setSubjectId('');}}><option value="all">All sections</option>{availableSections.map(value=><option key={value} value={value}>{value}</option>)}</select></label>
+    <label className="text-sm font-semibold">Arm<select aria-label="Exam timetable arm" className="mt-1 w-full rounded-lg border p-2.5" value={arm} onChange={e=>{setArm(e.target.value);setClassId('');setSubjectId('');}}><option value="all">All arms</option>{availableArms.map(value=><option key={value} value={value}>{value}</option>)}</select></label>
+    <label className="text-sm font-semibold">Class<select aria-label="Exam timetable class" className="mt-1 w-full rounded-lg border p-2.5" value={classId} onChange={e=>{setClassId(e.target.value);setSubjectId('');}}><option value="">Select class</option>{filteredClasses.map(x=><option key={x.id} value={x.id}>{x.name} {x.arm||''}</option>)}</select></label>
     <label className="text-sm font-semibold">Subject<select className="mt-1 w-full rounded-lg border p-2.5" value={subjectId} onChange={e=>setSubjectId(e.target.value)} disabled={!classId||!subjects.some(subject=>classSubjectKeys.includes(`${classId}:${subject.id}`))}><option value="">{!classId?'Select a class first':subjects.some(subject=>classSubjectKeys.includes(`${classId}:${subject.id}`))?'Select allocated subject':'No subjects allocated to this class in this session'}</option>{subjects.filter(subject=>classSubjectKeys.includes(`${classId}:${subject.id}`)).map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
     <label className="text-sm font-semibold">Exam date<input type="date" className="mt-1 w-full rounded-lg border p-2.5" value={examDate} onChange={e=>setExamDate(e.target.value)}/></label>
     <label className="text-sm font-semibold">Venue / hall<input className="mt-1 w-full rounded-lg border p-2.5" value={venue} onChange={e=>setVenue(e.target.value)} maxLength={120} placeholder="e.g. Hall A"/></label>
@@ -131,8 +146,8 @@ export function SchoolProExamTimetable(){
    <div className="mt-4 flex flex-wrap gap-2"><Button disabled={saving} onClick={()=>void save()} leftIcon={<Plus className="h-4 w-4"/>}>{saving?'Saving…':editingId?'Update entry':'Save as draft'}</Button><Button variant="secondary" onClick={resetForm}>Clear</Button></div>
   </Card>}
   <Card padding="none">
-   <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4"><div><h2 className="font-bold">Examination schedule</h2><p className="mt-1 text-xs text-muted">Session: {session||'Not selected'} · Drafts are not visible in family portals.</p></div><Button size="sm" variant="secondary" disabled={loading} onClick={()=>void load()} leftIcon={<RefreshCw className="h-4 w-4"/>}>Refresh</Button></div>
-   <div className="divide-y">{rows.map(row=><div key={row.id} className="grid gap-3 p-4 lg:grid-cols-[1fr_auto]">
+   <div className="flex flex-wrap items-end justify-between gap-3 border-b p-4"><div><h2 className="font-bold">Examination schedule</h2><p className="mt-1 text-xs text-muted">Session: {session||'Not selected'} · Drafts are not visible in family portals.</p></div><div className="flex flex-wrap items-end gap-2"><label className="text-xs font-semibold">Filter class<select aria-label="Filter timetable by class" className="mt-1 min-w-48 rounded-lg border p-2.5 text-sm" value={scheduleClassId} onChange={e=>setScheduleClassId(e.target.value)}><option value="all">All classes</option>{classes.map(row=><option key={row.id} value={row.id}>{row.name} {row.arm||''}</option>)}</select></label><Button size="sm" variant="secondary" disabled={loading} onClick={()=>void load()} leftIcon={<RefreshCw className="h-4 w-4"/>}>Refresh</Button></div></div>
+   <div className="divide-y">{visibleRows.map(row=><div key={row.id} className="grid gap-3 p-4 lg:grid-cols-[1fr_auto]">
     <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h3 className="font-bold">{row.exam_title}</h3>{status(row.status==='published'?'Published':row.status==='cancelled'?'Cancelled':'Draft',row.status==='published'?'emerald':row.status==='cancelled'?'rose':'amber')}</div>
      <p className="mt-1 text-sm">{row.subject?.name||'Subject unavailable'} · {[row.class?.name,row.class?.arm].filter(Boolean).join(' ')||'Class unavailable'}</p>
      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted"><span className="inline-flex items-center gap-1"><CalendarDays className="h-3.5 w-3.5"/>{dateLabel(row.exam_date)}</span><span className="inline-flex items-center gap-1"><Clock3 className="h-3.5 w-3.5"/>{row.start_time.slice(0,5)}–{row.end_time.slice(0,5)}</span>{row.venue&&<span className="inline-flex items-center gap-1"><MapPin className="h-3.5 w-3.5"/>{row.venue}</span>}</div>
@@ -141,7 +156,7 @@ export function SchoolProExamTimetable(){
     {canManage&&<div className="flex flex-wrap items-start gap-2">{row.status!=='cancelled'&&<Button size="sm" variant="secondary" onClick={()=>edit(row)}>Edit</Button>}{row.status==='draft'?<><Button size="sm" onClick={()=>void changeStatus(row,'published')} leftIcon={<Send className="h-3.5 w-3.5"/>}>Publish</Button><Button size="sm" variant="danger" onClick={()=>void removeDraft(row)} leftIcon={<Trash2 className="h-3.5 w-3.5"/>}>Delete</Button></>:row.status==='published'?<Button size="sm" variant="secondary" onClick={()=>void changeStatus(row,'draft')}>Unpublish</Button>:null}{row.status==='published'&&<Button size="sm" variant="danger" onClick={()=>void changeStatus(row,'cancelled')}>Cancel exam</Button>}</div>}
    </div>)}
    </div>
-   {!rows.length&&<div className="p-10 text-center text-sm text-muted">{loading?'Loading examination timetable…':'No examination entries have been scheduled for this session.'}</div>}
+   {!visibleRows.length&&<div className="p-10 text-center text-sm text-muted">{loading?'Loading examination timetable…':rows.length?'No examination entries match the selected class.':'No examination entries have been scheduled for this session.'}</div>}
   </Card>
   <Card><h2 className="font-bold">Publishing and visibility</h2><p className="mt-2 text-sm text-muted">Only authorised school administrators and Exam Officers can create, edit, publish or cancel entries. Teachers can view published entries. Parents and students see published entries only for the class recorded in their selected academic session.</p></Card>
  </ModulePage>;

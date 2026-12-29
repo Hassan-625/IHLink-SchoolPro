@@ -37,6 +37,7 @@ export function SchoolProSectionHeadDashboard() {
         setSections([]); setClasses([]); setCorrections([]);
         return;
       }
+      const currentMember = member.data;
       const leadership = await supabase.from('schoolpro_section_leaders')
         .select('section,member_id').eq('school_id', ctx.schoolId).is('ended_at', null);
       if (leadership.error) throw leadership.error;
@@ -50,10 +51,10 @@ export function SchoolProSectionHeadDashboard() {
         .map(row => row.id));
       const principalSections = new Set((leadership.data || [])
         .filter(row => principalIds.has(row.member_id)).map(row => String(row.section || '').trim()));
-      const isPrincipal = member.data.role === 'administrator' &&
-        String(member.data.position_title || '').trim().toLowerCase() === 'principal';
+      const isPrincipal = currentMember.role === 'administrator' &&
+        String(currentMember.position_title || '').trim().toLowerCase() === 'principal';
       const assigned = [...new Set((leadership.data || [])
-        .filter(row => row.member_id === member.data.id)
+        .filter(row => row.member_id === currentMember.id)
         .map(row => String(row.section || '').trim())
         .filter(section => section && (!principalSections.has(section) || isPrincipal)))];
       setSections(assigned);
@@ -79,7 +80,7 @@ export function SchoolProSectionHeadDashboard() {
             p_school: ctx.schoolId, p_class: cls.id, p_term: term, p_session: session
           });
           if (result.error) throw result.error;
-          const statuses = (result.data || []).map((row: { workflow_status?: string }) => String(row.workflow_status || ''));
+          const statuses: string[] = (result.data || []).map((row: { workflow_status?: string }) => String(row.workflow_status || ''));
           return { classId: cls.id, submitted: statuses.filter(status => status === 'submitted').length,
             sectionApproved: statuses.filter(status => status === 'section_approved').length,
             allSubmitted: statuses.length > 0 && statuses.every(status => status === 'submitted') };

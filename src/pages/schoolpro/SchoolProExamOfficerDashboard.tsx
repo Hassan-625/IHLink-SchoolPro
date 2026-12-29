@@ -69,6 +69,8 @@ export function SchoolProExamOfficerDashboard() {
           .from("schoolpro_result_correction_batches")
           .select("id,scope,class_id,section,term,session,reason,created_at")
           .eq("school_id", ctx.schoolId)
+          .eq("term", term)
+          .eq("session", session)
           .eq("status", "pending_exam_officer")
           .order("created_at", { ascending: true }),
       ]);

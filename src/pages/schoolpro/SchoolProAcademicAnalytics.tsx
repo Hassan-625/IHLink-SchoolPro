@@ -56,6 +56,7 @@ export function SchoolProAcademicAnalytics(){
  },[ctx.schoolId,term,session,busy]);
 
  const availableSections=useMemo(()=>Array.from(new Set((data?.classes||[]).map(item=>item.level||'Unassigned'))).sort((a,b)=>a.localeCompare(b)),[data]);
+ useEffect(()=>{if(data&&section!=='all'&&!availableSections.includes(section))setSection('all')},[data,availableSections,section]);
  const sectionClasses=useMemo(()=>(data?.classes||[]).filter(item=>section==='all'||(item.level||'Unassigned')===section),[data,section]);
  const availableArms=useMemo(()=>Array.from(new Set(sectionClasses.map(item=>item.arm||'Unassigned'))).sort((a,b)=>a.localeCompare(b)),[sectionClasses]);
  const armClasses=useMemo(()=>sectionClasses.filter(item=>arm==='all'||(item.arm||'Unassigned')===arm),[sectionClasses,arm]);

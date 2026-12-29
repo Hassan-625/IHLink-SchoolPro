@@ -82,7 +82,8 @@
     "test:schoolpro-judge-portal-empty-state": "node scripts/test-schoolpro-judge-portal-empty-state.mjs",
     "test:schoolpro-competition-result-audience": "node scripts/test-schoolpro-competition-result-audience.mjs",
     "test:schoolpro-event-proposal-approval": "node scripts/test-schoolpro-event-proposal-approval.mjs",
-    "test:schoolpro-subscription-loading-ui": "node scripts/test-schoolpro-subscription-loading-ui.mjs"
+    "test:schoolpro-subscription-loading-ui": "node scripts/test-schoolpro-subscription-loading-ui.mjs",
+    "test:schoolpro-profile-sidebar-icons": "node scripts/test-schoolpro-profile-sidebar-icons.mjs"
   },
   "dependencies": {
     "@capacitor/app": "8.1.2",

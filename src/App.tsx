@@ -89,6 +89,7 @@ import { SchoolProAdmissionsWorkspace } from "@/pages/schoolpro/SchoolProAdmissi
 import { SchoolProOperations } from "@/pages/schoolpro/SchoolProOperations";
 import { SchoolProOperationalModule } from "@/pages/schoolpro/SchoolProOperationalModule";
 import { SchoolProBroadsheet } from "@/pages/schoolpro/SchoolProBroadsheet";
+import { SchoolProSectionHeadDashboard } from "@/pages/schoolpro/SchoolProSectionHeadDashboard";
 import { SchoolProDocumentStudio } from "@/pages/schoolpro/SchoolProDocumentStudio";
 import { SchoolProDocumentVerification } from "@/pages/schoolpro/SchoolProDocumentVerification";
 import { SchoolProInvoiceStudio } from "@/pages/schoolpro/SchoolProInvoiceStudio";
@@ -234,6 +235,7 @@ export default function App(){
   <Route path="/schoolpro/user-permissions" element={<Guard permission="roles"><SchoolProPermissions/></Guard>}/>
   <Route path="/schoolpro/documents" element={<Guard permission="documents"><SchoolProDocumentStudio/></Guard>}/>
   <Route path="/schoolpro/broadsheet" element={<Guard permission="reports"><SchoolProBroadsheet/></Guard>}/>
+   <Route path="/schoolpro/section-head-dashboard" element={<Guard permission="reports"><SchoolProSectionHeadDashboard/></Guard>}/>
   <Route path="/schoolpro/settings" element={<Guard permission="branding"><SchoolProEntitlementGate feature="custom_branding"><SchoolProBrandingSettings/></SchoolProEntitlementGate></Guard>}/>
   <Route path="/schoolpro/student-cbt" element={<Guard><SchoolProEntitlementGate feature="cbt"><SchoolProStudentCBT/></SchoolProEntitlementGate></Guard>}/>
   <Route path="/schoolpro/question-bank" element={<Guard permission="cbt"><SchoolProEntitlementGate feature="cbt"><SchoolProQuestionBank/></SchoolProEntitlementGate></Guard>}/>

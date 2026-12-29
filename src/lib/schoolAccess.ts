@@ -10,7 +10,7 @@ export function schoolDashboard(role:string){
   case 'game_master':return '/schoolpro/games';
   case 'discipline_master':case 'counsellor':return '/schoolpro/discipline';
   case 'bursar':case 'accountant':return '/schoolpro/fees';
-  case 'exam_officer':return '/schoolpro/results';
+  case 'exam_officer':return '/schoolpro/exam-officer-dashboard';
   case 'registrar':return '/schoolpro/students';
   case 'admissions_officer':case 'receptionist':return '/schoolpro/admissions';
   case 'librarian':return '/schoolpro/library';
@@ -30,6 +30,7 @@ export function schoolDashboardAllowed(path:string,role:string,globalRole?:strin
  const management=['proprietor','administrator','bursar','accountant'];
  switch(path){
   case '/schoolpro/proprietor-dashboard':return normalized==='proprietor';
+  case '/schoolpro/exam-officer-dashboard':return normalized==='exam_officer';
   case '/schoolpro/admin-dashboard':return management.includes(normalized)||schoolOperationalRoles.includes(normalized);
   case '/schoolpro/teacher-dashboard':return ['teacher','class_teacher'].includes(normalized)||management.includes(normalized);
   case '/schoolpro/student-dashboard':return normalized==='student';

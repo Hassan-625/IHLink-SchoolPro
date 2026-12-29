@@ -1,7 +1,7 @@
 import {isNativeApp} from '@/lib/nativeAuth';
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ChevronDown, Search, Bell, Menu, X, Phone, Mail, MapPin, ArrowRight, UserRound } from 'lucide-react';
+import { ChevronDown, Search, Bell, Menu, X, Phone, Mail, MapPin, ArrowRight } from 'lucide-react';
 import { Logo } from './Logo';
 import { EcosystemLogo, type EcosystemKey } from './EcosystemLogo';
 import { Dropdown, DropdownItem, DropdownDivider, DropdownLabel } from '@/components/ui/Dropdown';
@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { productThemes, type ProductKey } from '@/lib/designTokens';
 import { platformUrl } from '@/lib/platformUrls';
 import { useAuth } from '@/context/AuthContext';
+import { Avatar } from '@/components/ui/Stepper';
 import { useManagedNavigation } from '@/hooks/useManagedNavigation';
 
 interface NavItem {
@@ -145,6 +146,7 @@ export function Header({ product = 'corporate', showAnnouncement = true, announc
   const nav: NavItem[] = managedNav.length ? managedNav.filter(x=>!x.parent_id).map(x=>({label:x.label,href:x.href,children:managedNav.filter(y=>y.parent_id===x.id).map(y=>({label:y.label,href:y.href}))})) : productNavs[product];
   const location = useLocation();
   const { user, profile } = useAuth();
+  const profileDisplayName = [profile?.first_name, profile?.last_name].filter(Boolean).join(' ') || user?.email || 'My profile';
   const [mobileOpen, setMobileOpen] = useState(false);
   const [openDivision, setOpenDivision] = useState<string | null>(null);
 
@@ -257,7 +259,7 @@ export function Header({ product = 'corporate', showAnnouncement = true, announc
               <button className="xl:hidden p-2 rounded-lg hover:bg-gray-100" onClick={() => setMobileOpen(!mobileOpen)}>
                 {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
               </button>
-              {user && <Link aria-label="Open profile" title="Profile" to={product === "schoolpro" ? "/schoolpro/profile" : "/account/profile"} className="xl:hidden grid min-h-10 min-w-10 place-items-center rounded-lg border border-border text-ink hover:bg-gray-50"><UserRound className="h-5 w-5" /></Link>}
+              {user && <Link aria-label="Open profile" title={profileDisplayName} to={product === "schoolpro" ? "/schoolpro/profile" : "/account/profile"} className="xl:hidden grid min-h-10 min-w-10 place-items-center rounded-full border border-border bg-white hover:bg-gray-50"><Avatar name={profileDisplayName} size="sm" /></Link>}
             </div>
           </div>
         </div>

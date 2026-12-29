@@ -19,6 +19,12 @@ assert.match(migration, /grant execute on function public\.schoolpro_record_fami
 assert.doesNotMatch(migration, /assessment_scores|total_score|result_fingerprint|storage_path/i);
 
 assert.match(report, /schoolpro_record_family_report_view/);
+assert.match(report, /const viewAudit=await supabase\\.rpc\\(\\"schoolpro_record_family_report_view\\"/);
+assert.match(report, /if\\(viewAudit\\.error\\|\\|viewAudit\\.data!==true\\)/);
+assert.match(report, /recordedViewRef\\.current\\.add\\(viewKey\\)/);
+assert.match(report, /This report opened successfully, but its access event could not be recorded/);
+assert.match(report, /role=\\"status\\" className=\\"mb-3 rounded-lg border border-amber-200/);
+
 assert.match(report, /crypto\.randomUUID\(\)/);
 assert.match(report, /recordedViewRef/);
 assert.match(audit, /schoolpro_family_report_view_audit/);

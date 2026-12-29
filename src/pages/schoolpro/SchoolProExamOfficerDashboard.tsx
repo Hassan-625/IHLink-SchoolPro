@@ -51,6 +51,7 @@ export function SchoolProExamOfficerDashboard() {
     if (!supabase || !ctx.schoolId || !session || !term) {
       setClasses([]);
       setCorrections([]);
+      setLoading(false);
       return () => { active = false; };
     }
 

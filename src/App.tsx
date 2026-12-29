@@ -160,7 +160,7 @@ export default function App(){
   <Route path="/schoolpro/custom" element={<SchoolProCustomRequest/>}/>
 
   <Route path="/schoolpro/proprietor-dashboard" element={<Guard><SchoolProProprietorDashboard/></Guard>}/>
-  <Route path="/schoolpro/exam-officer-dashboard" element={<Guard permission="results"><SchoolProExamOfficerDashboard/></Guard>}/>
+  <Route path="/schoolpro/exam-officer-dashboard" element={<Guard permission="reports"><SchoolProExamOfficerDashboard/></Guard>}/>
   <Route path="/schoolpro/admin-dashboard" element={<Guard><SchoolProAdminDashboard/></Guard>}/>
   <Route path="/schoolpro/former-students" element={<Guard permission="results"><SchoolProFormerStudents/></Guard>}/>
   <Route path="/schoolpro/transcript" element={<Guard permission="results"><SchoolProTranscript/></Guard>}/>

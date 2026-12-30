@@ -34,7 +34,14 @@ assert.doesNotMatch(migration,/student_name|admission_number|first_name|last_nam
 
 assert.match(page,/supabase\.rpc\('schoolpro_school_academic_analytics'/);
 assert.match(page,/supabase\.rpc\('schoolpro_school_academic_grade_distribution'/);
-assert.match(page,/p_section:section,p_arm:arm,p_class:classId==='all'\?null:classId/);
+assert.match(page,/const targets=className==='all'\?\[null,\.\.\.\[\]\]:scopedClasses\.map\(item=>item\.classId\)/);
+assert.match(page,/Promise\.all\(targets\.map\(pClass=>supabase\.rpc\('schoolpro_school_academic_grade_distribution'/);
+assert.match(page,/p_section:section,p_arm:arm,p_class:pClass/);
+assert.match(page,/setScopedGradeResult\(\{key:scopedGradeKey,rows:Array\.from\(grouped\.values\(\)\)/);
+assert.match(page,/aria-label="Analytics section"/);
+assert.match(page,/aria-label="Analytics class"/);
+assert.match(page,/aria-label="Analytics arm"/);
+assert.match(page,/disabled=\{className==='all'\}/);
 assert.match(page,/gradeDistribution:scopedGradeDistribution/);
 assert.match(page,/scopedGradeResult\.key===scopedGradeKey\?scopedGradeResult\.rows:\[\]/);
 assert.match(page,/setScopedGradeResult\(\{key:scopedGradeKey,rows:\[\]\}\)/);

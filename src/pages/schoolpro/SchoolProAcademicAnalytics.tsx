@@ -77,12 +77,20 @@ export function SchoolProAcademicAnalytics(){
   let active=true;
   setScopedGradeResult({key:scopedGradeKey,rows:[]});
   setGradeDistributionLoading(true);
-  void supabase.rpc('schoolpro_school_academic_grade_distribution',{p_school:ctx.schoolId,p_term:term,p_session:session,p_section:section,p_arm:arm,p_class:classId==='all'?null:classId}).then(({data:rows,error})=>{
+  const loadGrades=async()=>{
+   const targets=className==='all'?[null,...[]]:scopedClasses.map(item=>item.classId);
+   if(!targets.length){setGradeDistributionLoading(false);setScopedGradeResult({key:scopedGradeKey,rows:[]});return}
+   const results=await Promise.all(targets.map(pClass=>supabase.rpc('schoolpro_school_academic_grade_distribution',{p_school:ctx.schoolId,p_term:term,p_session:session,p_section:section,p_arm:arm,p_class:pClass})));
    if(!active)return;
    setGradeDistributionLoading(false);
-   if(error){setScopedGradeResult({key:scopedGradeKey,rows:[]});setNotice(customerMessage(error.message));return}
-   setScopedGradeResult({key:scopedGradeKey,rows:Array.isArray(rows)?rows as GradeMetric[]:[]});
-  });
+   const issue=results.find(result=>result.error)?.error;
+   if(issue){setScopedGradeResult({key:scopedGradeKey,rows:[]});setNotice(customerMessage(issue.message));return}
+   if(targets.length===1&&targets[0]===null){const rows=results[0].data;setScopedGradeResult({key:scopedGradeKey,rows:Array.isArray(rows)?rows as GradeMetric[]:[]});return}
+   const grouped=new Map<string,GradeMetric>();
+   for(const result of results){for(const row of (Array.isArray(result.data)?result.data:[]) as GradeMetric[]){const key=row.label;const current=grouped.get(key);grouped.set(key,current?{...current,studentCount:number(current.studentCount)+number(row.studentCount)}:{...row})}}
+   setScopedGradeResult({key:scopedGradeKey,rows:Array.from(grouped.values()).sort((x,y)=>x.minScore-y.minScore)});
+  };
+  void loadGrades();
   return()=>{active=false};
  },[data,ctx.schoolId,term,session,scopedGradeKey,section,arm,classId]);
  const scopedData=useMemo(()=>data?{...data,summary:scopedSummary,classes:scopedClasses,subjects:scopedSubjects,classSubjects:scopedClassSubjects,gradeDistribution:scopedGradeDistribution}:null,[data,scopedSummary,scopedClasses,scopedSubjects,scopedClassSubjects,scopedGradeDistribution]);

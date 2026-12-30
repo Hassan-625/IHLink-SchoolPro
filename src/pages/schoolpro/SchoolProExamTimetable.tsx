@@ -28,7 +28,8 @@ export function SchoolProExamTimetable(){
  const canManage=profile?.role==='super_admin'||['proprietor','administrator','super_administrator','super_admin','head_teacher','vice_principal','exam_officer'].includes(role);
  const [classes,setClasses]=useState<ClassRow[]>([]);
  const [section,setSection]=useState('all');
- const [arm,setArm]=useState('all');
+ const [className,setClassName]=useState('');
+ const [arm,setArm]=useState('');
  const [scheduleClassId,setScheduleClassId]=useState('all');
  const [subjects,setSubjects]=useState<SubjectRow[]>([]);
  const [classSubjectKeys,setClassSubjectKeys]=useState<string[]>([]);
@@ -70,22 +71,25 @@ export function SchoolProExamTimetable(){
 
  const availableSections=useMemo(()=>Array.from(new Set(classes.map(row=>row.level?.trim()||'Unassigned'))).sort((a,b)=>a.localeCompare(b)),[classes]);
  const sectionClasses=useMemo(()=>classes.filter(row=>section==='all'||(row.level?.trim()||'Unassigned')===section),[classes,section]);
- const availableArms=useMemo(()=>Array.from(new Set(sectionClasses.map(row=>row.arm?.trim()||'Unassigned'))).sort((a,b)=>a.localeCompare(b)),[sectionClasses]);
- const filteredClasses=useMemo(()=>sectionClasses.filter(row=>arm==='all'||(row.arm?.trim()||'Unassigned')===arm),[sectionClasses,arm]);
+ const availableClassNames=useMemo(()=>Array.from(new Set(sectionClasses.map(row=>row.name))).sort((a,b)=>a.localeCompare(b)),[sectionClasses]);
+ const selectedNameClasses=useMemo(()=>sectionClasses.filter(row=>!className||row.name===className),[sectionClasses,className]);
+ const availableArms=useMemo(()=>Array.from(new Set(selectedNameClasses.map(row=>row.arm?.trim()||'Unassigned'))).sort((a,b)=>a.localeCompare(b)),[selectedNameClasses]);
+ const filteredClasses=useMemo(()=>selectedNameClasses.filter(row=>!arm||(row.arm?.trim()||'Unassigned')===arm),[selectedNameClasses,arm]);
  const visibleRows=useMemo(()=>rows.filter(row=>scheduleClassId==='all'||row.class_id===scheduleClassId),[rows,scheduleClassId]);
  useEffect(()=>{if(section!=='all'&&!availableSections.includes(section))setSection('all');},[availableSections,section]);
- useEffect(()=>{if(arm!=='all'&&!availableArms.includes(arm))setArm('all');},[availableArms,arm]);
- useEffect(()=>{if(classId&&!filteredClasses.some(row=>row.id===classId)){setClassId('');setSubjectId('');}},[filteredClasses,classId]);
+ useEffect(()=>{if(className&&!availableClassNames.includes(className)){setClassName('');setArm('');setClassId('');setSubjectId('');}},[availableClassNames,className]);
+ useEffect(()=>{if(arm&&!availableArms.includes(arm)){setArm('');setClassId('');setSubjectId('');}},[availableArms,arm]);
+ useEffect(()=>{if(classId&&!classes.some(row=>row.id===classId)){setClassId('');setSubjectId('');}},[classes,classId]);
  useEffect(()=>{if(scheduleClassId!=='all'&&!classes.some(row=>row.id===scheduleClassId))setScheduleClassId('all');},[classes,scheduleClassId]);
  useEffect(()=>{void load();},[load]);
 
  function resetForm(){
-  setExamTitle('Term Examination');setExamType('term');setClassId('');setSubjectId('');
+  setExamTitle('Term Examination');setExamType('term');setSection('all');setClassName('');setArm('');setClassId('');setSubjectId('');
   setExamDate(today);setStartTime('09:00');setEndTime('11:00');setVenue('');setInstructions('');setEditingId('');
  }
 
  function edit(row:ExamRow){
-  setEditingId(row.id);setExamTitle(row.exam_title);setExamType(row.exam_type);setClassId(row.class_id);
+  setEditingId(row.id);setExamTitle(row.exam_title);setExamType(row.exam_type);const selected=classes.find(item=>item.id===row.class_id);if(selected){setSection(selected.level?.trim()||'Unassigned');setClassName(selected.name);setArm(selected.arm?.trim()||'Unassigned');}setClassId(row.class_id);
   setSubjectId(row.subject_id);setExamDate(row.exam_date);setStartTime(row.start_time.slice(0,5));
   setEndTime(row.end_time.slice(0,5));setVenue(row.venue||'');setInstructions(row.instructions||'');
   setNotice('Editing selected examination entry.');
@@ -133,9 +137,9 @@ export function SchoolProExamTimetable(){
    <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
     <label className="text-sm font-semibold">Exam title<input className="mt-1 w-full rounded-lg border p-2.5" value={examTitle} onChange={e=>setExamTitle(e.target.value)} maxLength={160} placeholder="e.g. First Term Examination"/></label>
     <label className="text-sm font-semibold">Exam type<select className="mt-1 w-full rounded-lg border p-2.5" value={examType} onChange={e=>setExamType(e.target.value)}>{types.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
-    <label className="text-sm font-semibold">Section<select aria-label="Exam timetable section" className="mt-1 w-full rounded-lg border p-2.5" value={section} onChange={e=>{setSection(e.target.value);setArm('all');setClassId('');setSubjectId('');}}><option value="all">All sections</option>{availableSections.map(value=><option key={value} value={value}>{value}</option>)}</select></label>
-    <label className="text-sm font-semibold">Arm<select aria-label="Exam timetable arm" className="mt-1 w-full rounded-lg border p-2.5" value={arm} onChange={e=>{setArm(e.target.value);setClassId('');setSubjectId('');}}><option value="all">All arms</option>{availableArms.map(value=><option key={value} value={value}>{value}</option>)}</select></label>
-    <label className="text-sm font-semibold">Class<select aria-label="Exam timetable class" className="mt-1 w-full rounded-lg border p-2.5" value={classId} onChange={e=>{setClassId(e.target.value);setSubjectId('');}}><option value="">Select class</option>{filteredClasses.map(x=><option key={x.id} value={x.id}>{x.name} {x.arm||''}</option>)}</select></label>
+    <label className="text-sm font-semibold">Section<select aria-label="Exam timetable section" className="mt-1 w-full rounded-lg border p-2.5" value={section} onChange={e=>{setSection(e.target.value);setClassName('');setArm('');setClassId('');setSubjectId('');}}><option value="all">All sections</option>{availableSections.map(value=><option key={value} value={value}>{value}</option>)}</select></label>
+    <label className="text-sm font-semibold">Class<select aria-label="Exam timetable class" className="mt-1 w-full rounded-lg border p-2.5" value={className} onChange={e=>{setClassName(e.target.value);setArm('');setClassId('');setSubjectId('');}} className="mt-1 w-full rounded-lg border p-2.5"><option value="">Select class</option>{availableClassNames.map(value=><option key={value} value={value}>{value}</option>)}</select></label>
+    <label className="text-sm font-semibold">Arm<select aria-label="Exam timetable arm" className="mt-1 w-full rounded-lg border p-2.5" value={arm} disabled={!className} onChange={e=>{const next=e.target.value;setArm(next);const selected=selectedNameClasses.find(row=>(row.arm?.trim()||'Unassigned')===next);setClassId(selected?.id||'');setSubjectId('');}}><option value="">Select arm</option>{availableArms.map(value=><option key={value} value={value}>{value}</option>)}</select></label>
     <label className="text-sm font-semibold">Subject<select className="mt-1 w-full rounded-lg border p-2.5" value={subjectId} onChange={e=>setSubjectId(e.target.value)} disabled={!classId||!subjects.some(subject=>classSubjectKeys.includes(`${classId}:${subject.id}`))}><option value="">{!classId?'Select a class first':subjects.some(subject=>classSubjectKeys.includes(`${classId}:${subject.id}`))?'Select allocated subject':'No subjects allocated to this class in this session'}</option>{subjects.filter(subject=>classSubjectKeys.includes(`${classId}:${subject.id}`)).map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
     <label className="text-sm font-semibold">Exam date<input type="date" className="mt-1 w-full rounded-lg border p-2.5" value={examDate} onChange={e=>setExamDate(e.target.value)}/></label>
     <label className="text-sm font-semibold">Venue / hall<input className="mt-1 w-full rounded-lg border p-2.5" value={venue} onChange={e=>setVenue(e.target.value)} maxLength={120} placeholder="e.g. Hall A"/></label>

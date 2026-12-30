@@ -50,8 +50,8 @@ export function SchoolProAdvancedReports(){
   if(result.error){setNotice(customerMessage(result.error.message));return}
   const next=(result.data||[]) as SchoolClass[];
   setClasses(next);
-  if(!className&&next.length){const first=next.find(c=>!c.archived_at)||next[0];setSection(first.level||'all');setClassName(first.name);setArm(first.arm||'');setClassId(first.id);}
- },[ctx.schoolId,className]);
+  setClassId('');
+ },[ctx.schoolId]);
  useEffect(()=>{void loadClasses()},[loadClasses]);
 
  const runReport=useCallback(async()=>{

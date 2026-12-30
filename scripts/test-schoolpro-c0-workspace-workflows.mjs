@@ -206,7 +206,8 @@ assert.match(sharedSource,/Houses & House Allocation/);
 assert.match(sharedSource,/Games & Competitions/);
 assert.ok(operationsSource.includes("['Plans & Subscription','schoolpro_subscriptions','subscription']"));
 assert.ok(operationsSource.includes("['Advanced Reports','schoolpro_results','reports']"));
-assert.ok(operationsSource.includes("['Admission Events & Documents','schoolpro_admissions','admission-operations']"));
+assert.ok(operationsSource.includes("['Admissions Operations','schoolpro_admissions','admissions']"),'School Operations must expose one unified Admissions Operations entry.');
+assert.ok(!operationsSource.includes("['Admission Events & Documents','schoolpro_admissions','admission-operations']"),'Legacy duplicate Admission Events & Documents entry must not return.');
 assert.ok(operationsSource.includes("['Houses & House Allocation','schoolpro_houses','house-dashboard']"));
 assert.ok(operationsSource.includes("['Games & Competitions','schoolpro_competition_events','games']"));
 

@@ -8,9 +8,7 @@ export const schoolSections:SidebarSection[]=[
   {label:'Notifications',href:'/schoolpro/notifications',icon:<Bell className="w-4 h-4"/>}
  ]},
  {title:'Admissions & Student Records',items:[
-  {label:'Admissions',href:'/schoolpro/admissions',icon:<Users className="w-4 h-4"/>},
-  {label:'Admissions Workspace',href:'/schoolpro/admissions/workspace',icon:<Users className="w-4 h-4"/>},
-  {label:'Admission Operations',href:'/schoolpro/admission-operations',icon:<ClipboardCheck className="w-4 h-4"/>},
+  {label:'Admissions Operations',href:'/schoolpro/admissions',icon:<ClipboardCheck className="w-4 h-4"/>},
   {label:'Students & Enrolment',href:'/schoolpro/students',icon:<Users className="w-4 h-4"/>},
   {label:'Former Students & Transcripts',href:'/schoolpro/former-students',icon:<GraduationCap className="w-4 h-4"/>},
   {label:'Parents & Guardians',href:'/schoolpro/parents',icon:<Users className="w-4 h-4"/>}

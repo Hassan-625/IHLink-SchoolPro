@@ -43,7 +43,7 @@ export function SchoolProLiveDashboard({roleLabel}:{roleLabel:string}){
  const greeting = new Date().getHours() < 12 ? "Good morning" : new Date().getHours() < 17 ? "Good afternoon" : "Good evening";
  const quickActionCandidates = [
   {label:"Enrol student",description:"Register a new learner",path:"/schoolpro/students",permission:"students",icon:<Plus className="h-5 w-5"/>,manageOnly:true},
-  {label:"Admissions",description:"Applications and admission workflow",path:"/schoolpro/admissions",permission:"admissions",icon:<ClipboardCheck className="h-5 w-5"/>},
+  {label:"Admissions Operations",description:"Manage applicant registration, review, offers and enrolment",path:"/schoolpro/admissions",permission:"admissions",icon:<ClipboardCheck className="h-5 w-5"/>},
   {label:"Students",description:"Student records and enrolment",path:"/schoolpro/students",permission:"students",icon:<Users className="h-5 w-5"/>},
   {label:"Parents & guardians",description:"Family accounts and student links",path:"/schoolpro/parents",permission:"parents",icon:<Users className="h-5 w-5"/>},
   {label:"Classes & arms",description:"Class lists, arms and capacity",path:"/schoolpro/classes",permission:"classes",icon:<GraduationCap className="h-5 w-5"/>},

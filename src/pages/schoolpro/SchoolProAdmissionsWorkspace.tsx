@@ -1,6 +1,5 @@
 import {customerMessage} from '@/lib/customerMessage';
 import {useEffect,useMemo,useState} from 'react';
-import {Link} from 'react-router-dom';
 import {ModulePage} from '@/components/ModulePage';
 import {schoolSections} from './schoolShared';
 import {Card} from '@/components/ui/Card';
